@@ -61,7 +61,12 @@ public class RiderAccounts {
         this.collections = collections;
     }
 
-    public enum LineKind { RENT, CHARGE, PAYMENT, REVERSAL }
+    /**
+     * DEPOSIT and COMPANY are repairs someone else paid for — taken from the
+     * deposit, or absorbed by the company. Shown so the account explains every
+     * repair; they never change what the rider owes.
+     */
+    public enum LineKind { RENT, CHARGE, PAYMENT, REVERSAL, DEPOSIT, COMPANY }
 
     /**
      * One line of the account, oldest first.
@@ -127,8 +132,12 @@ public class RiderAccounts {
         List<PaymentPeriod> rows = since == null ? List.of() : rows(rider, since, today);
         List<Segment> segments = since == null ? List.of() : segments(rows, since, period, today, plan, perDay);
 
-        List<RiderCharge> billable = charges.findByRiderIdOrderByChargedOnDesc(rider.getId()).stream()
+        List<RiderCharge> all = charges.findByRiderIdOrderByChargedOnDesc(rider.getId());
+        List<RiderCharge> billable = all.stream()
                 .filter(c -> c.getLiability() == BILLABLE)
+                .toList();
+        List<RiderCharge> paidElsewhere = all.stream()
+                .filter(c -> c.getLiability() != BILLABLE)
                 .toList();
         // No bike: the account starts afresh at the moment the last return was
         // recorded. The return form's "still owed" covered everything before
@@ -163,7 +172,7 @@ public class RiderAccounts {
 
         return new Account(since, period, rent, chargeTotal, paid, weekRent, late.days(), late.weekEnd(),
                 late.partlyPaid(), lastPayment,
-                lines(weekly(segments, rider.getBillingDay(), plan, perDay), counted, payments));
+                lines(weekly(segments, rider.getBillingDay(), plan, perDay), counted, paidElsewhere, payments));
     }
 
     /**
@@ -342,7 +351,8 @@ public class RiderAccounts {
         return out;
     }
 
-    private static List<Line> lines(List<Segment> segments, List<RiderCharge> counted, List<PaymentCollection> payments) {
+    private static List<Line> lines(List<Segment> segments, List<RiderCharge> counted, List<RiderCharge> paidElsewhere,
+                                    List<PaymentCollection> payments) {
         record Item(LocalDate date, Instant at, int order, LineKind kind, long amount, Segment seg,
                     PaymentCollection payment, RiderCharge charge) {}
         List<Item> items = new ArrayList<>();
@@ -354,6 +364,11 @@ public class RiderAccounts {
             items.add(new Item(dateOf(c.getChargedOn()), c.getChargedOn(), 1, LineKind.CHARGE,
                     c.getAmountPaise(), null, null, c));
         }
+        for (RiderCharge c : paidElsewhere) {
+            items.add(new Item(dateOf(c.getChargedOn()), c.getChargedOn(), 1,
+                    c.getLiability() == com.evrental.service.ServiceLiability.COMPANY ? LineKind.COMPANY : LineKind.DEPOSIT,
+                    c.getAmountPaise(), null, null, c));
+        }
         for (PaymentCollection p : payments) {
             items.add(new Item(dateOf(p.getCollectedOn()), p.getCollectedOn(), 2,
                     p.isReversal() ? LineKind.REVERSAL : LineKind.PAYMENT, -p.getAmountPaise(), null, p, null));
@@ -363,7 +378,9 @@ public class RiderAccounts {
         List<Line> out = new ArrayList<>(items.size());
         long balance = 0;
         for (Item i : items) {
-            balance += i.amount();
+            // Paid by the deposit or the company: on the account, not owed.
+            boolean owed = i.kind() != LineKind.DEPOSIT && i.kind() != LineKind.COMPANY;
+            if (owed) balance += i.amount();
             Segment s = i.seg();
             out.add(new Line(i.date(), i.at(), i.kind(), i.amount(), balance,
                     s == null ? null : s.end(), s == null ? 0 : s.days(), s != null && s.billed(),

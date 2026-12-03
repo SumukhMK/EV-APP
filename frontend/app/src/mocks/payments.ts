@@ -218,6 +218,7 @@ function accountOf(rider: Rider): RiderAccount {
     planAmount: rider.planAmount,
     perDayAmount: Math.round(rider.planAmount / 700) * 100,
     depositHeld: rider.depositHeld,
+    depositShort: 0,
     usualMethod: rider.paymentMode,
     owes,
     daysLate,

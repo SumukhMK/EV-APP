@@ -641,7 +641,16 @@ public class ServiceJobService implements ServiceJobFacade {
         // settled at the counter leaves nothing to carry over. A hub job bills
         // the whole total, as it always has.
         long billed = walkIn ? partsTotal - job.getPartsPaidPaise() : job.getTotalCostPaise();
-        if (request.liability().raisesCharge() && (!walkIn || billed > 0)) {
+        if (request.liability() == ServiceLiability.COMPANY) {
+            // Not billed, but recorded: what the company absorbs shows on the
+            // rider's account and in the repair-cost totals. A walk-in's parts
+            // paid at the counter were the rider's, so they are not counted.
+            billed = job.getTotalCostPaise() - (walkIn ? job.getPartsPaidPaise() : 0);
+        }
+        boolean record = request.liability() == ServiceLiability.COMPANY
+                ? billed > 0 && job.getRiderId() != null
+                : !walkIn || billed > 0;
+        if (record) {
             // Published inside the transaction but delivered after it commits
             // (@TransactionalEventListener in the money module): a charge for
             // a close that then rolled back is a rider billed for work that
@@ -670,12 +679,10 @@ public class ServiceJobService implements ServiceJobFacade {
 
     /** The counter payment on a walk-in close, once it is a payment that could have happened. */
     private static long checkedPartsPaid(CloseServiceJobRequest request, long partsTotal) {
-        if (request.liability() == ServiceLiability.DEPOSIT) {
-            // The deposit answers for a bike that came back damaged. A rider
-            // still on the bike pays at the counter or the company absorbs it.
-            throw new ValidationException("liability",
-                    "A walk-in or RSA job is paid by the rider or by the company");
-        }
+        // Any payer may cover a walk-in, the deposit included: whenever a rider
+        // is on the job the deposit can answer for it. Taking it from a rider
+        // still on the bike leaves the deposit short; the account says by how
+        // much (Account.depositShort) so it can be topped up.
         long paid = request.partsPaidPaise() == null ? 0 : request.partsPaidPaise();
         com.evrental.common.Money.requireWholeRupees("partsPaidPaise", paid);
         if (paid > partsTotal) {

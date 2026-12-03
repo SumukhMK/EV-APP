@@ -38,10 +38,10 @@ import { MandatoryLabel } from '../../components/form/MandatoryLabel';
 
 type Show = 'all' | 'payments' | 'rent' | 'charges';
 const SHOWS: Record<Show, AccountLineKind[]> = {
-  all: ['RENT', 'CHARGE', 'PAYMENT', 'REVERSAL'],
+  all: ['RENT', 'CHARGE', 'PAYMENT', 'REVERSAL', 'DEPOSIT', 'COMPANY'],
   payments: ['PAYMENT', 'REVERSAL'],
   rent: ['RENT'],
-  charges: ['CHARGE'],
+  charges: ['CHARGE', 'DEPOSIT', 'COMPANY'],
 };
 
 function what(l: AccountLine): { title: string; detail: string } {
@@ -60,6 +60,10 @@ function what(l: AccountLine): { title: string; detail: string } {
       };
     case 'REVERSAL':
       return { title: `Payment reversed · ${l.method ? PAYMENT_METHOD_LABEL[l.method] : ''}`, detail: l.reason ?? '' };
+    case 'DEPOSIT':
+      return { title: 'Repair · from security deposit', detail: 'Taken out of the deposit — not added to what the rider owes' };
+    case 'COMPANY':
+      return { title: 'Repair · paid by the company', detail: 'The company bears this — the rider owes nothing for it' };
   }
 }
 
@@ -68,7 +72,12 @@ const DOT: Record<AccountLineKind, string> = {
   CHARGE: tones.caution.fg,
   PAYMENT: tones.good.fg,
   REVERSAL: tones.bad.fg,
+  DEPOSIT: tones.warn.fg,
+  COMPANY: neutral[500],
 };
+
+/** Paid by the deposit or the company: on the account for the record, not in the balance. */
+const paidElsewhere = (l: AccountLine) => l.kind === 'DEPOSIT' || l.kind === 'COMPANY';
 
 /**
  * A rider's account as a statement: every rent week, charge, payment and
@@ -136,8 +145,8 @@ export function RiderAccount() {
     ) : null;
 
   const amountCell = (l: AccountLine) => (
-    <Mono sx={{ fontSize: 14, color: l.amount < 0 ? tones.good.fg : undefined, textDecoration: l.reversed ? 'line-through' : undefined }}>
-      {money(l.amount)}
+    <Mono sx={{ fontSize: 14, color: paidElsewhere(l) ? neutral[500] : l.amount < 0 ? tones.good.fg : undefined, textDecoration: l.reversed ? 'line-through' : undefined }}>
+      {paidElsewhere(l) ? `(${money(l.amount)})` : money(l.amount)}
     </Mono>
   );
 
@@ -214,6 +223,20 @@ export function RiderAccount() {
             { label: 'Owes', value: owesText(a.owes), tone: a.owes > 0 ? 'bad' : 'good' },
           ]}
         />
+        {(() => {
+          const fromDeposit = a.lines.filter((l) => l.kind === 'DEPOSIT').reduce((t, l) => t + l.amount, 0);
+          const byCompany = a.lines.filter((l) => l.kind === 'COMPANY').reduce((t, l) => t + l.amount, 0);
+          return (
+            <Typography sx={{ mt: 2, fontSize: 13, color: neutral[400] }}>
+              Security deposit held <b>{money(a.depositHeld)}</b>
+              {fromDeposit > 0 ? ` · ${money(fromDeposit)} taken from it for repairs` : ''}
+              {a.depositShort > 0 ? (
+                <Box component="span" sx={{ color: tones.warn.fg }}> · short by {money(a.depositShort)} — to be topped up</Box>
+              ) : null}
+              {byCompany > 0 ? ` · ${money(byCompany)} of repairs paid by the company` : ''}
+            </Typography>
+          );
+        })()}
       </Box>
 
       <Panel
@@ -227,7 +250,7 @@ export function RiderAccount() {
               { value: 'all', label: 'Everything', count: a.lines.length },
               { value: 'payments', label: 'Payments', count: a.lines.filter((l) => SHOWS.payments.includes(l.kind)).length },
               { value: 'rent', label: 'Rent', count: a.lines.filter((l) => l.kind === 'RENT').length },
-              { value: 'charges', label: 'Charges', count: a.lines.filter((l) => l.kind === 'CHARGE').length },
+              { value: 'charges', label: 'Charges', count: a.lines.filter((l) => SHOWS.charges.includes(l.kind)).length },
             ]}
           />
         }

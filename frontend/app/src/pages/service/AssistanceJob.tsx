@@ -238,7 +238,8 @@ function JobRecord({ job, returnTo, onSaved }: { job: ServiceJob; returnTo: stri
   const riderCharge = walkInRiderCharge(priced, partsPaidValid ? partsPaidPaise : 0);
   const allChecked = QC_CHECKS.every((c) => qcChecks[c.id]);
   const releaseState_ = releaseState(vehicle.data?.currentRiderId ?? null);
-  const payers = !job.riderId ? [] : walkIn ? (['RIDER', 'COMPANY'] as const) : (['RIDER', 'DEPOSIT', 'COMPANY'] as const);
+  // Any job with a rider tagged can be paid by the rider, the deposit or the company.
+  const payers = !job.riderId ? [] : (['RIDER', 'DEPOSIT', 'COMPANY'] as const);
   const payer: ServiceLiability = job.riderId ? liability : 'COMPANY';
   // Back to its bench when the parts arrive; any other list stays where it is.
   const benchQueue: ServiceQueue = job.damageCategory === 'MAJOR' || job.damageCategory === 'ACCIDENT' ? 'MAJOR_REPAIR' : 'MINOR_REPAIR';

@@ -184,8 +184,13 @@ public class PaymentRunService {
             PaymentCollection p = l.payment();
             ReversalPolicy.Verdict verdict = p == null ? null
                     : ReversalPolicy.check(p, reversed.contains(p.getId()), viewerId, viewerRole, now, today);
-            String note = l.kind() != RiderAccounts.LineKind.CHARGE ? null
-                    : l.charge().getServiceJobId() != null ? "Repair" : "Unpaid when the bike was returned";
+            String note = switch (l.kind()) {
+                case CHARGE -> l.charge().getServiceJobId() != null || l.charge().getVehicleId() != null
+                        ? "Repair" : "Unpaid when the bike was returned";
+                case DEPOSIT -> "Repair · taken from the security deposit";
+                case COMPANY -> "Repair · paid by the company";
+                default -> null;
+            };
             lines.add(new Line(l.kind().name(), l.date(), l.at(), l.amount(), l.balance(),
                     // Locked once the week is over; the current week is still running.
                     l.to(), l.days(), l.to() != null && l.to().isBefore(today), note,
@@ -202,7 +207,12 @@ public class PaymentRunService {
         return new CollectionResponses.Account(rider.getRiderCode(), rider.getName(), rider.getPhone(),
                 assignments.currentVehicleIdOf(rider.getId()), rider.getStatus() == RiderStatus.ACTIVE,
                 rider.getPlanAmountPaise(), RiderAccounts.perDay(rider.getPlanAmountPaise()),
-                rider.getDepositHeldPaise(), usualMethod(rider),
+                rider.getDepositHeldPaise(),
+                // Only while the rider still has a bike: after a return the
+                // deposit is being handed back, not topped up.
+                rider.getStatus() == RiderStatus.ACTIVE && rider.getDepositPaidPaise() != null
+                        ? Math.max(0, rider.getDepositPaidPaise() - rider.getDepositHeldPaise()) : 0,
+                usualMethod(rider),
                 a.balance(), a.owed() > 0 ? a.daysOverdue() : 0, a.owed() > 0 ? a.lateSince() : null,
                 a.owed() > 0 && a.daysOverdue() > 0 ? DunningStage.forDays(a.daysOverdue()) : null,
                 a.since(), a.rent(), a.charges(), a.paid(), lines);

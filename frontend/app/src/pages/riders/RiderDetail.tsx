@@ -427,7 +427,7 @@ export function RiderDetail() {
                 render: (l) =>
                   l.kind === 'RENT'
                     ? `Rent · ${l.days} ${l.days === 1 ? 'day' : 'days'}`
-                    : l.kind === 'CHARGE'
+                    : l.kind === 'CHARGE' || l.kind === 'DEPOSIT' || l.kind === 'COMPANY'
                       ? l.note ?? 'Charge'
                       : `${l.kind === 'REVERSAL' ? 'Reversed' : 'Payment'} · ${l.method ? PAYMENT_METHOD_LABEL[l.method] : ''}${l.by ? ` · ${l.by}` : ''}`,
               },

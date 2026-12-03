@@ -36,7 +36,7 @@ public final class CollectionResponses {
 
     /** A rider's whole account: header figures and every line, newest first. */
     public record Account(String riderId, String riderName, String phone, String vehicleId, boolean active,
-                          long planAmount, long perDayAmount, long depositHeld, PaymentMethod usualMethod,
+                          long planAmount, long perDayAmount, long depositHeld, long depositShort, PaymentMethod usualMethod,
                           long owes, long daysLate, LocalDate lateSince, DunningStage stage,
                           LocalDate rentFrom, long rent, long charges, long paid, List<Line> lines) {}
 

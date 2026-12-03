@@ -241,7 +241,7 @@ describe('service workbench stories', () => {
    * never theirs, and there is no deposit to take it from — the bike is still
    * on the road with them.
    */
-  it('charges a walk-in rider the unpaid spare parts only, and never offers the deposit', async () => {
+  it('charges a walk-in rider the unpaid spare parts only, and offers the deposit too', async () => {
     const job = seed();
     const user = userEvent.setup();
     show(`/service/assistance/${job.id}`, 'FLEET_ADMIN');
@@ -255,7 +255,7 @@ describe('service workbench stories', () => {
     expect(screen.getByText(/charged ₹300 in Weekly Payments/)).toBeInTheDocument();
     const payers = within(screen.getByRole('group', { name: 'Who pays?' }));
     expect(payers.getByRole('button', { name: 'Rider' })).toBeInTheDocument();
-    expect(payers.queryByRole('button', { name: 'Deposit' })).not.toBeInTheDocument();
+    expect(payers.getByRole('button', { name: 'Deposit' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Check all' }));
     await user.click(screen.getByRole('button', { name: 'Pass QC & close ticket' }));
     expect(await screen.findByText(/This job is finished/)).toBeInTheDocument();
