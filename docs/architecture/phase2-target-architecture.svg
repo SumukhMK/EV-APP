@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1200" width="1600" height="1200" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#495057"/></marker></defs>
+<rect width="1600" height="1200" fill="#ffffff"/>
+<rect x="60" y="100" width="330" height="56" rx="10" fill="#ffffff" stroke="#343a40" stroke-width="2"/>
+<text x="225.0" y="123.5" font-size="15" fill="#212529" text-anchor="middle" font-weight="bold">Riders</text>
+<text x="225.0" y="143.0" font-size="15" fill="#212529" text-anchor="middle" font-weight="normal">on their phone</text>
+<rect x="420" y="100" width="330" height="56" rx="10" fill="#ffffff" stroke="#343a40" stroke-width="2"/>
+<text x="585.0" y="123.5" font-size="15" fill="#212529" text-anchor="middle" font-weight="bold">Field staff and mechanics</text>
+<text x="585.0" y="143.0" font-size="15" fill="#212529" text-anchor="middle" font-weight="normal">on their phone</text>
+<rect x="800" y="100" width="740" height="56" rx="10" fill="#ffffff" stroke="#343a40" stroke-width="2"/>
+<text x="1170.0" y="123.5" font-size="15" fill="#212529" text-anchor="middle" font-weight="bold">Office staff · fleet admins · super admin</text>
+<text x="1170.0" y="143.0" font-size="15" fill="#212529" text-anchor="middle" font-weight="normal">in a browser (riders can use it too, from a WhatsApp/SMS link)</text>
+<rect x="60" y="196" width="330" height="128" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="225.0" y="228.5" font-size="14" fill="#212529" text-anchor="middle" font-weight="bold">Rider app</text>
+<text x="225.0" y="246.7" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">React Native (Expo) · Android, then iOS</text>
+<text x="225.0" y="264.9" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">What I owe · pay · receipts</text>
+<text x="225.0" y="283.1" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">my bike · report a breakdown</text>
+<text x="225.0" y="301.3" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">Owner: Abhiram</text>
+<rect x="420" y="196" width="330" height="128" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="585.0" y="228.5" font-size="14" fill="#212529" text-anchor="middle" font-weight="bold">Staff app</text>
+<text x="585.0" y="246.7" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">React Native (Expo) · Android, then iOS</text>
+<text x="585.0" y="264.9" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">Every staff screen, field work first</text>
+<text x="585.0" y="283.1" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">scan Aadhaar · scan chassis</text>
+<text x="585.0" y="301.3" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">Owner: Abhiram</text>
+<rect x="800" y="196" width="740" height="128" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="1170.0" y="237.6" font-size="14" fill="#212529" text-anchor="middle" font-weight="bold">Web app — React + MUI on Netlify</text>
+<text x="1170.0" y="255.8" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">Staff screens (today)</text>
+<text x="1170.0" y="274.0" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">+ Rider view (new, Sanjay) · + Fleet picker (new, Sanjay)</text>
+<text x="1170.0" y="292.2" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">+ Super admin dashboard (new) · + Aadhaar / chassis photo upload (new, Sumukh)</text>
+<rect x="60" y="340" width="690" height="50" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="405.0" y="369.6" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">On the phone: camera (OCR scans, job photos) · GPS (breakdown location) · push notifications · safe login storage</text>
+<rect x="60" y="406" width="1480" height="50" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="800.0" y="435.6" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Shared code (packages/shared) — used by web and both apps: data types · server calls · form rules · money formatting · Aadhaar and chassis checks</text>
+<rect x="60" y="520" width="1100" height="320" rx="10" fill="#f8f9fa" stroke="#adb5bd" stroke-width="2"/>
+<rect x="80" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="135.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Login</text>
+<rect x="197" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="252.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Users</text>
+<rect x="314" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="369.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Bikes</text>
+<rect x="431" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="486.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Riders</text>
+<rect x="548" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="603.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Assign</text>
+<rect x="665" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="720.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Payments</text>
+<rect x="782" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="837.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Service</text>
+<rect x="899" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="954.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Dashboard</text>
+<rect x="1016" y="588" width="110" height="44" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="1071.0" y="614.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Audit</text>
+<rect x="80" y="646" width="142" height="56" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="151.0" y="670.1" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Rider login</text>
+<text x="151.0" y="687.0" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">(OTP) · Sanjay</text>
+<rect x="230" y="646" width="172" height="56" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="316.0" y="670.1" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Fleet switching</text>
+<text x="316.0" y="687.0" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">+ data locks · Sanjay</text>
+<rect x="410" y="646" width="160" height="56" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="490.0" y="670.1" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">OCR: Aadhaar</text>
+<text x="490.0" y="687.0" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">+ chassis · Sumukh</text>
+<rect x="578" y="646" width="168" height="56" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="662.0" y="670.1" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Messages</text>
+<text x="662.0" y="687.0" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">(WhatsApp, SMS, push)</text>
+<rect x="754" y="646" width="138" height="56" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="823.0" y="670.1" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Online payments</text>
+<text x="823.0" y="687.0" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">(gateway)</text>
+<rect x="900" y="646" width="112" height="56" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="956.0" y="678.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Super admin</text>
+<rect x="1020" y="646" width="104" height="56" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="1072.0" y="678.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Parts stock</text>
+<rect x="80" y="718" width="1060" height="104" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="610.0" y="757.6" font-size="13" fill="#212529" text-anchor="middle" font-weight="bold">Background jobs — each runs once, even with two server copies</text>
+<text x="610.0" y="774.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">Message sender (retries until delivered) · due and overdue reminders · billing day · bulk-import clean-up</text>
+<text x="610.0" y="791.4" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">A message is saved in the same step as the payment it is about, so a receipt is never lost or sent for a payment that failed</text>
+<rect x="1190" y="520" width="350" height="320" rx="10" fill="#f8f9fa" stroke="#adb5bd" stroke-width="2"/>
+<rect x="1210" y="562" width="310" height="46" rx="10" fill="#f3f0ff" stroke="#6741d9" stroke-width="2"/>
+<text x="1365.0" y="581.4" font-size="12" fill="#212529" text-anchor="middle" font-weight="bold">MSG91 — SMS + WhatsApp</text>
+<text x="1365.0" y="597.0" font-size="12" fill="#212529" text-anchor="middle" font-weight="normal">OTPs, receipts, reminders</text>
+<rect x="1210" y="616" width="310" height="46" rx="10" fill="#f3f0ff" stroke="#6741d9" stroke-width="2"/>
+<text x="1365.0" y="635.4" font-size="12" fill="#212529" text-anchor="middle" font-weight="bold">Firebase / Apple push</text>
+<text x="1365.0" y="651.0" font-size="12" fill="#212529" text-anchor="middle" font-weight="normal">alerts on staff and rider phones</text>
+<rect x="1210" y="670" width="310" height="46" rx="10" fill="#f3f0ff" stroke="#6741d9" stroke-width="2"/>
+<text x="1365.0" y="689.4" font-size="12" fill="#212529" text-anchor="middle" font-weight="bold">Razorpay or Cashfree</text>
+<text x="1365.0" y="705.0" font-size="12" fill="#212529" text-anchor="middle" font-weight="normal">UPI payments, confirmed to us</text>
+<rect x="1210" y="724" width="310" height="46" rx="10" fill="#f3f0ff" stroke="#6741d9" stroke-width="2"/>
+<text x="1365.0" y="743.4" font-size="12" fill="#212529" text-anchor="middle" font-weight="bold">KYC vendor — DigiLocker</text>
+<text x="1365.0" y="759.0" font-size="12" fill="#212529" text-anchor="middle" font-weight="normal">Aadhaar OCR, PAN, bank check</text>
+<rect x="1210" y="778" width="310" height="46" rx="10" fill="#f3f0ff" stroke="#6741d9" stroke-width="2"/>
+<text x="1365.0" y="805.2" font-size="12" fill="#212529" text-anchor="middle" font-weight="bold">Email — Resend now, SES on AWS</text>
+<rect x="60" y="900" width="560" height="92" rx="10" fill="#ebfbee" stroke="#2f9e44" stroke-width="2"/>
+<text x="340.0" y="932.7" font-size="14" fill="#212529" text-anchor="middle" font-weight="bold">PostgreSQL — AWS Mumbai (Neon until the move)</text>
+<text x="340.0" y="950.9" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">Every table locked per fleet (and per rider)</text>
+<text x="340.0" y="969.1" font-size="14" fill="#212529" text-anchor="middle" font-weight="normal">message queue · payments ledger · stock lines</text>
+<rect x="650" y="900" width="300" height="92" rx="10" fill="#ebfbee" stroke="#2f9e44" stroke-width="2"/>
+<text x="800.0" y="933.6" font-size="13" fill="#212529" text-anchor="middle" font-weight="bold">File storage — Amazon S3 Mumbai</text>
+<text x="800.0" y="950.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">private and encrypted</text>
+<text x="800.0" y="967.4" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">job photos · masked Aadhaar · receipts</text>
+<rect x="980" y="900" width="180" height="92" rx="10" fill="#ebfbee" stroke="#2f9e44" stroke-width="2"/>
+<text x="1070.0" y="933.6" font-size="13" fill="#212529" text-anchor="middle" font-weight="bold">Secret store</text>
+<text x="1070.0" y="950.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">keys and passwords</text>
+<text x="1070.0" y="967.4" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">never in code</text>
+<rect x="60" y="1050" width="560" height="92" rx="10" fill="#e7f5ff" stroke="#1971c2" stroke-width="2"/>
+<text x="340.0" y="1083.7" font-size="13" fill="#212529" text-anchor="middle" font-weight="bold">GitHub Actions</text>
+<text x="340.0" y="1100.6" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">test everything on every push</text>
+<text x="340.0" y="1117.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">web → Netlify · server image → staging → production</text>
+<rect x="650" y="1050" width="300" height="92" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="800.0" y="1083.7" font-size="13" fill="#212529" text-anchor="middle" font-weight="bold">Expo EAS (new)</text>
+<text x="800.0" y="1100.6" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">build the apps → Play Store / App Store</text>
+<text x="800.0" y="1117.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">quick fixes straight to phones</text>
+<rect x="980" y="1050" width="180" height="92" rx="10" fill="#fff4e6" stroke="#e8590c" stroke-width="2"/>
+<text x="1070.0" y="1083.7" font-size="13" fill="#212529" text-anchor="middle" font-weight="bold">Sentry + uptime</text>
+<text x="1070.0" y="1100.6" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">checks (new)</text>
+<text x="1070.0" y="1117.5" font-size="13" fill="#212529" text-anchor="middle" font-weight="normal">alerts on errors</text>
+<rect x="1190" y="900" width="350" height="242" rx="10" fill="#ffffff" stroke="#343a40" stroke-width="2"/>
+<text x="1206" y="941.0" font-size="13" fill="#212529" text-anchor="start" font-weight="bold">Who owns what</text>
+<text x="1206" y="957.9" font-size="13" fill="#212529" text-anchor="start" font-weight="normal"></text>
+<text x="1206" y="974.8" font-size="13" fill="#212529" text-anchor="start" font-weight="normal">Sumukh — OCR for Aadhaar</text>
+<text x="1206" y="991.8" font-size="13" fill="#212529" text-anchor="start" font-weight="normal">and chassis numbers</text>
+<text x="1206" y="1008.6" font-size="13" fill="#212529" text-anchor="start" font-weight="normal"></text>
+<text x="1206" y="1025.5" font-size="13" fill="#212529" text-anchor="start" font-weight="normal">Abhiram — React Native apps,</text>
+<text x="1206" y="1042.5" font-size="13" fill="#212529" text-anchor="start" font-weight="normal">camera, notifications and GPS</text>
+<text x="1206" y="1059.3" font-size="13" fill="#212529" text-anchor="start" font-weight="normal">permissions</text>
+<text x="1206" y="1076.2" font-size="13" fill="#212529" text-anchor="start" font-weight="normal"></text>
+<text x="1206" y="1093.2" font-size="13" fill="#212529" text-anchor="start" font-weight="normal">Sanjay — rider view on the web,</text>
+<text x="1206" y="1110.0" font-size="13" fill="#212529" text-anchor="start" font-weight="normal">multi-fleet, data isolation</text>
+<line x1="225" y1="156" x2="225" y2="196" stroke="#495057" stroke-width="2" marker-end="url(#a)"/>
+<line x1="585" y1="156" x2="585" y2="196" stroke="#495057" stroke-width="2" marker-end="url(#a)"/>
+<line x1="1170" y1="156" x2="1170" y2="196" stroke="#495057" stroke-width="2" marker-end="url(#a)"/>
+<line x1="225" y1="456" x2="225" y2="520" stroke="#495057" stroke-width="2" marker-end="url(#a)"/>
+<line x1="585" y1="456" x2="585" y2="520" stroke="#495057" stroke-width="2" marker-end="url(#a)"/>
+<line x1="1000" y1="456" x2="1000" y2="520" stroke="#495057" stroke-width="2" marker-end="url(#a)"/>
+<line x1="1160" y1="640" x2="1190" y2="640" stroke="#495057" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="340" y1="840" x2="340" y2="900" stroke="#495057" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="800" y1="840" x2="800" y2="900" stroke="#495057" stroke-width="2" marker-end="url(#a)"/>
+<line x1="1070" y1="840" x2="1070" y2="900" stroke="#495057" stroke-width="2" marker-end="url(#a)"/>
+<text x="800.0" y="44" font-size="26" fill="#212529" text-anchor="middle" font-weight="bold">FleeTech — where we want to be at the end of Phase 2</text>
+<text x="800.0" y="74" font-size="14" fill="#495057" text-anchor="middle" font-weight="normal">Orange = new in Phase 2   ·   Blue = exists today   ·   Green = where data lives   ·   Purple = outside services</text>
+<text x="80" y="546" font-size="17" fill="#212529" text-anchor="start" font-weight="bold">Server — Spring Boot · Java 21 · two copies · AWS Mumbai (on Render until the move)</text>
+<text x="80" y="570" font-size="13" fill="#495057" text-anchor="start" font-weight="normal">Every request: check login → lock to the fleet (and to the rider, for riders) → check role → write to the audit log</text>
+<text x="1210" y="546" font-size="17" fill="#212529" text-anchor="start" font-weight="bold">Outside services</text>
+<text x="1370" y="546" font-size="12" fill="#495057" text-anchor="start" font-weight="normal">we send, they confirm back</text>
+<text x="1020" y="486" font-size="13" fill="#495057" text-anchor="start" font-weight="normal">HTTPS to api.fleetech.in</text>
+<text x="1020" y="504" font-size="12" fill="#495057" text-anchor="start" font-weight="normal">our own address, so the host can change without an app update</text>
+<text x="80" y="1036" font-size="15" fill="#212529" text-anchor="start" font-weight="bold">How it is built, shipped and watched</text>
+</svg>
