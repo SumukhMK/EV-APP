@@ -10,6 +10,18 @@ import org.springframework.http.MediaType;
 
 class UserUpdateTest extends UserTestBase {
 
+    @Test
+    void fleetAdminCannotDemoteSuperAdminInTheirOwnTenant() throws Exception {
+        mvc.perform(put("/api/v1/users/" + userIdOf(SUPER_ADMIN_EMAIL))
+                        .header("Authorization", "Bearer " + tokenFor(PLATFORM_USER_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Priya Menon","email":"users-super@g1mobility.in",
+                                 "role":"FLEET_STAFF","status":"ACTIVE"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
     private static final String BODY = """
             {"name":"Dhananjay","email":"users-staff@g1mobility.in",
              "role":"FLEET_STAFF","status":"ACTIVE"}

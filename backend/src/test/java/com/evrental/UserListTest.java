@@ -9,6 +9,16 @@ import org.junit.jupiter.api.Test;
 class UserListTest extends UserTestBase {
 
     @Test
+    void fleetAdminCanSeeSuperAdminsInTheirOwnTenant() throws Exception {
+        mvc.perform(get("/api/v1/users")
+                        .header("Authorization", "Bearer " + tokenFor(PLATFORM_USER_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.content[1].email").value(SUPER_ADMIN_EMAIL));
+    }
+
+    @Test
     void listsTheCallersTenantSortedByName() throws Exception {
         mvc.perform(get("/api/v1/users").header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
                 .andExpect(status().isOk())
