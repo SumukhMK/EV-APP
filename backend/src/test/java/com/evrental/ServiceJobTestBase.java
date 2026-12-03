@@ -6,15 +6,18 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -71,11 +74,20 @@ public abstract class ServiceJobTestBase extends PostgresTestBase {
     @Autowired
     protected AadhaarCipher aadhaarCipher;
 
+    @Autowired
+    @Qualifier("applicationTaskExecutor")
+    private Executor asyncExecutor;
+
     protected UUID adminUserId;
     protected UUID vehicleId;
 
     @BeforeEach
-    void seedTenantUsersAndBike() {
+    void seedTenantUsersAndBike() throws InterruptedException {
+        // A previous test's close hands the charge to the @Async listener. A
+        // DEPOSIT charge locks the rider row (FOR UPDATE) to take from the
+        // deposit, and the sweep below deletes riders and tenants: run both at
+        // once and Postgres reports a deadlock. Let that work finish first.
+        awaitAsyncWork();
         try {
             seedTenantUsersAndBikeOnce();
         } catch (DataIntegrityViolationException lateCharge) {
@@ -86,6 +98,17 @@ public abstract class ServiceJobTestBase extends PostgresTestBase {
             log.warn("Service-job cleanup: a late async charge failed the service_jobs "
                     + "delete; re-seeding on a fresh transaction");
             seedTenantUsersAndBikeOnce();
+        }
+    }
+
+    private void awaitAsyncWork() throws InterruptedException {
+        if (!(asyncExecutor instanceof ThreadPoolTaskExecutor pool)) {
+            return;
+        }
+        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(10).toNanos();
+        while ((pool.getActiveCount() > 0 || !pool.getThreadPoolExecutor().getQueue().isEmpty())
+                && System.nanoTime() < deadline) {
+            Thread.sleep(20);
         }
     }
 
