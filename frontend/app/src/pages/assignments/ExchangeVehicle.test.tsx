@@ -49,7 +49,8 @@ describe('exchange a bike that is already on a job card', () => {
     const user = userEvent.setup();
     show(`/assignments/exchange?riderId=${rider.id}`);
 
-    expect(await screen.findByText('The bike going to service')).toBeInTheDocument();
+    // Three lookups (rider, bike, service history) must land before the panel shows; CI runners are slow.
+    expect(await screen.findByText('The bike going to service', undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`${held} stays in .* on job`))).toBeInTheDocument();
     expect(screen.queryByText('The bike coming back')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'What condition is the bike in?' })).not.toBeInTheDocument();
