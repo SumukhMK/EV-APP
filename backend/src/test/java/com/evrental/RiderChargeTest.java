@@ -102,44 +102,74 @@ class RiderChargeTest extends ServiceJobTestBase {
     }
 
     @Test
-    void aChargeRaisedAfterTheWeeksBillWasMadeLandsOnThatBill() throws Exception {
-        // Opening the run freezes this week's row before the job closes.
-        mvc.perform(get("/api/v1/payments/runs/current?billingDay=MONDAY")
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
-        long before = superAdmin(jdbc -> jdbc.queryForObject(
-                "SELECT total_due_paise FROM payment_periods WHERE rider_id = ? ORDER BY period_start DESC LIMIT 1",
-                Long.class, riderId));
-
+    void aClosedJobsChargeIsOwedOnTheRidersAccountAtOnce() throws Exception {
         close("RIDER");
 
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-            var row = superAdmin(jdbc -> jdbc.queryForMap(
-                    "SELECT service_charges_paise, total_due_paise FROM payment_periods "
-                            + "WHERE rider_id = ? ORDER BY period_start DESC LIMIT 1", riderId));
-            assertThat(((Number) row.get("service_charges_paise")).longValue()).isEqualTo(85000);
-            assertThat(((Number) row.get("total_due_paise")).longValue()).isEqualTo(before + 85000);
-        });
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                mvc.perform(get("/api/v1/payments/riders/" + riderCode(riderId) + "/account")
+                                .header("Authorization", "Bearer " + token))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.owes").value(85000))
+                        .andExpect(jsonPath("$.lines[0].kind").value("CHARGE"))
+                        .andExpect(jsonPath("$.lines[0].note").value("Repair")));
     }
 
+    private long depositHeld() {
+        return superAdmin(jdbc -> jdbc.queryForObject(
+                "SELECT deposit_held_paise FROM riders WHERE id = ?", Long.class, riderId));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions account() throws Exception {
+        return mvc.perform(get("/api/v1/payments/riders/" + riderCode(riderId) + "/account")
+                .header("Authorization", "Bearer " + token)).andExpect(status().isOk());
+    }
+
+    /** "Deduct from the deposit" takes it out when the job closes, shows it, and the rider owes nothing for it. */
     @Test
-    void aDepositChargeIsRaisedToo() throws Exception {
-        // It never appears on a weekly run, but the money is owed either way.
+    void aDepositRepairComesOutOfTheDepositAtOnceAndIsNotOwed() throws Exception {
+        long before = depositHeld();
         close("DEPOSIT");
 
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
-                assertThat(chargeIdsForJob()).hasSize(1));
-        assertThat(asTenant(() -> charges.findByServiceJobId(jobRowId).orElseThrow()).getLiability())
-                .isEqualTo(ServiceLiability.DEPOSIT);
+                assertThat(depositHeld()).isEqualTo(before - 85000));
+        RiderCharge charge = asTenant(() -> charges.findByServiceJobId(jobRowId).orElseThrow());
+        assertThat(charge.getLiability()).isEqualTo(ServiceLiability.DEPOSIT);
+        assertThat(charge.getStatus()).isEqualTo(RiderChargeStatus.SETTLED);
+        account()
+                .andExpect(jsonPath("$.owes").value(0))
+                .andExpect(jsonPath("$.depositHeld").value(before - 85000))
+                .andExpect(jsonPath("$.lines[0].kind").value("DEPOSIT"))
+                .andExpect(jsonPath("$.lines[0].amount").value(85000))
+                .andExpect(jsonPath("$.lines[0].note").value("Repair · taken from the security deposit"));
     }
 
+    /** A deposit smaller than the repair covers what it can; the rest is owed like any repair. */
     @Test
-    void theFleetAbsorbingItRaisesNothing() throws Exception {
+    void whatTheDepositCannotCoverIsOwed() throws Exception {
+        superAdmin(jdbc -> jdbc.update("UPDATE riders SET deposit_held_paise = 50000 WHERE id = ?", riderId));
+        close("DEPOSIT");
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(depositHeld()).isZero());
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                account().andExpect(jsonPath("$.owes").value(35000)));
+    }
+
+    /** The company pays: recorded and shown on the account, never owed. */
+    @Test
+    void aCompanyRepairIsRecordedButNeverOwed() throws Exception {
+        long before = depositHeld();
         close("COMPANY");
 
-        // Nothing to wait for, so give the pool a moment to prove it stays empty.
-        Thread.sleep(1500);
-        assertThat(chargeIdsForJob()).isEmpty();
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertThat(chargeIdsForJob()).hasSize(1));
+        RiderCharge charge = asTenant(() -> charges.findByServiceJobId(jobRowId).orElseThrow());
+        assertThat(charge.getLiability()).isEqualTo(ServiceLiability.COMPANY);
+        assertThat(charge.getStatus()).isEqualTo(RiderChargeStatus.SETTLED);
+        assertThat(depositHeld()).isEqualTo(before);
+        account()
+                .andExpect(jsonPath("$.owes").value(0))
+                .andExpect(jsonPath("$.lines[0].kind").value("COMPANY"))
+                .andExpect(jsonPath("$.lines[0].note").value("Repair · paid by the company"));
     }
 
     /**

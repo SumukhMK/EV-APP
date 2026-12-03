@@ -746,7 +746,7 @@ public class DevFleetSeeder implements ApplicationRunner {
                             .filter(h -> !((java.sql.Date) h.get("started_on")).toLocalDate().isAfter(end))
                             .reduce((a, b) -> b).map(h -> (UUID) h.get("vehicle_id")).orElse(null);
                     long plan = r.seed().planRupees() * 100;
-                    long perDay = Math.round(plan / 7.0);
+                    long perDay = com.evrental.payment.RiderAccounts.perDay(plan);
                     long billed = days == 7 ? plan : perDay * days;
                     // The same two sums the run uses: open rider charges of this
                     // week, and open rider charges of earlier weeks.
@@ -794,9 +794,9 @@ public class DevFleetSeeder implements ApplicationRunner {
                             default -> null;
                         };
                         jdbc.update("""
-                                INSERT INTO payment_collections (tenant_id, period_id, amount_paise, method, reference, collected_on, collected_by_user_id)
-                                VALUES (?,?,?,?,?,?,?)
-                                """, tenantId, periodId, paid, r.seed().mode(), reference, collectedOn, collector);
+                                INSERT INTO payment_collections (tenant_id, rider_id, period_id, amount_paise, method, reference, collected_on, collected_by_user_id)
+                                VALUES (?,?,?,?,?,?,?,?)
+                                """, tenantId, r.id(), periodId, paid, r.seed().mode(), reference, collectedOn, collector);
                         collections++;
                     }
                     if ("PAID".equals(status)) {

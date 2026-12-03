@@ -58,4 +58,11 @@ public interface AssignmentQuery {
      * rider holds no bike.
      */
     java.util.Optional<java.time.LocalDate> billingStartedOn(UUID riderId);
+
+    /**
+     * When the rider's last return was recorded; empty if they never handed a
+     * bike back. The return form's "still owed" covers everything up to this
+     * moment, so a rider with no bike is billed only for what comes after.
+     */
+    java.util.Optional<java.time.Instant> lastReturnedAt(UUID riderId);
 }

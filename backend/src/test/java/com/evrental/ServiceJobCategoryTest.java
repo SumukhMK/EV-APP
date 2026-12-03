@@ -10,6 +10,7 @@ import com.evrental.service.DamageCategory;
 import com.evrental.service.ServiceJobClosedEvent;
 import com.evrental.service.ServiceJobFacade;
 import com.evrental.service.ServiceJobSource;
+import com.evrental.service.ServiceLiability;
 import com.evrental.vehicle.VehicleState;
 import java.util.List;
 import java.util.UUID;
@@ -284,16 +285,21 @@ class ServiceJobCategoryTest extends ServiceJobTestBase {
         assertThat(closedEvents()).isEmpty();
     }
 
+    /** A rider still on the bike can have a repair taken from the deposit, like any other job with a rider. */
     @Test
-    void theDepositIsNotInPlayOnABikeTheRiderStillHas() throws Exception {
+    void theDepositCanCoverARepairOnABikeTheRiderStillHas() throws Exception {
         String jobId = walkInJob("REPAIR_ONLY");
 
         close(jobId, """
               {"items":[{"label":"Brake pads","costPaise":50000,"kind":"PART"}],
                "liability":"DEPOSIT","technician":"Raju"}
               """)
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.field").value("liability"));
+                .andExpect(status().isOk());
+
+        assertThat(closedEvents()).singleElement().satisfies(event -> {
+            assertThat(event.liability()).isEqualTo(ServiceLiability.DEPOSIT);
+            assertThat(event.totalCostPaise()).isEqualTo(50000);
+        });
     }
 
     @Test

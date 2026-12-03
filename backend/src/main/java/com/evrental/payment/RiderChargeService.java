@@ -35,12 +35,9 @@ public class RiderChargeService {
     private final AssignmentQuery assignments;
     private final BillingClock clock;
     private final JdbcTemplate jdbc;
-    private final PaymentPeriodRepository periods;
 
     public RiderChargeService(RiderChargeRepository charges, RiderRepository riders,
-                              AssignmentQuery assignments, BillingClock clock, JdbcTemplate jdbc,
-                              PaymentPeriodRepository periods) {
-        this.periods = periods;
+                              AssignmentQuery assignments, BillingClock clock, JdbcTemplate jdbc) {
         this.charges = charges;
         this.riders = riders;
         this.assignments = assignments;
@@ -66,9 +63,6 @@ public class RiderChargeService {
         jdbc.queryForObject("SELECT set_config('app.tenant_id', ?, true)",
                 String.class, event.tenantId().toString());
 
-        if (!event.liability().raisesCharge()) {
-            return null;
-        }
         if (event.riderId() == null) {
             // Nobody to bill. The service refuses this at close time, so
             // reaching here means a job closed before that rule existed.
@@ -103,16 +97,16 @@ public class RiderChargeService {
             return null;
         }
 
+        if (event.liability() == com.evrental.service.ServiceLiability.COMPANY) {
+            // The company pays: a record, settled the moment it is made, so it
+            // is never billed and never owed — but it is visible.
+            charge.settle(clock.now());
+        } else if (event.liability() == com.evrental.service.ServiceLiability.DEPOSIT) {
+            return takeFromDeposit(event, charge);
+        }
+
         try {
             RiderCharge saved = charges.saveAndFlush(charge);
-            // The week's bill may already exist; add the charge to it now rather than a week late.
-            if (charge.getLiability() == ServiceLiability.RIDER) {
-                periods.findByRiderIdAndPeriodStart(event.riderId(), charge.getPeriodStart()).ifPresent(row ->
-                        row.refreshCharges(
-                                charges.sumOpenInPeriod(event.riderId(), row.getPeriodStart(), ServiceLiability.RIDER),
-                                charges.sumOpenBefore(event.riderId(), row.getPeriodStart(), ServiceLiability.RIDER),
-                                clock.today()));
-            }
             log.info("Raised {} charge of {} paise against rider {} for job {}",
                     charge.getLiability(), charge.getAmountPaise(), event.riderId(), event.jobId());
             return saved;
@@ -130,6 +124,44 @@ public class RiderChargeService {
             log.info("Job {} was charged by another delivery; nothing raised", event.jobId());
             return null;
         }
+    }
+
+    /**
+     * "Deduct from the security deposit": taken out the moment the job closes,
+     * so the deposit shown everywhere is what is really left. What the deposit
+     * cannot cover becomes an ordinary charge the rider owes. The deposit part
+     * is settled at once, so it is never billed and never folded into a
+     * settlement a second time.
+     */
+    private RiderCharge takeFromDeposit(ServiceJobClosedEvent event, RiderCharge charge) {
+        Rider rider = riders.findById(event.riderId()).orElseThrow();
+        long covered = Math.min(event.totalCostPaise(), Math.max(0, rider.getDepositHeldPaise()));
+        long rest = event.totalCostPaise() - covered;
+
+        RiderCharge first = null;
+        if (covered > 0) {
+            rider.setDepositHeldPaise(rider.getDepositHeldPaise() - covered);
+            riders.save(rider);
+            charge.setAmountPaise(covered);
+            charge.settle(clock.now());
+            first = charges.saveAndFlush(charge);
+        }
+        if (rest > 0) {
+            RiderCharge owed = new RiderCharge();
+            owed.setTenantId(event.tenantId());
+            owed.setRiderId(event.riderId());
+            // One row per job carries the job (idx_rc_one_per_job): the deposit
+            // part when there is one, otherwise this.
+            owed.setServiceJobId(first == null ? event.jobId() : null);
+            owed.setVehicleId(event.vehicleId());
+            owed.setAmountPaise(rest);
+            owed.setLiability(com.evrental.service.ServiceLiability.RIDER);
+            owed.setPeriodStart(charge.getPeriodStart());
+            RiderCharge saved = charges.saveAndFlush(owed);
+            if (first == null) first = saved;
+        }
+        log.info("Job {}: {} paise from rider {}'s deposit, {} paise owed", event.jobId(), covered, event.riderId(), rest);
+        return first;
     }
 
     /**

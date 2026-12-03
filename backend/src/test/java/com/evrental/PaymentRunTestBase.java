@@ -99,6 +99,7 @@ public abstract class PaymentRunTestBase extends PostgresTestBase {
             jdbc.update("DELETE FROM payment_collections WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM payment_periods WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM receipt_counters WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
+            jdbc.update("UPDATE assignments SET settlement_charge_id = NULL WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM rider_charges WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM qc_inspections WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM service_job_items WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
@@ -273,8 +274,26 @@ public abstract class PaymentRunTestBase extends PostgresTestBase {
                         + "amount_paid_paise, status) "
                         + "VALUES (?, ?, ?, ?, ?, ?, 7, ?, ?, 0, 0, ?, ?, ?) RETURNING id",
                 UUID.class, tenantId, riderId, periodStart, periodStart.plusDays(6), billingDay.name(),
-                totalDuePaise, Math.round(totalDuePaise / 7.0), totalDuePaise, totalDuePaise,
+                totalDuePaise, com.evrental.payment.RiderAccounts.perDay(totalDuePaise), totalDuePaise, totalDuePaise,
                 amountPaidPaise, status));
+    }
+
+    /**
+     * A past week and, when something was paid, the payment that paid it —
+     * the way weeks looked before V022, when a payment was tied to its week.
+     */
+    protected UUID insertPaidPeriod(UUID tenantId, UUID riderId, LocalDate periodStart,
+                                    BillingDay billingDay, long totalDuePaise, long amountPaidPaise) {
+        UUID period = insertPeriod(tenantId, riderId, periodStart, billingDay, totalDuePaise, amountPaidPaise, "PENDING");
+        if (amountPaidPaise > 0) {
+            superAdmin(jdbc -> jdbc.update(
+                    "INSERT INTO payment_collections (tenant_id, rider_id, period_id, amount_paise, method, collected_on) "
+                            + "VALUES (?, ?, ?, ?, 'UPI', ?)",
+                    tenantId, riderId, period, amountPaidPaise,
+                    java.sql.Timestamp.from(java.util.Collections.min(List.of(java.time.Instant.now(),
+                            periodStart.plusDays(6).atTime(19, 0).atZone(BillingClock.ZONE).toInstant())))));
+        }
+        return period;
     }
 
     /** The Monday or Wednesday this week's run is for, in the billing zone. */

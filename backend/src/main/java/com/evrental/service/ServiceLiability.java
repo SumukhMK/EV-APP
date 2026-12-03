@@ -13,7 +13,7 @@ public enum ServiceLiability {
     DEPOSIT,
     /** Billed to the rider on the next payment run. */
     RIDER,
-    /** The fleet absorbs it. No charge is raised. */
+    /** The fleet absorbs it. Recorded (settled at once) so the cost is visible, never billed. */
     COMPANY;
 
     /** Whether closing with this liability owes the rider a charge. */

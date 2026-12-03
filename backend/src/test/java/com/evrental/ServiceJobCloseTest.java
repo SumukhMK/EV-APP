@@ -109,13 +109,15 @@ class ServiceJobCloseTest extends ServiceJobTestBase {
                 .satisfies(event -> assertThat(event.liability()).isEqualTo(ServiceLiability.DEPOSIT));
     }
 
+    /** The company pays: an event so the cost is recorded (settled, never billed — RiderChargeTest). */
     @Test
-    void theFleetAbsorbingItRaisesNoCharge() throws Exception {
+    void theFleetAbsorbingItIsRecordedNotBilled() throws Exception {
         close("""
               {"items":[{"label":"Goodwill repair","costPaise":85000}],"liability":"COMPANY"}
               """).andExpect(status().isOk());
 
-        assertThat(closedEvents()).isEmpty();
+        assertThat(closedEvents()).singleElement()
+                .satisfies(event -> assertThat(event.liability()).isEqualTo(ServiceLiability.COMPANY));
     }
 
     /** Review Focus 4: a rider billed twice for one repair is the failure that matters. */

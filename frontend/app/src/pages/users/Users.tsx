@@ -15,6 +15,7 @@ import { Mono } from '../../components/Mono';
 import { SimpleTable } from '../../components/SimpleTable';
 import { TableFooter } from '../../components/TableFooter';
 import { EditUserDialog } from './EditUserDialog';
+import { useSession } from '../../app/sessionContext';
 import { listUsers } from '../../lib/api/users';
 import {
   USER_ROLE_LABEL,
@@ -40,6 +41,8 @@ const PAGE_SIZE = 12;
  * with the API.
  */
 export function Users() {
+  const { user } = useSession();
+  const isSuperAdmin = user.roleKey === 'SUPER_ADMIN';
   const theme = useTheme();
   // "Last active" is a secondary detail; it is dropped before the Edit action
   // would be pushed off a mid-size screen, so editing an account is always in
@@ -50,7 +53,7 @@ export function Users() {
   const [toast, setToast] = useState<string | null>(null);
 
   const list = useQuery({
-    queryKey: ['users', 'list', page],
+    queryKey: ['users', 'list', user.roleKey, page],
     queryFn: () => listUsers(page, PAGE_SIZE),
     placeholderData: keepPreviousData,
   });
@@ -156,7 +159,8 @@ export function Users() {
                 align: 'right',
                 width: 84,
                 render: (x) => (
-                  <Button color="inherit" size="small" onClick={() => setEditing(x)}>
+                  <Button color="inherit" size="small" onClick={() => setEditing(x)}
+                    disabled={x.role === 'SUPER_ADMIN' && !isSuperAdmin}>
                     Edit
                   </Button>
                 ),
