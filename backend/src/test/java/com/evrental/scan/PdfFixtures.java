@@ -78,8 +78,8 @@ final class PdfFixtures {
         }
     }
 
-    /** A real small JPEG whose SOF0 header is patched to claim {@code w x h}; the dictionary says 10x10. */
-    static byte[] pdfWithLyingJpeg(int w, int h) {
+    /** A real 8x8 JPEG whose SOF0 header is patched to claim {@code w x h}. */
+    static byte[] lyingJpeg(int w, int h) {
         byte[] jpeg = QrImages.jpeg(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB));
         for (int i = 0; i < jpeg.length - 9; i++) {
             if ((jpeg[i] & 0xFF) == 0xFF && (jpeg[i + 1] & 0xFF) == 0xC0) {
@@ -90,6 +90,70 @@ final class PdfFixtures {
                 break;
             }
         }
+        return jpeg;
+    }
+
+    /** zlib-compressed bytes, as FlateDecode expects. */
+    static byte[] deflate(byte[] data) {
+        java.util.zip.Deflater d = new java.util.zip.Deflater();
+        d.setInput(data);
+        d.finish();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        while (!d.finished()) {
+            out.write(buf, 0, d.deflate(buf));
+        }
+        d.end();
+        return out.toByteArray();
+    }
+
+    /**
+     * Text plus one image XObject over {@code raw} bytes, tagged with {@code filter} (a name or an
+     * array), declaring {@code w x h} RGB at 8 bits, with optional DecodeParms.
+     */
+    static byte[] pdfWithTextAndRawImage(List<String> lines, org.apache.pdfbox.cos.COSBase filter, byte[] raw,
+            int w, int h, org.apache.pdfbox.cos.COSDictionary decodeParms) {
+        return pdfWithTextAndRawImage(lines, filter, raw, w, h, decodeParms, null);
+    }
+
+    /** As above, with the image's /ColorSpace replaced by {@code colorSpace} when not null. */
+    static byte[] pdfWithTextAndRawImage(List<String> lines, org.apache.pdfbox.cos.COSBase filter, byte[] raw,
+            int w, int h, org.apache.pdfbox.cos.COSDictionary decodeParms, org.apache.pdfbox.cos.COSBase colorSpace) {
+        try (PDDocument doc = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                cs.setLeading(16);
+                cs.newLineAtOffset(50, 780);
+                for (String line : lines) {
+                    cs.showText(line);
+                    cs.newLine();
+                }
+                cs.endText();
+            }
+            PDImageXObject x = new PDImageXObject(doc, new java.io.ByteArrayInputStream(raw), filter, w, h, 8,
+                    org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB.INSTANCE);
+            if (decodeParms != null) {
+                x.getCOSObject().setItem(org.apache.pdfbox.cos.COSName.DECODE_PARMS, decodeParms);
+            }
+            if (colorSpace != null) {
+                x.getCOSObject().setItem(org.apache.pdfbox.cos.COSName.COLORSPACE, colorSpace);
+            }
+            page.setResources(new org.apache.pdfbox.pdmodel.PDResources());
+            page.getResources().add(x);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A real small JPEG whose SOF0 header is patched to claim {@code w x h}; the dictionary says 10x10. */
+    static byte[] pdfWithLyingJpeg(int w, int h) {
+        byte[] jpeg = lyingJpeg(w, h);
         try (PDDocument doc = new PDDocument()) {
             PDPage page = new PDPage(PDRectangle.A4);
             doc.addPage(page);

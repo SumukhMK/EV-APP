@@ -14,6 +14,8 @@ public class UnsupportedDocumentException extends Exception {
     public static final String UNSUPPORTED_FILE = "UNSUPPORTED_FILE";
     /** More pixels than any phone photo; refused before it is decoded. */
     public static final String IMAGE_TOO_LARGE = "IMAGE_TOO_LARGE";
+    /** A PDF far bigger than any e-Aadhaar; refused before it is parsed. */
+    public static final String PDF_TOO_LARGE = "PDF_TOO_LARGE";
 
     private final String code;
 

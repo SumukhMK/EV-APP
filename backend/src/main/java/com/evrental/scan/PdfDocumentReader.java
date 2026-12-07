@@ -6,12 +6,17 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -40,6 +45,18 @@ public final class PdfDocumentReader {
     public static final int MAX_PAGES = 2;
     private static final int MAX_FORM_DEPTH = 3;
 
+    /** Real e-Aadhaar PDFs are a few hundred KB; 3 MB leaves room and bounds the parse. */
+    public static final int MAX_PDF_BYTES = 3 * 1024 * 1024;
+
+    /**
+     * Filters whose output size follows from the image dictionary's /Width and /Height. Codecs that
+     * size themselves from their own header or DecodeParms (CCITT Columns/Rows, JBIG2, JPX) are not
+     * here: their decode is unbounded by anything checked. Abbreviated names are inline-image only
+     * and are not accepted.
+     */
+    private static final Set<COSName> PASS_THROUGH_FILTERS = Set.of(COSName.FLATE_DECODE, COSName.LZW_DECODE,
+            COSName.ASCII85_DECODE, COSName.ASCII_HEX_DECODE, COSName.RUN_LENGTH_DECODE);
+
     /** Total pixels allowed across every embedded image of one PDF (one full-size image, however it is split). */
     private static final long MAX_TOTAL_PIXELS = ImageLoader.MAX_PIXELS;
 
@@ -52,6 +69,9 @@ public final class PdfDocumentReader {
 
     public static PdfContent read(byte[] bytes, String password)
             throws PdfPasswordException, UnsupportedDocumentException {
+        if (bytes.length > MAX_PDF_BYTES) {
+            throw new UnsupportedDocumentException(UnsupportedDocumentException.PDF_TOO_LARGE);
+        }
         try (PDDocument doc = open(bytes, password)) {
             if (doc.getNumberOfPages() > MAX_PAGES) {
                 throw new UnsupportedDocumentException("PDF_TOO_MANY_PAGES");
@@ -89,22 +109,46 @@ public final class PdfDocumentReader {
             return;
         }
         for (var name : res.getXObjectNames()) {
-            PDXObject x = res.getXObject(name);
+            PDXObject x;
+            try {
+                x = res.getXObject(name);
+            } catch (IOException | RuntimeException e) {
+                continue; // one malformed entry does not hide the rest of the document
+            }
             if (x instanceof PDImageXObject img) {
-                // Size first, mask included: a few bytes can claim 30000x30000 and exhaust the heap on decode.
-                // An image whose real size cannot be read (JPEG 2000, damaged header) is skipped, not
-                // fatal: the holder photo is often JPX and the text layer must still be read.
-                PDImageXObject soft = img.getSoftMask();
-                PDImageXObject mask = img.getMask();
-                boolean ok = check(img, total);
-                ok &= check(soft, total);
-                ok &= check(mask, total);
-                if (ok) {
-                    out.add(img.getImage());
-                }
+                addImage(img, out, total);
             } else if (x instanceof PDFormXObject form && depth < MAX_FORM_DEPTH) {
                 collectImages(form.getResources(), out, depth + 1, total);
             }
+        }
+    }
+
+    /**
+     * Decodes one image if its size, mask included, is known and fits. A few bytes can claim
+     * 30000x30000 and exhaust the heap on decode, so size comes first. An image that cannot be
+     * sized or decoded is skipped, not fatal: the holder photo is often JPX and the text layer
+     * must still be read. Only a provably oversized image rejects the document.
+     */
+    private static void addImage(PDImageXObject img, List<BufferedImage> out, long[] total)
+            throws UnsupportedDocumentException {
+        PDImageXObject soft;
+        PDImageXObject mask;
+        try {
+            soft = img.getSoftMask();
+            mask = img.getMask();
+        } catch (IOException | RuntimeException e) {
+            return;
+        }
+        boolean ok = check(img, total);
+        ok &= check(soft, total);
+        ok &= check(mask, total);
+        if (!ok) {
+            return;
+        }
+        try {
+            out.add(img.getImage());
+        } catch (IOException | RuntimeException e) {
+            // corrupt body or malformed entry: skip this image only
         }
     }
 
@@ -116,10 +160,15 @@ public final class PdfDocumentReader {
         if (img == null) {
             return true;
         }
+        COSStream stream = img.getCOSObject();
+        List<COSName> filters = filters(stream);
+        if (filters == null || !boundedPredictors(stream, img.getWidth())) {
+            return false;
+        }
         long w = img.getWidth();
         long h = img.getHeight();
-        if (endsWithImageCodec(img)) {
-            // JPEG and JPEG 2000 decode at the size in the stream header, whatever the dictionary says.
+        if (!filters.isEmpty() && COSName.DCT_DECODE.equals(filters.get(filters.size() - 1))) {
+            // JPEG decodes at the size in its own header, whatever the dictionary says.
             int[] real = headerSize(img);
             if (real == null) {
                 return false;
@@ -135,19 +184,66 @@ public final class PdfDocumentReader {
         return true;
     }
 
-    private static boolean endsWithImageCodec(PDImageXObject img) {
-        List<COSName> filters = img.getStream().getFilters();
-        if (filters == null || filters.isEmpty()) {
-            return false;
+    /**
+     * The filter chain if every filter is a pass-through, optionally followed by one DCTDecode as
+     * the last filter; null otherwise. DCT anywhere else would decode at its header's size before
+     * any check could read that header.
+     */
+    private static List<COSName> filters(COSStream stream) {
+        COSBase f = stream.getDictionaryObject(COSName.FILTER);
+        List<COSName> chain = new ArrayList<>();
+        if (f instanceof COSName n) {
+            chain.add(n);
+        } else if (f instanceof COSArray arr) {
+            for (int i = 0; i < arr.size(); i++) {
+                if (!(arr.getObject(i) instanceof COSName n)) {
+                    return null;
+                }
+                chain.add(n);
+            }
+        } else if (f != null) {
+            return null;
         }
-        COSName last = filters.get(filters.size() - 1);
-        return COSName.DCT_DECODE.equals(last) || COSName.JPX_DECODE.equals(last);
+        for (int i = 0; i < chain.size(); i++) {
+            COSName n = chain.get(i);
+            boolean lastDct = i == chain.size() - 1 && COSName.DCT_DECODE.equals(n);
+            if (!lastDct && !PASS_THROUGH_FILTERS.contains(n)) {
+                return null;
+            }
+        }
+        return chain;
     }
 
-    /** Width and height from the still-encoded stream header; no pixels are allocated. */
+    /**
+     * Flate and LZW predictors allocate a row of Columns x Colors x BitsPerComponent before
+     * reading any data, so a row wider than the image itself is refused.
+     */
+    private static boolean boundedPredictors(COSStream stream, int width) {
+        COSBase p = stream.getDictionaryObject(COSName.DECODE_PARMS);
+        if (p instanceof COSArray arr) {
+            for (int i = 0; i < arr.size(); i++) {
+                if (arr.getObject(i) instanceof COSDictionary d && !boundedPredictor(d, width)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return !(p instanceof COSDictionary d) || boundedPredictor(d, width);
+    }
+
+    private static boolean boundedPredictor(COSDictionary d, int width) {
+        if (d.getInt(COSName.PREDICTOR, 1) <= 1) {
+            return true;
+        }
+        int columns = d.getInt(COSName.COLUMNS, 1);
+        int colors = d.getInt(COSName.COLORS, 1);
+        int bits = d.getInt(COSName.BITS_PER_COMPONENT, 8);
+        return columns >= 1 && columns <= width && colors >= 1 && colors <= 4 && bits >= 1 && bits <= 16;
+    }
+
+    /** Width and height from the still-encoded JPEG header; no pixels are allocated. */
     private static int[] headerSize(PDImageXObject img) {
-        try (InputStream raw = img.getStream().createInputStream(
-                        List.of(COSName.DCT_DECODE.getName(), COSName.JPX_DECODE.getName()));
+        try (InputStream raw = img.getStream().createInputStream(List.of(COSName.DCT_DECODE.getName()));
                 ImageInputStream in = new MemoryCacheImageInputStream(raw)) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {

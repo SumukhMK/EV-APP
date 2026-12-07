@@ -6,6 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.awt.image.BufferedImage;
 import java.security.KeyPair;
 import java.util.List;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.junit.jupiter.api.Test;
 
 class PdfDocumentReaderTest {
@@ -103,5 +106,84 @@ class PdfDocumentReaderTest {
         PdfContent c = PdfDocumentReader.read(pdf, null);
         assertThat(c.text()).contains("Ravi Kumar");
         assertThat(c.embeddedImages()).isEmpty();
+    }
+
+    @Test
+    void aJpegThatIsNotTheLastFilterIsSkippedWithoutDecoding() throws Exception {
+        // PDFBox would run DCT at the header's 30000x30000; the header check only reaches a last-position DCT.
+        COSArray chain = new COSArray(List.of(COSName.DCT_DECODE, COSName.FLATE_DECODE));
+        byte[] pdf = PdfFixtures.pdfWithTextAndRawImage(LINES, chain, PdfFixtures.lyingJpeg(30000, 30000),
+                10, 10, null);
+        PdfContent c = PdfDocumentReader.read(pdf, null);
+        assertThat(c.text()).contains("Ravi Kumar");
+        assertThat(c.embeddedImages()).isEmpty();
+    }
+
+    @Test
+    void aJpegBehindFlateIsStillHeaderChecked() {
+        COSArray chain = new COSArray(List.of(COSName.FLATE_DECODE, COSName.DCT_DECODE));
+        byte[] raw = PdfFixtures.deflate(PdfFixtures.lyingJpeg(30000, 30000));
+        byte[] pdf = PdfFixtures.pdfWithTextAndRawImage(LINES, chain, raw, 10, 10, null);
+        assertThatThrownBy(() -> PdfDocumentReader.read(pdf, null))
+                .isInstanceOf(UnsupportedDocumentException.class)
+                .hasMessage("IMAGE_TOO_LARGE");
+    }
+
+    @Test
+    void aCcittImageSizedByDecodeParmsIsSkipped() throws Exception {
+        // CCITT decodes Columns x Rows from DecodeParms, not the dictionary's 10x10.
+        COSDictionary parms = new COSDictionary();
+        parms.setInt(COSName.COLUMNS, 40_000);
+        parms.setInt(COSName.ROWS, 40_000);
+        parms.setInt(COSName.K, -1);
+        byte[] pdf = PdfFixtures.pdfWithTextAndRawImage(LINES, COSName.CCITTFAX_DECODE, new byte[] {0, 0, 0, 0},
+                10, 10, parms);
+        PdfContent c = PdfDocumentReader.read(pdf, null);
+        assertThat(c.text()).contains("Ravi Kumar");
+        assertThat(c.embeddedImages()).isEmpty();
+    }
+
+    @Test
+    void aFlatePredictorWiderThanTheImageIsSkipped() throws Exception {
+        // The predictor allocates a row of Columns x Colors x BitsPerComponent before reading any data.
+        COSDictionary parms = new COSDictionary();
+        parms.setInt(COSName.PREDICTOR, 12);
+        parms.setInt(COSName.COLUMNS, 50_000_000);
+        parms.setInt(COSName.COLORS, 3);
+        byte[] raw = PdfFixtures.deflate(new byte[10 * 31]);
+        byte[] pdf = PdfFixtures.pdfWithTextAndRawImage(LINES, COSName.FLATE_DECODE, raw, 10, 10, parms);
+        PdfContent c = PdfDocumentReader.read(pdf, null);
+        assertThat(c.text()).contains("Ravi Kumar");
+        assertThat(c.embeddedImages()).isEmpty();
+    }
+
+    @Test
+    void aFlateImageWithACorruptBodyDoesNotRejectThePdf() throws Exception {
+        // PDFBox tolerates a broken zlib stream (warns, pads the raster), so this image may come back
+        // blank; what matters is that the text is still read and nothing is thrown.
+        byte[] garbage = "this is not a zlib stream at all, just bytes".getBytes();
+        byte[] pdf = PdfFixtures.pdfWithTextAndRawImage(LINES, COSName.FLATE_DECODE, garbage, 10, 10, null);
+        PdfContent c = PdfDocumentReader.read(pdf, null);
+        assertThat(c.text()).contains("Ravi Kumar");
+        assertThat(c.embeddedImages()).hasSizeLessThanOrEqualTo(1);
+    }
+
+    @Test
+    void anImageWithAMalformedColourSpaceIsSkippedAndTheTextStillReads() throws Exception {
+        byte[] raw = PdfFixtures.deflate(new byte[10 * 10 * 3]);
+        byte[] pdf = PdfFixtures.pdfWithTextAndRawImage(LINES, COSName.FLATE_DECODE, raw, 10, 10, null,
+                COSName.getPDFName("NoSuchSpace"));
+        PdfContent c = PdfDocumentReader.read(pdf, null);
+        assertThat(c.text()).contains("Ravi Kumar");
+        assertThat(c.embeddedImages()).isEmpty();
+    }
+
+    @Test
+    void aPdfOverThreeMegabytesIsRefusedBeforeParsing() {
+        byte[] big = new byte[3 * 1024 * 1024 + 1];
+        System.arraycopy("%PDF-1.4\n".getBytes(), 0, big, 0, 9);
+        assertThatThrownBy(() -> PdfDocumentReader.read(big, null))
+                .isInstanceOf(UnsupportedDocumentException.class)
+                .hasMessage("PDF_TOO_LARGE");
     }
 }
