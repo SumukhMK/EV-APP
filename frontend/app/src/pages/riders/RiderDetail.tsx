@@ -38,6 +38,8 @@ import {
   BILLING_DAY_LABEL,
 } from '../../lib/labels';
 import { formatDate, rupees } from '../../lib/format';
+
+const GENDER_LABEL = { MALE: 'Male', FEMALE: 'Female', TRANSGENDER: 'Transgender' } as const;
 import { neutral, status as tones } from '../../theme/tokens';
 
 /**
@@ -296,6 +298,8 @@ export function RiderDetail() {
           columns={2}
           items={[
             { label: 'Permanent address', value: r.permanentAddress || '—' },
+            { label: 'Date of birth', value: r.dateOfBirth ? <Mono sx={{ fontSize: 13 }}>{formatDate(r.dateOfBirth)}</Mono> : '—' },
+            { label: 'Gender', value: r.gender ? GENDER_LABEL[r.gender] : '—' },
             { label: 'Local address', value: r.localAddress || '—' },
             { label: 'City', value: r.city || '—' },
             { label: 'State', value: r.state || '—' },

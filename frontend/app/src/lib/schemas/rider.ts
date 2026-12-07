@@ -35,6 +35,12 @@ export const onboardRiderSchema = z.object({
     .min(1, 'Permanent address is required')
     .min(5, 'Min 5 characters required')
     .max(200, 'Address is too long'),
+  // Optional: read off the Aadhaar card, or typed. Blank is fine.
+  dateOfBirth: z
+    .string()
+    .refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Use the format YYYY-MM-DD')
+    .refine((v) => v === '' || v < new Date().toISOString().slice(0, 10), 'Date of birth must be in the past'),
+  gender: z.enum(['', 'MALE', 'FEMALE', 'TRANSGENDER']),
 
   // Contact — step 2. One spare number beside the rider's own.
   phone: z
@@ -143,6 +149,8 @@ export const ONBOARD_RIDER_DEFAULTS: OnboardRiderValues = {
   aadhaarNumber: '',
   name: '',
   permanentAddress: '',
+  dateOfBirth: '',
+  gender: '',
   phone: '',
   whatsappNumber: '',
   alternateNumber1: '',

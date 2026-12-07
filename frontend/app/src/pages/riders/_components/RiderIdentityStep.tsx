@@ -1,6 +1,8 @@
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import { useFormContext } from 'react-hook-form';
+import { DateField } from '../../../components/form/DateField';
+import { SelectField } from '../../../components/form/SelectField';
 import { StepSection } from '../../../components/StepSection';
 import { VerifyField } from '../../../components/VerifyField';
 import { MandatoryLabel } from '../../../components/form/MandatoryLabel';
@@ -20,7 +22,7 @@ interface Props {
  * Name and address are plain text fields on the same form.
  */
 export function RiderIdentityStep({ step, verification }: Props) {
-  const { register, formState, setValue, watch } = useFormContext();
+  const { register, formState, setValue, watch, control } = useFormContext();
 
   const aadhaarValue = watch('aadhaarNumber') ?? '';
 
@@ -78,6 +80,26 @@ export function RiderIdentityStep({ step, verification }: Props) {
             multiline
             minRows={2}
             sx={{ gridColumn: { xs: '1 / -1', sm: '1 / -1' } }}
+          />
+
+          {/* Both come off the Aadhaar card and neither is required. */}
+          <DateField
+            label="Date of birth"
+            value={(watch('dateOfBirth') as string) ?? ''}
+            onChange={(next) => setValue('dateOfBirth', next, { shouldValidate: formState.isSubmitted })}
+            error={fieldError('dateOfBirth').error}
+            helperText={fieldError('dateOfBirth').helperText}
+          />
+          <SelectField
+            control={control}
+            name="gender"
+            label="Gender"
+            options={[
+              { value: '', label: 'Not stated' },
+              { value: 'MALE', label: 'Male' },
+              { value: 'FEMALE', label: 'Female' },
+              { value: 'TRANSGENDER', label: 'Transgender' },
+            ]}
           />
         </Box>
       </Box>

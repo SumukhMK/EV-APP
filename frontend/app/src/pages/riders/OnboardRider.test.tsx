@@ -125,6 +125,35 @@ describe('onboard rider — the form answers a refused submit', () => {
   });
 });
 
+describe('onboard rider — date of birth and gender', () => {
+  /** Both come off the Aadhaar card; both optional, so neither is starred. */
+  it('sends the date of birth and gender when filled, and marks neither mandatory', async () => {
+    vi.mocked(onboardRider).mockResolvedValue(createdRider);
+    showWithRoutes();
+    const user = userEvent.setup({ delay: null });
+    await fillForm(user);
+    for (const label of [/Date of birth/, /Gender/]) {
+      expect(screen.getByText(label, { selector: 'label, .MuiInputLabel-root' }).textContent).not.toContain('*');
+    }
+    await user.type(screen.getByLabelText(/Date of birth/), '19940315');
+    await user.click(screen.getByRole('combobox', { name: /Gender/ }));
+    await user.click(await screen.findByRole('option', { name: 'Male' }));
+    await user.click(screen.getByRole('button', { name: 'Onboard rider' }));
+    await waitFor(() => expect(onboardRider).toHaveBeenCalled());
+    expect(vi.mocked(onboardRider).mock.calls[0][0]).toMatchObject({ dateOfBirth: '1994-03-15', gender: 'MALE' });
+  }, 20000);
+
+  it('sends nulls when they are left empty', async () => {
+    vi.mocked(onboardRider).mockResolvedValue(createdRider);
+    showWithRoutes();
+    const user = userEvent.setup({ delay: null });
+    await fillForm(user);
+    await user.click(screen.getByRole('button', { name: 'Onboard rider' }));
+    await waitFor(() => expect(onboardRider).toHaveBeenCalled());
+    expect(vi.mocked(onboardRider).mock.calls[0][0]).toMatchObject({ dateOfBirth: null, gender: null });
+  }, 20000);
+});
+
 describe('onboard rider — the confirmation lands before the route', () => {
   /**
    * The save used to route straight to the rider's record, so the only

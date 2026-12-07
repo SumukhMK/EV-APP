@@ -74,6 +74,9 @@ export async function decideKyc(id: string, decision: 'VERIFIED' | 'REJECTED'): 
 }
 
 
+/** Date of birth and gender of riders onboarded this session, shown on the detail page. */
+const idCardExtras = new Map<string, Pick<RiderDetail, 'dateOfBirth' | 'gender'>>();
+
 export async function getRider(id: string): Promise<RiderDetail> {
   const r = riders.find((x) => x.id === id);
   if (!r) throw new ApiError(`No rider with id ${id}`, 404);
@@ -97,7 +100,7 @@ export async function getRider(id: string): Promise<RiderDetail> {
         })),
     )
     .sort((a, b) => b.startedOn.localeCompare(a.startedOn));
-  return delay({ ...r, assignments });
+  return delay({ ...r, ...idCardExtras.get(id), assignments });
 }
 
 /**
@@ -149,6 +152,8 @@ export async function onboardRider(body: OnboardRiderRequest): Promise<Rider> {
     paymentMode: body.paymentMode,
   };
   riders.unshift(created);
+  // The register row has no such columns; the detail view does.
+  idCardExtras.set(created.id, { dateOfBirth: body.dateOfBirth ?? null, gender: body.gender ?? null });
   // `depositPaid` is recorded against the rider's ledger server-side; the
   // register holds the deposit plan, which is what a deboard settles against.
   void body.depositPaid;

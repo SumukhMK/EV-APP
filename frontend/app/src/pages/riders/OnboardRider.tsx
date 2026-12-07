@@ -40,7 +40,7 @@ import { shakeStyles } from '../../hooks/useShakeValidation';
  */
 /** Which section each field lives in, in the order the sections appear. */
 const FIELD_STEP: Record<keyof OnboardRiderValues, number> = {
-  aadhaarNumber: 1, name: 1, permanentAddress: 1,
+  aadhaarNumber: 1, name: 1, permanentAddress: 1, dateOfBirth: 1, gender: 1,
   phone: 2, whatsappNumber: 2, alternateNumber1: 2,
   localAddress: 3, state: 3, city: 3, pinCode: 3, panNumber: 3, drivingLicence: 3,
   workingPlatform: 4, platformRiderId: 4, planRupees: 4, billingDay: 4, paymentDay: 4,
@@ -71,6 +71,8 @@ export function OnboardRider() {
         aadhaarNumber: values.aadhaarNumber,
         name: values.name,
         permanentAddress: values.permanentAddress,
+        dateOfBirth: values.dateOfBirth || null,
+        gender: values.gender || null,
         // Contact — step 2.
         phone: values.phone,
         whatsappNumber: values.whatsappNumber,
