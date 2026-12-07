@@ -111,6 +111,8 @@ public class RiderService {
         // is absent rather than an empty string, which reads as "answered
         // with nothing".
         rider.setPermanentAddress(trimmed(request.permanentAddress()));
+        rider.setDateOfBirth(request.dateOfBirth());
+        rider.setGender(request.gender());
         rider.setWhatsappNumber(trimmed(request.whatsappNumber()));
         rider.setAlternateNumber1(trimmed(request.alternateNumber1()));
         rider.setLocalAddress(trimmed(request.localAddress()));

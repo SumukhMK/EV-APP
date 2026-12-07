@@ -135,4 +135,54 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.depositPaid").value(300000));
     }
+
+    /** The Aadhaar card carries both; the register keeps them. */
+    @Test
+    void dateOfBirthAndGenderSurviveOnboarding() throws Exception {
+        MvcResult created = mvc.perform(post("/api/v1/riders")
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("9845090001", "9845090041")
+                                     .replace("234567890124", "498765432102")
+                                     .replace("\"name\":", "\"dateOfBirth\": \"1994-03-15\", \"gender\": \"MALE\", \"name\":")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get("/api/v1/riders/" + id)
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dateOfBirth").value("1994-03-15"))
+                .andExpect(jsonPath("$.gender").value("MALE"));
+    }
+
+    @Test
+    void dateOfBirthAndGenderAreOptional() throws Exception {
+        MvcResult created = mvc.perform(post("/api/v1/riders")
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("9845090001", "9845090051")
+                                     .replace("234567890124", "987654321096")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get("/api/v1/riders/" + id)
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dateOfBirth").doesNotExist())
+                .andExpect(jsonPath("$.gender").doesNotExist());
+    }
+
+    @Test
+    void aDateOfBirthInTheFutureIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/riders")
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("9845090001", "9845090061")
+                                     .replace("234567890124", "876543210988")
+                                     .replace("\"name\":", "\"dateOfBirth\": \"2999-01-01\", \"name\":")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.field").value("dateOfBirth"));
+    }
 }

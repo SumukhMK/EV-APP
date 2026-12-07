@@ -37,6 +37,10 @@ public record OnboardRiderRequest(
         @NotBlank(message = "Permanent address is required")
         @Size(min = 5, max = 200, message = "Permanent address must be 5 to 200 characters")
         String permanentAddress,
+        // Read off the Aadhaar card when scanned; both optional.
+        @jakarta.validation.constraints.Past(message = "Date of birth must be in the past")
+        LocalDate dateOfBirth,
+        Gender gender,
 
         // Contact — step 2. One spare number beside the rider's own.
         @NotBlank(message = "Phone is required")
