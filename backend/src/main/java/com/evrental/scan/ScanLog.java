@@ -91,11 +91,14 @@ public class ScanLog {
      * Records where a scan's masked copy was stored. Like {@link #record}, it
      * runs after a file scan that held no transaction, so it names the tenant
      * itself.
+     *
+     * @return whether exactly the one scan row took the key; false when the
+     *     row is gone or not this tenant's, and then nothing points at the copy
      */
     @Transactional
-    public void setObjectKey(UUID tenantId, UUID scanId, String objectKey) {
+    public boolean setObjectKey(UUID tenantId, UUID scanId, String objectKey) {
         jdbc.queryForObject("SELECT set_config('app.tenant_id', ?, true)", String.class, tenantId.toString());
-        jdbc.update("UPDATE document_scans SET object_key = ? WHERE id = ?", objectKey, scanId);
+        return jdbc.update("UPDATE document_scans SET object_key = ? WHERE id = ?", objectKey, scanId) == 1;
     }
 
     /**

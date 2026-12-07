@@ -18,10 +18,15 @@ import org.springframework.transaction.support.TransactionTemplate;
  * bucket for ever, tied to no one. Nightly, any copy whose scan is still
  * unconfirmed after 24 hours is deleted and its key cleared.
  *
- * <p>The object goes first, then the key, and no transaction is held while
- * the store is called: a delete that fails leaves the key for the next run,
- * so nothing is orphaned in the bucket. Runs under the super-admin sentinel,
- * because it is a cross-tenant job, like {@code VehicleImportSweeper}.
+ * <p>Each copy is claimed first: its key is cleared only while the scan is
+ * still unconfirmed, and only a claimed copy is deleted. A clerk who saves
+ * the rider while the sweep runs therefore either confirms first (the claim
+ * finds nothing and the copy stays) or after (the confirmed scan simply has
+ * no copy) — never a confirmed scan pointing at a deleted object. A delete
+ * that then fails leaves a rare orphan in the bucket, which is the safer
+ * failure. No transaction is held while the store is called. Runs under the
+ * super-admin sentinel, because it is a cross-tenant job, like
+ * {@code VehicleImportSweeper}.
  */
 @Component
 public class ScanCopySweeper {
@@ -59,21 +64,37 @@ public class ScanCopySweeper {
                     """, (rs, n) -> new Stale(rs.getObject(1, UUID.class), rs.getString(2)), BATCH);
         });
         int failed = 0;
+        String failure = null;
         for (Stale s : stale) {
+            if (!claim(s)) {
+                continue;
+            }
             try {
                 store.delete(s.key());
             } catch (RuntimeException e) {
                 failed++;
-                continue;
+                failure = e.getClass().getSimpleName();
             }
-            tx.executeWithoutResult(status -> {
-                jdbc.queryForObject("SELECT set_config('app.tenant_id', '*', true)", String.class);
-                jdbc.update("UPDATE document_scans SET object_key = NULL WHERE id = ? AND object_key = ?",
-                        s.id(), s.key());
-            });
         }
         if (failed > 0) {
-            LOG.warn("Unconfirmed copy sweep: {} of {} deletes failed; retried next run", failed, stale.size());
+            LOG.warn("Unconfirmed copy sweep: {} of {} deletes failed ({}); those objects are orphaned",
+                    failed, stale.size(), failure);
         }
+    }
+
+    /**
+     * Clears the key while the scan is still unconfirmed and still points at
+     * this object. The row lock serialises it with a confirm: whichever
+     * commits second sees the other's change.
+     *
+     * @return whether this run now owns the object and should delete it
+     */
+    private boolean claim(Stale s) {
+        Integer claimed = tx.execute(status -> {
+            jdbc.queryForObject("SELECT set_config('app.tenant_id', '*', true)", String.class);
+            return jdbc.update("UPDATE document_scans SET object_key = NULL "
+                    + "WHERE id = ? AND object_key = ? AND confirmed_at IS NULL", s.id(), s.key());
+        });
+        return claimed != null && claimed == 1;
     }
 }

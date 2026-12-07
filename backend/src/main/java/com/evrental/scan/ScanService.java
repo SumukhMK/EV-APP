@@ -365,10 +365,18 @@ public class ScanService {
             LOG.warn("Storing a masked copy failed: {}", e.getClass().getSimpleName());
             return r.withWarning(new ScanWarning(COPY_NOT_KEPT, null, MSG_COPY_NOT_SAVED));
         }
+        boolean recorded;
         try {
-            log.setObjectKey(tenantId, r.scanId(), key);
+            recorded = log.setObjectKey(tenantId, r.scanId(), key);
+            if (!recorded) {
+                LOG.warn("Recording a masked copy updated no scan row");
+            }
         } catch (RuntimeException e) {
             LOG.warn("Recording a masked copy failed: {}", e.getClass().getSimpleName());
+            recorded = false;
+        }
+        if (!recorded) {
+            // Nothing points at the object, so neither a viewer nor the sweep would find it.
             deleteQuietly(key);
             return r.withWarning(new ScanWarning(COPY_NOT_KEPT, null, MSG_COPY_NOT_SAVED));
         }
