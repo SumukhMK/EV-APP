@@ -29,6 +29,10 @@ public final class AadhaarFieldMapper {
     private static final String MSG_UNSUPPORTED = "This QR version isn't supported yet. Type the details.";
     private static final String MSG_MISMATCH = "The number doesn't match the QR's last 4 digits.";
 
+    private static final String MSG_NOT_AADHAAR = "This QR code isn't from an Aadhaar card. Scan the QR on the Aadhaar.";
+    /** Also the message for QR_TOO_LARGE and any code we have no wording for. */
+    private static final String MSG_UNREADABLE = "This QR code couldn't be read. Type the details.";
+
     private AadhaarFieldMapper() {}
 
     public static ScanResult fromQr(AadhaarQrData d, ScanSource source, LocalDate today) {
@@ -77,35 +81,48 @@ public final class AadhaarFieldMapper {
         return new ScanResult(null, ScanKind.AADHAAR, s, null, f, List.of(), w);
     }
 
-    /** QR wins per field; the PDF supplies the full number the Secure QR lacks. */
+    /**
+     * QR wins per field; the PDF supplies the full number the Secure QR lacks.
+     * When both sides show last 4 digits and they differ, the documents
+     * disagree on identity, so nothing is taken from the PDF.
+     */
     public static ScanResult merge(ScanResult qr, ScanResult pdf) {
         Map<String, ScanField> f = new LinkedHashMap<>(qr.fields());
         List<ScanWarning> w = new ArrayList<>(qr.warnings());
-        pdf.fields().forEach(f::putIfAbsent);
-
-        ScanField pdfNumber = pdf.fields().get("aadhaarNumber");
-        ScanField qrLast4 = qr.fields().get("aadhaarLast4");
-        if (!qr.fields().containsKey("aadhaarNumber") && pdfNumber != null) {
-            if (qrLast4 == null || qrLast4.value().equals(AadhaarNumber.last4(pdfNumber.value()))) {
+        String qrLast4 = last4Of(qr);
+        String pdfLast4 = last4Of(pdf);
+        boolean mismatch = qrLast4 != null && pdfLast4 != null && !qrLast4.equals(pdfLast4);
+        if (mismatch) {
+            w.add(new ScanWarning("AADHAAR_LAST4_MISMATCH", "aadhaarNumber", MSG_MISMATCH));
+        } else {
+            pdf.fields().forEach(f::putIfAbsent);
+            if (f.containsKey("aadhaarNumber")) {
                 w.removeIf(x -> x.code().equals("AADHAAR_NUMBER_NOT_IN_QR"));
-            } else {
-                f.remove("aadhaarNumber");
-                w.add(new ScanWarning("AADHAAR_LAST4_MISMATCH", "aadhaarNumber", MSG_MISMATCH));
             }
-        }
-        for (ScanWarning pw : pdf.warnings()) {
-            if (w.stream().noneMatch(x -> x.code().equals(pw.code()))) {
-                w.add(pw);
+            for (ScanWarning pw : pdf.warnings()) {
+                if (w.stream().noneMatch(x -> x.code().equals(pw.code()))) {
+                    w.add(pw);
+                }
             }
         }
         return new ScanResult(null, ScanKind.AADHAAR, qr.source(), qr.signature(), f, List.of(), w);
+    }
+
+    private static String last4Of(ScanResult r) {
+        ScanField n = r.fields().get("aadhaarNumber");
+        if (n != null) {
+            return AadhaarNumber.last4(n.value());
+        }
+        ScanField l = r.fields().get("aadhaarLast4");
+        return l == null ? null : l.value();
     }
 
     public static ScanResult none(String warningCode) {
         String msg = switch (warningCode) {
             case "QR_NOT_FOUND" -> MSG_NO_QR;
             case "UNSUPPORTED_QR_VERSION" -> MSG_UNSUPPORTED;
-            default -> throw new IllegalArgumentException("Unknown warning code");
+            case "NOT_AADHAAR_QR" -> MSG_NOT_AADHAAR;
+            default -> MSG_UNREADABLE;
         };
         return new ScanResult(null, ScanKind.AADHAAR, ScanSource.NONE, null,
                 new LinkedHashMap<>(), List.of(), List.of(new ScanWarning(warningCode, null, msg)));

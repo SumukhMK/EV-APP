@@ -129,4 +129,44 @@ class AadhaarFieldMapperTest {
         assertThat(r.fields()).isEmpty();
         assertThat(r.warnings().get(0).message()).startsWith("No QR code found.");
     }
+
+    @Test
+    void noneWordsEveryCodeAndNeverThrows() {
+        assertThat(AadhaarFieldMapper.none("NOT_AADHAAR_QR").warnings().get(0).message())
+                .isEqualTo("This QR code isn't from an Aadhaar card. Scan the QR on the Aadhaar.");
+        assertThat(AadhaarFieldMapper.none("QR_TOO_LARGE").warnings().get(0).message())
+                .isEqualTo("This QR code couldn't be read. Type the details.");
+        ScanResult r = AadhaarFieldMapper.none("SOMETHING_NEW");
+        assertThat(r.warnings().get(0).code()).isEqualTo("SOMETHING_NEW");
+        assertThat(r.warnings().get(0).field()).isNull();
+        assertThat(r.warnings().get(0).message()).isEqualTo("This QR code couldn't be read. Type the details.");
+    }
+
+    @Test
+    void maskedPdfLast4MismatchWarns() {
+        ScanResult masked = AadhaarFieldMapper.fromPdfText(new EAadhaarText("Asha Rao",
+                LocalDate.of(1990, 1, 1), "FEMALE", "12 MG Road", null, "9999", true), TODAY);
+        ScanResult m = AadhaarFieldMapper.merge(qrResult(), masked);
+        assertThat(hasWarning(m, "AADHAAR_LAST4_MISMATCH")).isTrue();
+        assertThat(m.fields()).doesNotContainKey("aadhaarNumber");
+    }
+
+    @Test
+    void mismatchFillsNothingFromPdf() {
+        AadhaarQrData noAddress = new AadhaarQrData(QrKind.SECURE_V2, SignatureStatus.VERIFIED, "Asha Rao",
+                LocalDate.of(1990, 1, 1), null, "F", null, null, null, null, null, null, null, null, null,
+                null, null, "0124", null);
+        ScanResult q = AadhaarFieldMapper.fromQr(noAddress, ScanSource.SECURE_QR, TODAY);
+        ScanResult m = AadhaarFieldMapper.merge(q, pdf("498765432102"));
+        assertThat(hasWarning(m, "AADHAAR_LAST4_MISMATCH")).isTrue();
+        assertThat(m.fields()).doesNotContainKey("permanentAddress");
+    }
+
+    @Test
+    void oldXmlIsNeverFlaggedSignatureNotVerified() {
+        AadhaarQrData d = qr(QrKind.OLD_XML, SignatureStatus.NOT_SIGNED, LocalDate.of(1990, 1, 1), "M",
+                "Bengaluru", "Bengaluru", null, "234567890124");
+        assertThat(hasWarning(AadhaarFieldMapper.fromQr(d, ScanSource.OLD_QR, TODAY),
+                "SIGNATURE_NOT_VERIFIED")).isFalse();
+    }
 }
