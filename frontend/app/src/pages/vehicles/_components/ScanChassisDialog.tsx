@@ -20,7 +20,8 @@ import type { ScanResult } from '../../../types/scan';
 /** What the operator chose: the number, and the RC's registration when one was read. */
 export interface ChassisChoice {
   scanId: string | null;
-  chassisNumber: string;
+  /** Null when only the RC's registration was read. */
+  chassisNumber: string | null;
   registrationNumber: string | null;
 }
 
@@ -180,7 +181,11 @@ export default function ScanChassisDialog({ open, model, onClose, onApply }: Pro
             )}
             <Box sx={{ display: 'grid', gap: 3, alignContent: 'start' }}>
               {candidates.length === 0 ? (
-                <Typography sx={{ fontSize: 14 }}>No chassis number could be read from this photo.</Typography>
+                <Typography sx={{ fontSize: 14 }}>
+                  {registration
+                    ? 'No chassis number could be read, but the registration was. Type the chassis number.'
+                    : 'No chassis number could be read from this photo.'}
+                </Typography>
               ) : (
                 <>
                   <Typography sx={{ fontSize: 13, color: 'grey.500' }}>Pick the one that matches the plate</Typography>
@@ -230,19 +235,19 @@ export default function ScanChassisDialog({ open, model, onClose, onApply }: Pro
             <Button color="inherit" onClick={reset}>
               Scan another
             </Button>
-            {chosen && (
+            {(chosen || registration) && (
               <Button
                 variant="contained"
                 onClick={() => {
                   onApply({
                     scanId: result.scanId,
-                    chassisNumber: chosen.value,
+                    chassisNumber: chosen?.value ?? null,
                     registrationNumber: registration?.value ?? null,
                   });
                   close();
                 }}
               >
-                Use this number
+                {chosen ? 'Use this number' : 'Use this registration'}
               </Button>
             )}
           </>

@@ -58,19 +58,17 @@ public class ScanLog {
                 .stream().findFirst();
     }
 
-    public boolean riderExists(UUID riderId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM riders WHERE id = ?)", Boolean.class, riderId));
+    /** The vehicle with this registry id, as its internal id; empty when not this tenant's (RLS). */
+    public Optional<UUID> vehicleIdByCode(String registryId) {
+        return jdbc.queryForList("SELECT id FROM vehicles WHERE registry_id = ?", UUID.class, registryId)
+                .stream().findFirst();
     }
 
-    public boolean vehicleExists(UUID vehicleId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM vehicles WHERE id = ?)", Boolean.class, vehicleId));
-    }
-
-    /** The rider's stored (encrypted) Aadhaar number. */
-    public Optional<String> riderAadhaarEncrypted(UUID riderId) {
-        return jdbc.queryForList("SELECT aadhaar_encrypted FROM riders WHERE id = ?", String.class, riderId)
+    /** The rider with this code and their stored (encrypted) Aadhaar number; empty when not this tenant's. */
+    public Optional<RiderRef> riderByCode(String riderCode) {
+        return jdbc.query("SELECT id, aadhaar_encrypted FROM riders WHERE rider_code = ?",
+                        (rs, n) -> new RiderRef(rs.getObject("id", UUID.class), rs.getString("aadhaar_encrypted")),
+                        riderCode)
                 .stream().findFirst();
     }
 
@@ -86,4 +84,6 @@ public class ScanLog {
     }
 
     public record ScanRow(ScanKind kind, String aadhaarLast4, boolean confirmed) {}
+
+    public record RiderRef(UUID id, String aadhaarEncrypted) {}
 }

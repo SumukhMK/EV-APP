@@ -154,8 +154,11 @@ export function AddVehicle() {
     );
 
   const applyScan = (choice: ChassisChoice) => {
-    const values: Partial<Record<ScannedField, string>> = { chassisNumber: choice.chassisNumber };
-    form.setValue('chassisNumber', choice.chassisNumber, { shouldDirty: true, shouldValidate: true });
+    const values: Partial<Record<ScannedField, string>> = {};
+    if (choice.chassisNumber) {
+      values.chassisNumber = choice.chassisNumber;
+      form.setValue('chassisNumber', choice.chassisNumber, { shouldDirty: true, shouldValidate: true });
+    }
     if (choice.registrationNumber) {
       values.registrationNumber = choice.registrationNumber;
       form.setValue('registrationNumber', choice.registrationNumber, { shouldDirty: true, shouldValidate: true });

@@ -53,6 +53,7 @@ export interface Capabilities {
   storage: boolean;
 }
 
+/** Ids are the public codes the API returns: a rider's `id` (its code) or a vehicle's `id` (registry id). */
 export interface ConfirmScanBody {
   riderId?: string;
   vehicleId?: string;

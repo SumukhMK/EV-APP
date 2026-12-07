@@ -31,8 +31,13 @@ class ScanConfirmApiTest extends ScanTestBase {
                         + "platform, onboarded_on, aadhaar_encrypted) "
                         + "VALUES (?, ?, ?, 'Ravi Kumar', '9000000001', 0, 0, 'MONDAY', 'MONDAY', 'UPI', "
                         + "'Swiggy', CURRENT_DATE, ?)",
-                id, "SCN" + id.toString().substring(0, 6), tenant, cipher.encrypt(aadhaar)));
+                id, code(id), tenant, cipher.encrypt(aadhaar)));
         return id;
+    }
+
+    /** The rider code the API shows for this rider; confirm is called with it, as the web does. */
+    private static String code(UUID riderId) {
+        return "SCN" + riderId.toString().substring(0, 6);
     }
 
     private org.springframework.test.web.servlet.ResultActions confirm(String token, UUID scan, String body)
@@ -48,7 +53,7 @@ class ScanConfirmApiTest extends ScanTestBase {
         UUID rider = rider(TENANT, "234567890124");
 
         confirm(tokenFor(STAFF_EMAIL), scan,
-                "{\"riderId\":\"" + rider + "\",\"editedFields\":[\"name\"]}")
+                "{\"riderId\":\"" + code(rider) + "\",\"editedFields\":[\"name\"]}")
                 .andExpect(status().isNoContent());
 
         var row = superAdmin(jdbc -> jdbc.queryForMap(
@@ -63,7 +68,7 @@ class ScanConfirmApiTest extends ScanTestBase {
     void aSecondConfirmIsRefused() throws Exception {
         UUID scan = scan(TENANT, "AADHAAR", "0124");
         UUID rider = rider(TENANT, "234567890124");
-        String body = "{\"riderId\":\"" + rider + "\",\"editedFields\":[]}";
+        String body = "{\"riderId\":\"" + code(rider) + "\",\"editedFields\":[]}";
         String token = tokenFor(STAFF_EMAIL);
         confirm(token, scan, body).andExpect(status().isNoContent());
         confirm(token, scan, body).andExpect(status().isConflict());
@@ -74,7 +79,7 @@ class ScanConfirmApiTest extends ScanTestBase {
         UUID scan = scan(TENANT, "AADHAAR", "0124");
         UUID rider = rider(TENANT, "498765432102");
 
-        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + rider + "\",\"editedFields\":[]}")
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + code(rider) + "\",\"editedFields\":[]}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.field").value("aadhaarNumber"))
                 .andExpect(jsonPath("$.message").value("The number doesn't match the QR's last 4 digits."));
@@ -89,7 +94,7 @@ class ScanConfirmApiTest extends ScanTestBase {
         UUID scan = scan(TENANT, "AADHAAR", "0124");
         UUID rival = rider(OTHER_TENANT, "234567890124");
 
-        confirm(tokenFor(OTHER_FLEET_ADMIN_EMAIL), scan, "{\"riderId\":\"" + rival + "\",\"editedFields\":[]}")
+        confirm(tokenFor(OTHER_FLEET_ADMIN_EMAIL), scan, "{\"riderId\":\"" + code(rival) + "\",\"editedFields\":[]}")
                 .andExpect(status().isNotFound());
     }
 
@@ -98,7 +103,7 @@ class ScanConfirmApiTest extends ScanTestBase {
         UUID scan = scan(TENANT, "AADHAAR", "0124");
         UUID rival = rider(OTHER_TENANT, "234567890124");
 
-        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + rival + "\",\"editedFields\":[]}")
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + code(rival) + "\",\"editedFields\":[]}")
                 .andExpect(status().isNotFound());
     }
 
@@ -118,12 +123,12 @@ class ScanConfirmApiTest extends ScanTestBase {
         UUID scan = scan(TENANT, "AADHAAR", "0124");
         UUID rider = rider(TENANT, "234567890124");
         confirm(tokenFor(STAFF_EMAIL), scan,
-                "{\"riderId\":\"" + rider + "\",\"editedFields\":[\"name\",\"Ravi Kumar\"]}")
+                "{\"riderId\":\"" + code(rider) + "\",\"editedFields\":[\"name\",\"Ravi Kumar\"]}")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.field").value("editedFields"))
                 .andExpect(jsonPath("$.message").value("Unknown field in editedFields."));
         confirm(tokenFor(STAFF_EMAIL), scan,
-                "{\"riderId\":\"" + rider + "\",\"editedFields\":[null]}")
+                "{\"riderId\":\"" + code(rider) + "\",\"editedFields\":[null]}")
                 .andExpect(status().isUnprocessableContent());
         Object confirmedAt = superAdmin(jdbc -> jdbc.queryForObject(
                 "SELECT confirmed_at FROM document_scans WHERE id = ?", Object.class, scan));
@@ -135,7 +140,7 @@ class ScanConfirmApiTest extends ScanTestBase {
         UUID scan = scan(TENANT, "AADHAAR", "0124");
         UUID rider = rider(TENANT, "234567890124");
         confirm(tokenFor(STAFF_EMAIL), scan,
-                "{\"riderId\":\"" + rider + "\",\"editedFields\":[\"name\",\"gender\",\"name\"]}")
+                "{\"riderId\":\"" + code(rider) + "\",\"editedFields\":[\"name\",\"gender\",\"name\"]}")
                 .andExpect(status().isNoContent());
         assertThat(edited(scan)).isEqualTo("{name,gender}");
     }
@@ -144,12 +149,12 @@ class ScanConfirmApiTest extends ScanTestBase {
     void aMissingEditedFieldsListStoresAnEmptyArray() throws Exception {
         UUID scan = scan(TENANT, "AADHAAR", "0124");
         UUID rider = rider(TENANT, "234567890124");
-        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + rider + "\"}").andExpect(status().isNoContent());
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + code(rider) + "\"}").andExpect(status().isNoContent());
         assertThat(edited(scan)).isEqualTo("{}");
     }
 
     @Test
-    void aChassisScanConfirmsAgainstAVehicle() throws Exception {
+    void aChassisScanConfirmsAgainstAVehicleByItsRegistryId() throws Exception {
         UUID scan = scan(TENANT, "CHASSIS", null);
         UUID vehicle = superAdmin(jdbc -> jdbc.queryForObject(
                 "INSERT INTO vehicles (tenant_id, registry_id, chassis_number, make, model, battery_type, "
@@ -157,7 +162,7 @@ class ScanConfirmApiTest extends ScanTestBase {
                         + "'Ather', 'Ather 450X', 'Yuma', 'Yuma', 'Koramangala', 'DEPLOYED', CURRENT_DATE) "
                         + "RETURNING id", UUID.class, TENANT));
         confirm(tokenFor(STAFF_EMAIL), scan,
-                "{\"vehicleId\":\"" + vehicle + "\",\"editedFields\":[\"chassisNumber\"]}")
+                "{\"vehicleId\":\"SCN900\",\"editedFields\":[\"chassisNumber\"]}")
                 .andExpect(status().isNoContent());
         var row = superAdmin(jdbc -> jdbc.queryForMap(
                 "SELECT vehicle_id, edited_fields::text AS edited FROM document_scans WHERE id = ?", scan));
@@ -169,7 +174,39 @@ class ScanConfirmApiTest extends ScanTestBase {
     void aChassisScanCannotConfirmAgainstARider() throws Exception {
         UUID scan = scan(TENANT, "CHASSIS", null);
         UUID rider = rider(TENANT, "234567890124");
-        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + rider + "\",\"editedFields\":[]}")
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + code(rider) + "\",\"editedFields\":[]}")
                 .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void aRiderCodeConfirmsAndStoresTheInternalId() throws Exception {
+        UUID scan = scan(TENANT, "AADHAAR", "0124");
+        UUID rider = rider(TENANT, "234567890124");
+
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + code(rider) + "\",\"editedFields\":[]}")
+                .andExpect(status().isNoContent());
+
+        UUID stored = superAdmin(jdbc -> jdbc.queryForObject(
+                "SELECT rider_id FROM document_scans WHERE id = ?", UUID.class, scan));
+        assertThat(stored).isEqualTo(rider);
+    }
+
+    @Test
+    void anUnknownOrInternalIdIsNotFound() throws Exception {
+        UUID scan = scan(TENANT, "CHASSIS", null);
+        String token = tokenFor(STAFF_EMAIL);
+        confirm(token, scan, "{\"vehicleId\":\"NOSUCH1\",\"editedFields\":[]}").andExpect(status().isNotFound());
+        UUID rider = rider(TENANT, "234567890124");
+        UUID aadhaarScan = scan(TENANT, "AADHAAR", "0124");
+        confirm(token, aadhaarScan, "{\"riderId\":\"" + rider.toString().substring(0, 8) + "\",\"editedFields\":[]}")
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anOverlongIdIsRefused() throws Exception {
+        UUID scan = scan(TENANT, "CHASSIS", null);
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"vehicleId\":\"" + "X".repeat(21) + "\",\"editedFields\":[]}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("vehicleId"));
     }
 }

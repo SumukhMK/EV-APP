@@ -67,4 +67,32 @@ class ChassisTextParserTest {
         assertThat(ChassisTextParser.candidates(null)).isEmpty();
         assertThat(ChassisTextParser.registration(null)).isEmpty();
     }
+
+    @Test
+    void aMarkGluedBeforeTheNumberStillFindsIt() {
+        List<ChassisCandidate> c = ChassisTextParser.candidates(List.of("1MD2A11CZ5PWC12345"));
+
+        assertThat(c).extracting(ChassisCandidate::value).contains("MD2A11CZ5PWC12345");
+        assertThat(c).hasSizeLessThanOrEqualTo(ChassisTextParser.MAX_CANDIDATES);
+    }
+
+    @Test
+    void aMarkGluedAfterTheNumberStillFindsIt() {
+        List<ChassisCandidate> c = ChassisTextParser.candidates(List.of("MD2A11CZ5PWC12345X"));
+
+        assertThat(c).extracting(ChassisCandidate::value).first().isEqualTo("MD2A11CZ5PWC12345");
+    }
+
+    @Test
+    void anExactRunOutranksAWindowOfALongerOne() {
+        List<ChassisCandidate> c = ChassisTextParser.candidates(
+                List.of("ZMD2A11CZ5PWC12346", "MD2A11CZ5PWC12345"));
+
+        assertThat(c.get(0).value()).isEqualTo("MD2A11CZ5PWC12345");
+    }
+
+    @Test
+    void printedWordsReadAsDigitsGiveNoWindow() {
+        assertThat(ChassisTextParser.candidates(List.of("REG1STRAT10N CERT1F1CATE"))).isEmpty();
+    }
 }

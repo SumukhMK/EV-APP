@@ -212,8 +212,8 @@ public class ScanService {
     }
 
     /**
-     * Ties a scan to the saved rider or vehicle and records which fields staff
-     * edited. A scan or record from another tenant is invisible under RLS and
+     * Ties a scan to the saved rider or vehicle (named by its public code)
+     * and records which fields staff edited. A scan or record from another tenant is invisible under RLS and
      * reads as not found. For an Aadhaar scan the saved number must end in the
      * digits the QR carried: a clerk who retyped a different card's number
      * after scanning this one is caught here, and the scan stays unconfirmed.
@@ -223,6 +223,10 @@ public class ScanService {
         if (req == null || (req.riderId() == null) == (req.vehicleId() == null)) {
             throw new ValidationException("riderId", "Give either a rider or a vehicle.");
         }
+        String code = req.riderId() != null ? req.riderId() : req.vehicleId();
+        if (code.length() > ConfirmScanRequest.CODE_MAX) {
+            throw new ValidationException(req.riderId() != null ? "riderId" : "vehicleId", "That id is too long.");
+        }
         List<String> edited = editedFields(req.editedFields());
         if ((scan.kind() == ScanKind.AADHAAR) != (req.riderId() != null)) {
             throw new ValidationException("riderId", "This scan does not match that record.");
@@ -230,17 +234,21 @@ public class ScanService {
         if (scan.confirmed()) {
             throw new ConflictException("This scan was already confirmed.");
         }
+        UUID riderId = null;
+        UUID vehicleId = null;
         if (req.riderId() != null) {
-            String stored = log.riderAadhaarEncrypted(req.riderId())
+            ScanLog.RiderRef rider = log.riderByCode(req.riderId())
                     .orElseThrow(() -> NotFoundException.of("Rider", req.riderId()));
             if (scan.aadhaarLast4() != null
-                    && !scan.aadhaarLast4().equals(AadhaarNumber.last4(cipher.decrypt(stored)))) {
+                    && !scan.aadhaarLast4().equals(AadhaarNumber.last4(cipher.decrypt(rider.aadhaarEncrypted())))) {
                 throw new ConflictException(MSG_LAST4_MISMATCH, "aadhaarNumber");
             }
-        } else if (!log.vehicleExists(req.vehicleId())) {
-            throw NotFoundException.of("Vehicle", req.vehicleId());
+            riderId = rider.id();
+        } else {
+            vehicleId = log.vehicleIdByCode(req.vehicleId())
+                    .orElseThrow(() -> NotFoundException.of("Vehicle", req.vehicleId()));
         }
-        if (!log.confirm(scanId, req.riderId(), req.vehicleId(), edited)) {
+        if (!log.confirm(scanId, riderId, vehicleId, edited)) {
             throw new ConflictException("This scan was already confirmed.");
         }
     }

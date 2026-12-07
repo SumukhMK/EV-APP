@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { getFormOptions } from '../../lib/api/reference';
 import { createVehicle } from '../../lib/api/vehicles';
-import { confirmScan, getScanCapabilities } from '../../lib/api/scans';
+import { confirmScan, getScanCapabilities, scanChassisFile } from '../../lib/api/scans';
 import type { Vehicle } from '../../types';
 import { AddVehicle } from './AddVehicle';
 import addSource from './AddVehicle.tsx?raw';
@@ -19,6 +19,7 @@ vi.mock('../../lib/api/scans', async (importOriginal) => {
     ...actual,
     confirmScan: vi.fn(() => Promise.resolve()),
     getScanCapabilities: vi.fn(actual.getScanCapabilities),
+    scanChassisFile: vi.fn(actual.scanChassisFile),
   };
 });
 
@@ -108,6 +109,29 @@ describe('scan chassis', () => {
 
     await waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(confirm.mock.calls[0][1]).toEqual({ vehicleId: 'BLRSS0999', editedFields: ['chassisNumber'] });
+  });
+
+  it('applies the registration alone when no chassis number was read', async () => {
+    vi.mocked(scanChassisFile).mockResolvedValueOnce({
+      scanId: 'scan-1',
+      kind: 'CHASSIS',
+      source: 'OCR',
+      signature: null,
+      fields: { registrationNumber: { value: 'KA01AB1234', confidence: 'LOW', source: 'OCR' } },
+      chassisCandidates: [],
+      warnings: [],
+    });
+    show();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Scan chassis' }));
+    await user.upload(await screen.findByLabelText('Chassis file'), photo('rc.jpg'));
+    expect(await screen.findByText(/the registration was/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use this registration' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(screen.getByLabelText('Registration number')).toHaveValue('KA01AB1234');
+    expect(screen.getByLabelText(/Chassis number/)).toHaveValue('');
   });
 
   it('hides the scan button when the server cannot read photos', async () => {

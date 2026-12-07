@@ -14,8 +14,9 @@ import java.util.regex.Pattern;
  * OCR read off a chassis plate or a registration certificate.
  *
  * <p>Stamped plates read badly: OCR splits the number where the stamping is
- * uneven and confuses 0 with O. So every run of adjacent words on a line that
- * adds up to 17 characters is a candidate, cleaned the same way a typed number
+ * uneven, glues a border mark onto it, and confuses 0 with O. So every run of
+ * adjacent words on a line that adds up to 17 characters is a candidate, and
+ * so is every 17-character window of a longer run (ranked below exact runs), cleaned the same way a typed number
  * is ({@link ChassisNumber}). On an RC the number sits after a "Chassis No"
  * label, and that one is trusted first. The clerk picks from at most three,
  * with the photo beside them, so every candidate is {@link Confidence#LOW}.
@@ -41,6 +42,13 @@ public final class ChassisTextParser {
      */
     private static final int MIN_DIGITS = 4;
 
+    /**
+     * A window of a longer run must end in four digits as read, as a VIN's
+     * serial does. Without it, a line of printed words that OCR turned
+     * digit-heavy ("REG1STRAT10N CERT1F1CATE") yields a slice of itself.
+     */
+    private static final Pattern WINDOW_END = Pattern.compile("\\d{4}$");
+
     private ChassisTextParser() {}
 
     /** Best first, distinct, at most {@link #MAX_CANDIDATES}; empty when nothing looks like one. */
@@ -58,7 +66,7 @@ public final class ChassisTextParser {
                 String stripped = NON_ALNUM.matcher(m.group(2)).replaceAll("");
                 // The label's run is greedy and may take the start of the next word.
                 if (stripped.length() >= ChassisNumber.LENGTH) {
-                    add(found, stripped.substring(0, ChassisNumber.LENGTH), true);
+                    add(found, stripped.substring(0, ChassisNumber.LENGTH), true, false);
                 }
             }
             String[] tokens = NON_ALNUM.split(line.strip());
@@ -68,12 +76,23 @@ public final class ChassisTextParser {
                     run.append(tokens[j]);
                 }
                 if (run.length() == ChassisNumber.LENGTH) {
-                    add(found, run.toString(), false);
+                    add(found, run.toString(), false, false);
+                } else if (run.length() > ChassisNumber.LENGTH) {
+                    // A stamped border or a neighbouring mark glued onto the
+                    // number: every 17-character window, trusted less than an
+                    // exact run.
+                    for (int k = 0; k + ChassisNumber.LENGTH <= run.length(); k++) {
+                        String window = run.substring(k, k + ChassisNumber.LENGTH);
+                        if (WINDOW_END.matcher(window).find()) {
+                            add(found, window, false, true);
+                        }
+                    }
                 }
             }
         }
         List<Found> ranked = found.stream()
                 .sorted(Comparator.comparing((Found f) -> !f.labelled())
+                        .thenComparing(Found::window)
                         .thenComparing(f -> !f.check().problems().isEmpty())
                         .thenComparingInt(Found::fixes))
                 .toList();
@@ -106,7 +125,7 @@ public final class ChassisTextParser {
         return Optional.empty();
     }
 
-    private static void add(List<Found> found, String raw, boolean labelled) {
+    private static void add(List<Found> found, String raw, boolean labelled, boolean window) {
         if (raw.chars().filter(Character::isDigit).count() < MIN_DIGITS) {
             return;
         }
@@ -122,9 +141,12 @@ public final class ChassisTextParser {
                 fixes++;
             }
         }
-        found.add(new Found(check, labelled, fixes));
+        found.add(new Found(check, labelled, window, fixes));
     }
 
-    /** One reading, before ranking. {@code fixes} counts letters swapped for digits. */
-    private record Found(ChassisCheck check, boolean labelled, int fixes) {}
+    /**
+     * One reading, before ranking. {@code window} marks a 17-character slice of
+     * a longer run; {@code fixes} counts letters swapped for digits.
+     */
+    private record Found(ChassisCheck check, boolean labelled, boolean window, int fixes) {}
 }
