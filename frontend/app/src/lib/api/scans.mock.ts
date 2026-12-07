@@ -70,8 +70,26 @@ export function parseChassis(lines: string[], _model?: string, deviceSource?: 'O
   );
 }
 
-export function scanChassisFile(_file: File, _model?: string): Promise<ScanResult> {
-  return delay(chassisFixture('MD2A11CZ0NWA12345', 'OCR', 'HIGH'));
+/**
+ * Server OCR is always LOW and offers up to three readings, as the real
+ * endpoint does. A file named like an RC also carries the registration.
+ */
+export function scanChassisFile(file: File, _model?: string): Promise<ScanResult> {
+  const base = chassisFixture('MD2A11CZ0NWA12345', 'OCR', 'LOW');
+  const fields: ScanResult['fields'] = { ...base.fields };
+  if (/(^|[^a-z])rc([^a-z]|$)/i.test(file.name)) {
+    fields.registrationNumber = { value: 'KA01AB1234', confidence: 'LOW', source: 'OCR' };
+  }
+  return delay({
+    ...base,
+    fields,
+    chassisCandidates: [
+      ...base.chassisCandidates,
+      { value: 'MD2A11CZ0NWA12346', confidence: 'LOW', problems: [] },
+      { value: 'MD2A11CZ0NWA1234B', confidence: 'LOW', problems: [] },
+    ],
+    warnings: [{ code: 'READ_FROM_PHOTO', field: null, message: 'Read from the photo \u2014 compare it with the plate.' }],
+  });
 }
 
 export function confirmScan(_scanId: string, _body: ConfirmScanBody): Promise<void> {

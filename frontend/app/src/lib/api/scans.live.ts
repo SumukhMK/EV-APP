@@ -19,7 +19,7 @@ export function parseChassis(lines: string[], model?: string, deviceSource?: 'OC
   });
 }
 
-/** A photo of the chassis plate. The endpoint arrives with the chassis OCR work. */
+/** A photo of the chassis plate or the RC; `model` lets the server check the maker prefix. */
 export function scanChassisFile(file: File, model?: string): Promise<ScanResult> {
   return request<ScanResult>('/scans/chassis', { method: 'POST', file, query: { model } });
 }
