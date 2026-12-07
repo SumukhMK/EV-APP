@@ -70,6 +70,7 @@ Module boundaries (`com.evrental.*`):
 | `shared` | cross-tenant blacklist (keyed by phone, read across tenants) |
 | `notification` | email and SMS dispatch |
 | `excel` | `.xlsx` bulk import for the 150-bike migration |
+| `scan` | reading Aadhaar cards and chassis numbers into the rider and vehicle forms. See [Document scanning](#document-scanning) |
 | `common` | exceptions, DTOs, util |
 
 ### How modules talk to each other
@@ -98,6 +99,57 @@ bypass RLS deliberately and explicitly, never by accident.
 Redis (cache, sessions, rate limits) and object storage (rider documents,
 chassis photos) are Phase 2. Phase 1 does not need them and adding them early
 buys nothing but operational surface.
+
+### Document scanning
+
+The `scan` module pre-fills the rider and vehicle forms from a photo or PDF.
+Packages: `com.evrental.scan` (parsers, `ScanService`, `ScanController`,
+`ScanStatsController`, `ScanCopySweeper`), `scan.ocr` (`OcrEngine`:
+`TesseractCliEngine` or `NoOcrEngine`) and `scan.store` (`DocumentStore`:
+`S3DocumentStore` or `DisabledDocumentStore`). One row per scan goes to
+`document_scans` (V030, RLS): field names only, never values.
+
+Endpoints, all under `/api/v1/scans` and open to `SUPER_ADMIN`, `FLEET_ADMIN`
+and `FLEET_STAFF` unless noted:
+
+| Endpoint | Does |
+|---|---|
+| `POST /aadhaar` | card photo or e-Aadhaar PDF (multipart; optional `password`, `keepCopy`) |
+| `POST /aadhaar/parse` | what the phone already decoded; nothing uploaded |
+| `POST /chassis`, `POST /chassis/parse` | chassis plate or RC photo; typed or device-read text |
+| `POST /{id}/confirm` | called once the form is saved; records which fields staff edited |
+| `GET /capabilities` | `{ocr, storage}`, so the screens offer only what works |
+| `GET /stats?days=30` | admins only; per kind and source: `scans`, `confirmed`, `firstTimeRight` (confirmed with no edited field), `rate` (`firstTimeRight / confirmed`, `null` when nothing is confirmed). `days` is 1 to 365, else 422 |
+
+`GET /api/v1/riders/{riderId}/aadhaar-copy` (admins only) returns a
+five-minute signed link to the stored masked copy; each link issued is logged.
+
+Flow for an Aadhaar file: secure QR (signature checked), then old QR, then the
+e-Aadhaar PDF's text layer, then OCR as the fallback. Chassis photos go
+straight to OCR. Each field carries a confidence: `HIGH` (signed QR or checked
+PDF text), `MEDIUM` (unsigned QR), `LOW` (OCR).
+
+Masking comes before storage: a copy is stored only when the client sets
+`keepCopy=true`, and only after the first 8 Aadhaar digits are blacked out
+(every printed copy of the number). If the number cannot be located, nothing is
+stored. `ScanCopySweeper` runs nightly and deletes copies whose scan was not
+confirmed within 24 hours.
+
+File uploads are skipped by `TenantFilter` so a slow parse holds no pooled
+connection; `ScanLog` opens its own short transaction under the caller's tenant.
+
+Configuration:
+
+| Variable | Meaning |
+|---|---|
+| `SCAN_OCR_ENGINE` | `tesseract` or `none` (unset = `none`). `tesseract` needs the binary on the host; the Docker image has it |
+| `SCAN_STORAGE_ENABLED` | `true` to keep masked copies (default `false`) |
+| `SCAN_STORAGE_ENDPOINT` | blank for AWS S3; the store's URL for MinIO or R2 |
+| `SCAN_STORAGE_REGION`, `SCAN_STORAGE_BUCKET`, `SCAN_STORAGE_ACCESS_KEY`, `SCAN_STORAGE_SECRET_KEY` | required when storage is enabled; boot fails otherwise |
+
+Objects are put with SSE-AES256. AWS S3 and R2 accept that as is; a
+self-hosted MinIO needs `MINIO_KMS_SECRET_KEY` set (a KMS) or it rejects the
+put.
 
 ### Async and scheduled
 

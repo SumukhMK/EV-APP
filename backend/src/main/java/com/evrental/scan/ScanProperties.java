@@ -5,9 +5,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * What this deployment can do beyond reading QR codes.
  *
- * <p>Both are off until a later phase adds an OCR engine and object storage;
- * the screens ask {@code /capabilities} instead of assuming, so the same
- * frontend works against a deployment with either switched on.
+ * <p>Both are off by default and switched on per deployment: OCR with
+ * {@code SCAN_OCR_ENGINE=tesseract}, storage with {@code SCAN_STORAGE_ENABLED}
+ * plus the bucket settings. The screens ask {@code /capabilities} instead of
+ * assuming, so the same frontend works against a deployment with either on.
  *
  * @param ocrEngine {@code none}, or the engine that reads printed text
  * @param storageEnabled whether a masked copy of a document may be kept
