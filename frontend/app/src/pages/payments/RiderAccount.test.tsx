@@ -12,7 +12,7 @@ vi.mock('../../lib/api/payments', () => ({ getRiderAccount: vi.fn(), reversePaym
 it('keeps payment history and reversal available without a receipt action', async () => {
   const account: Account = {
     riderId: 'R01', riderName: 'Test Rider', phone: '9886001122', vehicleId: 'BIKE01',
-    active: true, planAmount: 175_000, perDayAmount: 25_000, depositHeld: 300_000,
+    active: true, planAmount: 175_000, perDayAmount: 25_000, depositHeld: 300_000, depositShort: 0,
     usualMethod: 'UPI', owes: 0, daysLate: 0, lateSince: null, stage: null,
     rentFrom: '2026-11-01', rent: 100_000, charges: 0, paid: 100_000,
     lines: [{ kind: 'PAYMENT', date: '2026-11-22', at: '2026-11-22T10:00:00Z',

@@ -50,18 +50,22 @@ describe('Payments received', () => {
         reversesId: null, reason: null, reversed: false,
       })),
     }));
-    show();
+    // Start on an explicit multi-day range: on Mondays, "This week" and
+    // "Today" are identical and clicking Today must not reset pagination.
+    show('/payments/today?from=2026-11-01&to=2026-11-07');
     const user = userEvent.setup();
     await screen.findByText('Test rider 0');
+    expect(received).toHaveBeenCalledWith('2026-11-01', '2026-11-07');
     expect(screen.queryByText('Test rider 25')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Test rider 25')).toBeInTheDocument();
     expect(screen.queryByText('Test rider 0')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    received.mockClear();
     await user.click(screen.getByRole('button', { name: 'Today' }));
     await waitFor(() => expect(received).toHaveBeenLastCalledWith(today, today));
-    expect(screen.getByText('Test rider 0')).toBeInTheDocument();
+    expect(await screen.findByText('Test rider 0')).toBeInTheDocument();
     expect(screen.queryByText('Test rider 25')).not.toBeInTheDocument();
   });
 
