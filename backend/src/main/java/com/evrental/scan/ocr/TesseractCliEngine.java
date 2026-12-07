@@ -79,7 +79,8 @@ public class TesseractCliEngine implements OcrEngine {
         try {
             // Inside the slot: the scaled raster is the biggest allocation here,
             // and only one caller at a time may hold one.
-            return run(prepare(img), mode);
+            int[] size = preparedSize(img);
+            return toSourceCoordinates(run(prepare(img), mode), size[0], size[1], img.getWidth(), img.getHeight());
         } finally {
             slot.release();
         }
@@ -135,14 +136,43 @@ public class TesseractCliEngine implements OcrEngine {
         }
     }
 
-    /** Grayscale, and scaled up until it is tall enough for Tesseract to read small print. */
-    static byte[] prepare(BufferedImage img) {
+    /** Width and height of the image {@link #prepare} hands to Tesseract. */
+    static int[] preparedSize(BufferedImage img) {
         // Never past MAX_EDGE on the long edge: a thin strip would otherwise
         // grow its width by the same factor as its height.
         double scale = Math.max(1.0, Math.min((double) MIN_HEIGHT / img.getHeight(),
                 (double) ImageLoader.MAX_EDGE / img.getWidth()));
-        int w = Math.max(1, (int) Math.round(img.getWidth() * scale));
-        int h = Math.max(1, (int) Math.round(img.getHeight() * scale));
+        return new int[] {Math.max(1, (int) Math.round(img.getWidth() * scale)),
+                Math.max(1, (int) Math.round(img.getHeight() * scale))};
+    }
+
+    /**
+     * Tesseract reports boxes in the upscaled picture; callers (the masker)
+     * paint on the original, so the boxes are mapped back to its pixels.
+     */
+    static OcrPage toSourceCoordinates(OcrPage page, int preparedW, int preparedH, int srcW, int srcH) {
+        if (preparedW == srcW && preparedH == srcH) {
+            return page;
+        }
+        double sx = (double) srcW / preparedW;
+        double sy = (double) srcH / preparedH;
+        List<OcrWord> out = new ArrayList<>(page.words().size());
+        for (OcrWord w : page.words()) {
+            Rectangle b = w.box();
+            int x1 = (int) Math.floor(b.x * sx);
+            int y1 = (int) Math.floor(b.y * sy);
+            int x2 = (int) Math.ceil((b.x + b.width) * sx);
+            int y2 = (int) Math.ceil((b.y + b.height) * sy);
+            out.add(new OcrWord(w.text(), w.conf(), new Rectangle(x1, y1, x2 - x1, y2 - y1), w.line()));
+        }
+        return new OcrPage(out);
+    }
+
+    /** Grayscale, and scaled up until it is tall enough for Tesseract to read small print. */
+    static byte[] prepare(BufferedImage img) {
+        int[] size = preparedSize(img);
+        int w = size[0];
+        int h = size[1];
         BufferedImage gray = new BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY);
         var g = gray.createGraphics();
         try {
