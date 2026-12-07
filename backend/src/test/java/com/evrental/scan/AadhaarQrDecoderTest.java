@@ -19,8 +19,8 @@ class AadhaarQrDecoderTest {
 
     @BeforeAll
     static void keys() {
-        key = SecureQrFixtures.newKey();
-        otherKey = SecureQrFixtures.newKey();
+        key = SecureQrFixtures.KEY;
+        otherKey = SecureQrFixtures.keyFromSeed(SecureQrFixtures.OTHER_KEY_SEED);
         decoder = new AadhaarQrDecoder(new SecureQrVerifier(List.of(key.getPublic())));
     }
 

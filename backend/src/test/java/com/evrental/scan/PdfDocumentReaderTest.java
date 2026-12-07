@@ -17,7 +17,7 @@ class PdfDocumentReaderTest {
 
     @Test
     void readsTextAndFindsTheEmbeddedQr() throws Exception {
-        KeyPair key = SecureQrFixtures.newKey();
+        KeyPair key = SecureQrFixtures.KEY;
         String payload = SecureQrFixtures.v2(key, 0);
         BufferedImage qr = QrImages.qr(payload, 6);
         byte[] pdf = PdfFixtures.pdf(LINES, qr, null, 1);

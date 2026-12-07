@@ -44,7 +44,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 class ScanAadhaarApiTest extends ScanTestBase {
 
-    private static final KeyPair KEY = SecureQrFixtures.newKey();
+    private static final KeyPair KEY = SecureQrFixtures.KEY;
     static final String QR_TEXT = SecureQrFixtures.v2(KEY, 0);
     private static final List<String> PDF_LINES = List.of(
             "Ravi Kumar", "DOB: 15/03/1994", "MALE", "2345 6789 0124");

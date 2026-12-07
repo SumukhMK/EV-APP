@@ -15,7 +15,7 @@ class QrFinderTest {
 
     @BeforeAll
     static void build() {
-        KeyPair key = SecureQrFixtures.newKey();
+        KeyPair key = SecureQrFixtures.KEY;
         payload = SecureQrFixtures.v2(key, 0);
         card = QrImages.onCard(QrImages.qr(payload, 7), 2000, 1300, 300, 10);
     }
@@ -34,6 +34,30 @@ class QrFinderTest {
         Optional<QrFinder.QrHit> hit = QrFinder.find(QrImages.rotate90(card));
         assertThat(hit).isPresent();
         assertThat(hit.get().text()).isEqualTo(payload);
+    }
+
+    /**
+     * Seed 144 signs a QR that ZXing cannot read upright in any of the
+     * earlier attempts (found by searching seeds), but reads once turned.
+     * The region must still be where the code sits on the upright card,
+     * because the masker blacks out exactly that.
+     */
+    @Test
+    void readsACodeOnlyFoundTurnedAndMapsItsRegionBackToTheCard() {
+        String text = SecureQrFixtures.v2(SecureQrFixtures.keyFromSeed(144), 0);
+        BufferedImage qr = QrImages.qr(text, 7);
+        BufferedImage upright = QrImages.onCard(qr, 2000, 1300, 300, 10);
+
+        Optional<QrFinder.QrHit> hit = QrFinder.find(upright);
+
+        assertThat(hit).isPresent();
+        assertThat(hit.get().text()).isEqualTo(text);
+        java.awt.Rectangle r = hit.get().region();
+        // The finder points sit inside the printed code (quiet zone excluded).
+        assertThat(r.x).isBetween(300, 300 + qr.getWidth() / 4);
+        assertThat(r.y).isBetween(10, 10 + qr.getHeight() / 4);
+        assertThat(r.x + r.width).isBetween(300 + qr.getWidth() * 3 / 4, 300 + qr.getWidth());
+        assertThat(r.y + r.height).isBetween(10 + qr.getHeight() * 3 / 4, 10 + qr.getHeight());
     }
 
     @Test

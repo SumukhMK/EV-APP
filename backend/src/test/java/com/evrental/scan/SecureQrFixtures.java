@@ -9,6 +9,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
+import java.security.SecureRandom;
 import java.security.Signature;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -34,10 +35,25 @@ public final class SecureQrFixtures {
 
     private SecureQrFixtures() {}
 
-    public static KeyPair newKey() {
+    /**
+     * The seed of {@link #KEY}. A key drawn fresh per run made the QR text,
+     * and so the rendered code, differ every run; ZXing misses a small share
+     * of perfect synthetic codes, so image tests failed about 1 run in 100.
+     */
+    static final long KEY_SEED = 1;
+    /** Another fixed key, for "signed by someone else". */
+    static final long OTHER_KEY_SEED = 2;
+
+    /** The one test signing key, the same on every run (see {@link #KEY_SEED}). */
+    public static final KeyPair KEY = keyFromSeed(KEY_SEED);
+
+    /** A 2048-bit RSA key generated from a seeded SHA1PRNG, so equal seeds give equal keys. */
+    public static KeyPair keyFromSeed(long seed) {
         try {
+            SecureRandom random = SecureRandom.getInstance("SHA1PRNG");
+            random.setSeed(BigInteger.valueOf(seed).toByteArray());
             KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
-            gen.initialize(2048);
+            gen.initialize(2048, random);
             return gen.generateKeyPair();
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
