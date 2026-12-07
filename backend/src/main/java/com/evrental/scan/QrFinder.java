@@ -40,14 +40,11 @@ public final class QrFinder {
     public static Optional<QrHit> find(BufferedImage img) {
         int w = img.getWidth();
         int h = img.getHeight();
-        BufferedImage stretched = stretchContrast(img);
-        int cropX = (int) Math.round(w * 0.15);
-        int cropY = (int) Math.round(h * 0.15);
-        BufferedImage centre = img.getSubimage(cropX, cropY, w - 2 * cropX, h - 2 * cropY);
-
+        // The copies are built only when an earlier attempt failed: a 3000 x 2000
+        // photo costs about 24 MB per copy, and most scans succeed first time.
         Optional<QrHit> hit = attempt(img, 1.0, 0, 0);
         if (hit.isEmpty()) {
-            hit = attempt(stretched, 1.0, 0, 0);
+            hit = attempt(stretchContrast(img), 1.0, 0, 0);
         }
         if (hit.isEmpty()) {
             hit = attempt(scale(img, 1.5), 1.5, 0, 0);
@@ -56,7 +53,11 @@ public final class QrFinder {
             hit = attempt(scale(img, 0.75), 0.75, 0, 0);
         }
         if (hit.isEmpty()) {
-            hit = attempt(centre, 1.0, cropX, cropY);
+            int cropX = (int) Math.round(w * 0.15);
+            int cropY = (int) Math.round(h * 0.15);
+            if (w - 2 * cropX > 0 && h - 2 * cropY > 0) {
+                hit = attempt(img.getSubimage(cropX, cropY, w - 2 * cropX, h - 2 * cropY), 1.0, cropX, cropY);
+            }
         }
         return hit;
     }
@@ -72,7 +73,8 @@ public final class QrFinder {
         try {
             Result result = new QRCodeReader().decode(bitmap, hints);
             return Optional.of(new QrHit(result.getText(), region(result.getResultPoints(), scale, dx, dy)));
-        } catch (ReaderException e) {
+        } catch (ReaderException | RuntimeException e) {
+            // ZXing can throw unchecked on odd images; this attempt yields nothing, the next still runs.
             return Optional.empty();
         }
     }

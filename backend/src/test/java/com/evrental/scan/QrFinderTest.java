@@ -53,4 +53,11 @@ class QrFinderTest {
         BufferedImage blurred = QrImages.blur(QrImages.scale(card, 0.5), 6, 3);
         assertThat(QrFinder.find(blurred)).isEmpty();
     }
+
+    @Test
+    void oddShapedImagesGiveEmptyWithoutThrowing() {
+        assertThat(QrFinder.find(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB))).isEmpty();
+        assertThat(QrFinder.find(new BufferedImage(5000, 1, BufferedImage.TYPE_INT_RGB))).isEmpty();
+        assertThat(QrFinder.find(new BufferedImage(1, 5000, BufferedImage.TYPE_BYTE_GRAY))).isEmpty();
+    }
 }

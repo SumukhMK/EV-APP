@@ -11,6 +11,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 
 /**
  * Turns uploaded bytes into an upright image without trusting them.
@@ -32,9 +33,9 @@ public final class ImageLoader {
 
     public static BufferedImage load(byte[] bytes) throws UnsupportedDocumentException {
         BufferedImage decoded;
-        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-            Iterator<ImageReader> readers = in == null
-                    ? java.util.Collections.emptyIterator() : ImageIO.getImageReaders(in);
+        try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+            // Memory cache, not ImageIO's default: that spools the rider's document to a temp file.
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
                 throw new UnsupportedDocumentException(UnsupportedDocumentException.UNSUPPORTED_FILE);
             }

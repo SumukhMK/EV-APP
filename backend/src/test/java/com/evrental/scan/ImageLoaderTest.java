@@ -45,4 +45,26 @@ class ImageLoaderTest {
                 .isInstanceOfSatisfying(UnsupportedDocumentException.class,
                         e -> assertThat(e.code()).isEqualTo("UNSUPPORTED_FILE"));
     }
+
+    /** A 4 x 2 image with one white pixel at (0, 0) and the rest black. */
+    private static int[] markerAfter(int orientation) {
+        BufferedImage src = new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB);
+        src.setRGB(0, 0, 0xFFFFFF);
+        BufferedImage out = ImageLoader.applyOrientation(src, orientation);
+        for (int y = 0; y < out.getHeight(); y++) {
+            for (int x = 0; x < out.getWidth(); x++) {
+                if ((out.getRGB(x, y) & 0xFFFFFF) == 0xFFFFFF) {
+                    return new int[] {x, y, out.getWidth(), out.getHeight()};
+                }
+            }
+        }
+        throw new AssertionError("marker lost");
+    }
+
+    @Test
+    void orientationMovesTheTopLeftPixelToTheRightCorner() {
+        assertThat(markerAfter(3)).containsExactly(3, 1, 4, 2);   // rotated 180
+        assertThat(markerAfter(6)).containsExactly(1, 0, 2, 4);   // rotated 90 clockwise
+        assertThat(markerAfter(8)).containsExactly(0, 3, 2, 4);   // rotated 90 counter-clockwise
+    }
 }
