@@ -20,6 +20,15 @@ class TesseractCliEngineTest {
     }
 
     @Test
+    void upscaleIsBoundedForAThinStrip() throws Exception {
+        BufferedImage strip = new BufferedImage(3000, 30, BufferedImage.TYPE_INT_RGB);
+        BufferedImage out = javax.imageio.ImageIO.read(
+                new java.io.ByteArrayInputStream(TesseractCliEngine.prepare(strip)));
+        assertThat(out.getWidth()).isLessThanOrEqualTo(com.evrental.scan.ImageLoader.MAX_EDGE);
+        assertThat(out.getHeight()).isLessThanOrEqualTo(com.evrental.scan.ImageLoader.MAX_EDGE);
+    }
+
+    @Test
     void readsPrintedDate() {
         assumeTrue(TesseractCliEngine.available(), "tesseract is not installed");
         BufferedImage img = new BufferedImage(700, 140, BufferedImage.TYPE_INT_RGB);

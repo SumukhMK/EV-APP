@@ -1,5 +1,6 @@
 package com.evrental.scan.ocr;
 
+import com.evrental.scan.ImageLoader;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -67,7 +68,6 @@ public class TesseractCliEngine implements OcrEngine {
 
     @Override
     public OcrPage read(BufferedImage img, OcrMode mode) {
-        byte[] png = prepare(img);
         try {
             if (!slot.tryAcquire(WAIT_SECONDS, TimeUnit.SECONDS)) {
                 throw new OcrBusyException();
@@ -77,7 +77,9 @@ public class TesseractCliEngine implements OcrEngine {
             throw new OcrBusyException();
         }
         try {
-            return run(png, mode);
+            // Inside the slot: the scaled raster is the biggest allocation here,
+            // and only one caller at a time may hold one.
+            return run(prepare(img), mode);
         } finally {
             slot.release();
         }
@@ -135,7 +137,10 @@ public class TesseractCliEngine implements OcrEngine {
 
     /** Grayscale, and scaled up until it is tall enough for Tesseract to read small print. */
     static byte[] prepare(BufferedImage img) {
-        double scale = img.getHeight() >= MIN_HEIGHT ? 1.0 : (double) MIN_HEIGHT / img.getHeight();
+        // Never past MAX_EDGE on the long edge: a thin strip would otherwise
+        // grow its width by the same factor as its height.
+        double scale = Math.max(1.0, Math.min((double) MIN_HEIGHT / img.getHeight(),
+                (double) ImageLoader.MAX_EDGE / img.getWidth()));
         int w = Math.max(1, (int) Math.round(img.getWidth() * scale));
         int h = Math.max(1, (int) Math.round(img.getHeight() * scale));
         BufferedImage gray = new BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY);
