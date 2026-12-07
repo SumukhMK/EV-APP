@@ -152,4 +152,34 @@ final class PdfFixtures {
             throw new IllegalStateException(e);
         }
     }
+
+    /** Text plus an image tagged JPXDecode over bytes no reader can open. */
+    static byte[] pdfWithTextAndJpxImage(List<String> lines) {
+        try (PDDocument doc = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                cs.setLeading(16);
+                cs.newLineAtOffset(50, 780);
+                for (String line : lines) {
+                    cs.showText(line);
+                    cs.newLine();
+                }
+                cs.endText();
+            }
+            PDImageXObject x = new PDImageXObject(doc,
+                    new java.io.ByteArrayInputStream(new byte[] {1, 2, 3, 4}),
+                    org.apache.pdfbox.cos.COSName.JPX_DECODE, 10, 10, 8,
+                    org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB.INSTANCE);
+            page.setResources(new org.apache.pdfbox.pdmodel.PDResources());
+            page.getResources().add(x);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }

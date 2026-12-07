@@ -92,26 +92,38 @@ public final class PdfDocumentReader {
             PDXObject x = res.getXObject(name);
             if (x instanceof PDImageXObject img) {
                 // Size first, mask included: a few bytes can claim 30000x30000 and exhaust the heap on decode.
-                check(img, total);
-                check(img.getSoftMask(), total);
-                check(img.getMask(), total);
-                out.add(img.getImage());
+                // An image whose real size cannot be read (JPEG 2000, damaged header) is skipped, not
+                // fatal: the holder photo is often JPX and the text layer must still be read.
+                PDImageXObject soft = img.getSoftMask();
+                PDImageXObject mask = img.getMask();
+                boolean ok = check(img, total);
+                ok &= check(soft, total);
+                ok &= check(mask, total);
+                if (ok) {
+                    out.add(img.getImage());
+                }
             } else if (x instanceof PDFormXObject form && depth < MAX_FORM_DEPTH) {
                 collectImages(form.getResources(), out, depth + 1, total);
             }
         }
     }
 
-    /** Refuses an image whose declared or real size would not fit; counts it towards the document total. */
-    private static void check(PDImageXObject img, long[] total) throws IOException, UnsupportedDocumentException {
+    /**
+     * Refuses an image whose declared or real size would not fit and counts it towards the
+     * document total. Returns false when the real size cannot be established, so the caller skips it.
+     */
+    private static boolean check(PDImageXObject img, long[] total) throws UnsupportedDocumentException {
         if (img == null) {
-            return;
+            return true;
         }
         long w = img.getWidth();
         long h = img.getHeight();
         if (endsWithImageCodec(img)) {
             // JPEG and JPEG 2000 decode at the size in the stream header, whatever the dictionary says.
             int[] real = headerSize(img);
+            if (real == null) {
+                return false;
+            }
             w = Math.max(w, real[0]);
             h = Math.max(h, real[1]);
         }
@@ -120,6 +132,7 @@ public final class PdfDocumentReader {
         if (w <= 0 || h <= 0 || px > ImageLoader.MAX_PIXELS || total[0] > MAX_TOTAL_PIXELS) {
             throw new UnsupportedDocumentException(UnsupportedDocumentException.IMAGE_TOO_LARGE);
         }
+        return true;
     }
 
     private static boolean endsWithImageCodec(PDImageXObject img) {
@@ -132,13 +145,13 @@ public final class PdfDocumentReader {
     }
 
     /** Width and height from the still-encoded stream header; no pixels are allocated. */
-    private static int[] headerSize(PDImageXObject img) throws UnsupportedDocumentException {
+    private static int[] headerSize(PDImageXObject img) {
         try (InputStream raw = img.getStream().createInputStream(
                         List.of(COSName.DCT_DECODE.getName(), COSName.JPX_DECODE.getName()));
                 ImageInputStream in = new MemoryCacheImageInputStream(raw)) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
-                throw new UnsupportedDocumentException(UnsupportedDocumentException.UNSUPPORTED_FILE);
+                return null;
             }
             ImageReader reader = readers.next();
             try {
@@ -148,7 +161,7 @@ public final class PdfDocumentReader {
                 reader.dispose();
             }
         } catch (IOException | RuntimeException e) {
-            throw new UnsupportedDocumentException(UnsupportedDocumentException.UNSUPPORTED_FILE);
+            return null;
         }
     }
 }

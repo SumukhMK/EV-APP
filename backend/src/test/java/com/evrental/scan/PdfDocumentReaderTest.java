@@ -96,4 +96,12 @@ class PdfDocumentReaderTest {
                 .isInstanceOf(UnsupportedDocumentException.class)
                 .hasMessage("IMAGE_TOO_LARGE");
     }
+
+    @Test
+    void anImageWhoseSizeCannotBeReadIsSkippedAndTheTextStillReads() throws Exception {
+        byte[] pdf = PdfFixtures.pdfWithTextAndJpxImage(LINES);
+        PdfContent c = PdfDocumentReader.read(pdf, null);
+        assertThat(c.text()).contains("Ravi Kumar");
+        assertThat(c.embeddedImages()).isEmpty();
+    }
 }
