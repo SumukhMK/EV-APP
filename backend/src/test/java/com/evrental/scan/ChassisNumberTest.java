@@ -28,4 +28,17 @@ class ChassisNumberTest {
     void flagsOddCharacters() {
         assertThat(ChassisNumber.check("MD2A11CZ5PWC1234#").problems()).contains("CHARACTERS");
     }
+
+    @Test
+    void cleanVinIsNotMarkedChanged() {
+        assertThat(ChassisNumber.check("MD2A11CZ5PWC12345").changed()).isFalse();
+    }
+
+    @Test
+    void nullAndEmptyInputAreLengthProblemsNotCrashes() {
+        assertThat(ChassisNumber.check(null).value()).isEmpty();
+        assertThat(ChassisNumber.check(null).changed()).isFalse();
+        assertThat(ChassisNumber.check(null).problems()).containsExactly("LENGTH");
+        assertThat(ChassisNumber.check("").problems()).containsExactly("LENGTH");
+    }
 }

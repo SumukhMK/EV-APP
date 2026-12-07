@@ -16,8 +16,9 @@ import java.lang.annotation.Target;
  * "12 digits" pattern but not this, so it is refused at onboarding while the
  * rider is still at the counter.
  *
- * <p>Blank passes: {@code @NotBlank} already speaks for a missing value, and
- * two messages on one field would only be noise.
+ * <p>It only judges a value that is exactly 12 ASCII digits. Blank is left to
+ * {@code @NotBlank} and a wrong shape to {@code @Pattern}, so a bad value yields
+ * one violation on the field, not two competing messages.
  */
 @Documented
 @Constraint(validatedBy = AadhaarChecksum.Validator.class)
@@ -35,7 +36,10 @@ public @interface AadhaarChecksum {
     class Validator implements ConstraintValidator<AadhaarChecksum, String> {
         @Override
         public boolean isValid(String value, ConstraintValidatorContext context) {
-            return value == null || value.isBlank() || AadhaarNumber.isValid(value);
+            if (value == null || value.length() != 12 || !value.chars().allMatch(ch -> ch >= '0' && ch <= '9')) {
+                return true;
+            }
+            return AadhaarNumber.isValid(value);
         }
     }
 }

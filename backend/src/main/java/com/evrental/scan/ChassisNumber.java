@@ -2,6 +2,7 @@ package com.evrental.scan;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Cleans up a chassis number read from a photo or typed by hand.
@@ -43,7 +44,7 @@ public final class ChassisNumber {
     }
 
     private static String strip(String raw) {
-        return raw == null ? "" : raw.toUpperCase().replaceAll("[\\s\\-.]", "");
+        return raw == null ? "" : raw.toUpperCase(Locale.ROOT).replaceAll("[\\s\\-.]", "");
     }
 
     private static String fixLetters(String s) {
