@@ -6,6 +6,7 @@ import com.evrental.common.NotFoundException;
 import com.evrental.common.ValidationException;
 import com.evrental.payment.BillingClock;
 import com.evrental.scan.ScanResult.ChassisCandidate;
+import com.evrental.vehicle.CreateVehicleRequest;
 import com.evrental.scan.ScanResult.ScanWarning;
 import com.evrental.scan.AadhaarQrData.QrKind;
 import com.evrental.scan.QrFinder.QrHit;
@@ -96,7 +97,7 @@ public class ScanService {
         if (!candidates.isEmpty()) {
             String top = candidates.get(0).value();
             fields.put("chassisNumber", new ScanField(top, confidence, source));
-            makerCheck.expectedPrefix(model)
+            makerCheck.expectedPrefix(model != null && model.length() > CreateVehicleRequest.MODEL_MAX ? null : model)
                     .filter(wmi -> !top.startsWith(wmi))
                     .ifPresent(wmi -> warnings.add(new ScanWarning("MAKER_PREFIX_DIFFERS", "chassisNumber",
                             "Other " + model.trim() + " bikes in this fleet start with " + wmi
@@ -104,6 +105,19 @@ public class ScanService {
         }
         ScanResult r = new ScanResult(null, ScanKind.CHASSIS, source, null, fields, candidates, warnings);
         return logged(r, tenantId, userId, start);
+    }
+
+    /** Names only, from the known keys: the column must never become free text. Order kept, repeats dropped. */
+    private static List<String> editedFields(List<String> given) {
+        if (given == null) {
+            return List.of();
+        }
+        for (String f : given) {
+            if (f == null || !ScanFields.KEYS.contains(f)) {
+                throw new ValidationException("editedFields", "Unknown field in editedFields.");
+            }
+        }
+        return given.stream().distinct().toList();
     }
 
     /**
@@ -118,6 +132,7 @@ public class ScanService {
         if (req == null || (req.riderId() == null) == (req.vehicleId() == null)) {
             throw new ValidationException("riderId", "Give either a rider or a vehicle.");
         }
+        List<String> edited = editedFields(req.editedFields());
         if ((scan.kind() == ScanKind.AADHAAR) != (req.riderId() != null)) {
             throw new ValidationException("riderId", "This scan does not match that record.");
         }
@@ -134,7 +149,7 @@ public class ScanService {
         } else if (!log.vehicleExists(req.vehicleId())) {
             throw NotFoundException.of("Vehicle", req.vehicleId());
         }
-        if (!log.confirm(scanId, req.riderId(), req.vehicleId(), req.editedFields())) {
+        if (!log.confirm(scanId, req.riderId(), req.vehicleId(), edited)) {
             throw new ConflictException("This scan was already confirmed.");
         }
     }

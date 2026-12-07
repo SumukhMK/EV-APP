@@ -107,4 +107,69 @@ class ScanConfirmApiTest extends ScanTestBase {
         UUID scan = scan(TENANT, "AADHAAR", "0124");
         confirm(tokenFor(STAFF_EMAIL), scan, "{\"editedFields\":[]}").andExpect(status().isUnprocessableContent());
     }
+
+    private String edited(UUID scan) {
+        return superAdmin(jdbc -> jdbc.queryForObject(
+                "SELECT edited_fields::text FROM document_scans WHERE id = ?", String.class, scan));
+    }
+
+    @Test
+    void anUnknownEditedFieldIsRefusedAndLeavesTheScanUnconfirmed() throws Exception {
+        UUID scan = scan(TENANT, "AADHAAR", "0124");
+        UUID rider = rider(TENANT, "234567890124");
+        confirm(tokenFor(STAFF_EMAIL), scan,
+                "{\"riderId\":\"" + rider + "\",\"editedFields\":[\"name\",\"Ravi Kumar\"]}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("editedFields"))
+                .andExpect(jsonPath("$.message").value("Unknown field in editedFields."));
+        confirm(tokenFor(STAFF_EMAIL), scan,
+                "{\"riderId\":\"" + rider + "\",\"editedFields\":[null]}")
+                .andExpect(status().isUnprocessableContent());
+        Object confirmedAt = superAdmin(jdbc -> jdbc.queryForObject(
+                "SELECT confirmed_at FROM document_scans WHERE id = ?", Object.class, scan));
+        assertThat(confirmedAt).isNull();
+    }
+
+    @Test
+    void duplicateEditedFieldsCollapseInOrder() throws Exception {
+        UUID scan = scan(TENANT, "AADHAAR", "0124");
+        UUID rider = rider(TENANT, "234567890124");
+        confirm(tokenFor(STAFF_EMAIL), scan,
+                "{\"riderId\":\"" + rider + "\",\"editedFields\":[\"name\",\"gender\",\"name\"]}")
+                .andExpect(status().isNoContent());
+        assertThat(edited(scan)).isEqualTo("{name,gender}");
+    }
+
+    @Test
+    void aMissingEditedFieldsListStoresAnEmptyArray() throws Exception {
+        UUID scan = scan(TENANT, "AADHAAR", "0124");
+        UUID rider = rider(TENANT, "234567890124");
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + rider + "\"}").andExpect(status().isNoContent());
+        assertThat(edited(scan)).isEqualTo("{}");
+    }
+
+    @Test
+    void aChassisScanConfirmsAgainstAVehicle() throws Exception {
+        UUID scan = scan(TENANT, "CHASSIS", null);
+        UUID vehicle = superAdmin(jdbc -> jdbc.queryForObject(
+                "INSERT INTO vehicles (tenant_id, registry_id, chassis_number, make, model, battery_type, "
+                        + "battery_vendor, hub, state, inducted_on) VALUES (?, 'SCN900', 'MD2A11CZ50WC12345', "
+                        + "'Ather', 'Ather 450X', 'Yuma', 'Yuma', 'Koramangala', 'DEPLOYED', CURRENT_DATE) "
+                        + "RETURNING id", UUID.class, TENANT));
+        confirm(tokenFor(STAFF_EMAIL), scan,
+                "{\"vehicleId\":\"" + vehicle + "\",\"editedFields\":[\"chassisNumber\"]}")
+                .andExpect(status().isNoContent());
+        var row = superAdmin(jdbc -> jdbc.queryForMap(
+                "SELECT vehicle_id, edited_fields::text AS edited FROM document_scans WHERE id = ?", scan));
+        assertThat(row.get("vehicle_id")).isEqualTo(vehicle);
+        assertThat(row.get("edited")).isEqualTo("{chassisNumber}");
+    }
+
+    @Test
+    void aChassisScanCannotConfirmAgainstARider() throws Exception {
+        UUID scan = scan(TENANT, "CHASSIS", null);
+        UUID rider = rider(TENANT, "234567890124");
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + rider + "\",\"editedFields\":[]}")
+                .andExpect(status().isUnprocessableContent());
+    }
 }

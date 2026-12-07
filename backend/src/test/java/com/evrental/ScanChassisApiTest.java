@@ -78,4 +78,12 @@ class ScanChassisApiTest extends ScanTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.chassisCandidates.length()").value(0));
     }
+
+    @Test
+    void anOverlongModelSkipsTheMakerCheck() throws Exception {
+        String model = "X".repeat(61);
+        parse("{\"textLines\":[\"ZZZA11CZ50WC12345\"]}", model)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.warnings.length()").value(0));
+    }
 }
