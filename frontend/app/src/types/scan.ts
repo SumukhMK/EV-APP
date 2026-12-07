@@ -1,0 +1,61 @@
+/** Mirrors backend ScanResult and its parts; the JSON is the type. */
+export type ScanSource = 'SECURE_QR' | 'OLD_QR' | 'PDF_TEXT' | 'OCR' | 'DEVICE_QR' | 'DEVICE_OCR' | 'NONE';
+export type Confidence = 'HIGH' | 'MEDIUM' | 'LOW';
+export type ScanKind = 'AADHAAR' | 'CHASSIS';
+export type SignatureStatus = 'VERIFIED' | 'NOT_VERIFIED' | 'NOT_SIGNED';
+
+/** Form field keys a scan can pre-fill; also all `editedFields` may name. */
+export type ScanFieldKey =
+  | 'name'
+  | 'dateOfBirth'
+  | 'gender'
+  | 'permanentAddress'
+  | 'aadhaarNumber'
+  | 'aadhaarLast4'
+  | 'chassisNumber'
+  | 'registrationNumber';
+
+export interface ScanField {
+  value: string;
+  confidence: Confidence;
+  source: ScanSource;
+}
+
+/** `message` is shown as-is. */
+export interface ScanWarning {
+  code: string;
+  field: string | null;
+  message: string;
+}
+
+export interface ChassisCandidate {
+  value: string;
+  confidence: Confidence;
+  problems: string[];
+}
+
+export interface ScanResult {
+  scanId: string | null;
+  kind: ScanKind;
+  source: ScanSource;
+  /** Null unless the source was an Aadhaar QR. */
+  signature: SignatureStatus | null;
+  fields: Partial<Record<ScanFieldKey, ScanField>>;
+  chassisCandidates: ChassisCandidate[];
+  warnings: ScanWarning[];
+}
+
+export interface Capabilities {
+  ocr: boolean;
+  storage: boolean;
+}
+
+export interface ConfirmScanBody {
+  riderId?: string;
+  vehicleId?: string;
+  editedFields: string[];
+}
+
+/** Codes in `ApiError.details.code` for a locked e-Aadhaar PDF. */
+export const PDF_PASSWORD_REQUIRED = 'PDF_PASSWORD_REQUIRED';
+export const PDF_PASSWORD_WRONG = 'PDF_PASSWORD_WRONG';

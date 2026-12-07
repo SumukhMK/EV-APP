@@ -185,4 +185,20 @@ describe('request', () => {
     expect(init.body).toBeInstanceOf(FormData);
     expect(init.headers['Content-Type']).toBeUndefined();
   });
+
+  it('appends extra fields as multipart parts and skips undefined ones', async () => {
+    setTokens('access-1', 'refresh-1');
+    fetchMock.mockResolvedValueOnce(json({}));
+
+    await request('/scans/aadhaar', {
+      method: 'POST',
+      file: new File(['x'], 'card.pdf', { type: 'application/pdf' }),
+      fields: { password: 'RAVI1994', skipped: undefined as unknown as string },
+    });
+
+    const form = fetchMock.mock.calls[0][1].body as FormData;
+    expect(form.get('password')).toBe('RAVI1994');
+    expect(form.has('skipped')).toBe(false);
+    expect(form.get('file')).toBeInstanceOf(File);
+  });
 });

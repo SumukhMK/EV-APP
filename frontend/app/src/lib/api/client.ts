@@ -95,6 +95,11 @@ export interface RequestOptions {
   body?: unknown;
   /** Sent as multipart. Used by the CSV import, which posts a file, not JSON. */
   file?: File;
+  /**
+   * Extra text parts sent beside `file` in the same multipart body — the
+   * Aadhaar PDF password, say. Undefined values are skipped. Ignored without a file.
+   */
+  fields?: Record<string, string | undefined>;
   query?: Record<string, string | number | boolean | undefined | null>;
   /** Auth calls that must not try to refresh — refreshing is what they do. */
   anonymous?: boolean;
@@ -207,7 +212,7 @@ export async function downloadFile(path: string): Promise<Blob> {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, file, query, anonymous = false, timeoutMs } = options;
+  const { method = 'GET', body, file, fields, query, anonymous = false, timeoutMs } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs ?? (file ? 30_000 : 15_000));
 
@@ -222,6 +227,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       // included. Setting it by hand is the classic way to break an upload.
       const form = new FormData();
       form.append('file', file);
+      for (const [name, value] of Object.entries(fields ?? {})) {
+        if (value !== undefined) form.append(name, value);
+      }
       payload = form;
     } else if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
