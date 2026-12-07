@@ -33,4 +33,10 @@ public record ScanResult(
     public ScanResult withScanId(UUID id) {
         return new ScanResult(id, kind, source, signature, fields, chassisCandidates, warnings);
     }
+
+    public ScanResult withWarning(ScanWarning w) {
+        List<ScanWarning> all = new java.util.ArrayList<>(warnings);
+        all.add(w);
+        return new ScanResult(scanId, kind, source, signature, fields, chassisCandidates, all);
+    }
 }

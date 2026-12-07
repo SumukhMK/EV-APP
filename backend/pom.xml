@@ -39,6 +39,7 @@
     <commons-csv.version>1.14.1</commons-csv.version>
     <zxing.version>3.5.4</zxing.version>
     <pdfbox.version>3.0.8</pdfbox.version>
+    <awssdk.version>2.59.0</awssdk.version>
   </properties>
 
   <dependencyManagement>
@@ -47,6 +48,13 @@
         <groupId>org.testcontainers</groupId>
         <artifactId>testcontainers-bom</artifactId>
         <version>${testcontainers.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${awssdk.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -157,6 +165,34 @@
       <artifactId>metadata-extractor</artifactId>
       <version>2.19.0</version>
     </dependency>
+    <!-- Masked Aadhaar copies go to a private S3-compatible bucket (AWS S3,
+         MinIO, R2). The SDK pulls in Netty (async) and Apache (4 and 5) HTTP
+         clients by default; all are dropped for the JDK's own HttpURLConnection
+         client, which adds no thread pools and next to no heap on a 512 MB
+         instance. Uploads are one small JPEG at a time, so its lack of
+         connection pooling costs nothing that matters. -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache5-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>url-connection-client</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
@@ -223,6 +259,12 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- A real S3-compatible store for the masked-copy tests. -->
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-minio</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

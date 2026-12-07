@@ -13,7 +13,12 @@ import com.evrental.scan.QrFinder.QrHit;
 import com.evrental.scan.ScanResult.ScanField;
 import com.evrental.scan.ocr.OcrEngine;
 import com.evrental.scan.ocr.OcrMode;
+import com.evrental.scan.ocr.OcrPage;
+import com.evrental.scan.store.DocumentStore;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URL;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -24,6 +29,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import javax.imageio.ImageIO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -35,6 +43,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ScanService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ScanService.class);
 
     /**
      * How many file scans may run at once. A decoded phone photo is tens of
@@ -51,10 +61,13 @@ public class ScanService {
     private final AadhaarCipher cipher;
     private final ChassisMakerCheck makerCheck;
     private final OcrEngine ocr;
+    private final DocumentStore store;
 
     public ScanService(SecureQrVerifier verifier, ScanLog log, BillingClock clock,
-                       AadhaarCipher cipher, ChassisMakerCheck makerCheck, OcrEngine ocr) {
+                       AadhaarCipher cipher, ChassisMakerCheck makerCheck, OcrEngine ocr,
+                       DocumentStore store) {
         this.ocr = ocr;
+        this.store = store;
         this.decoder = new AadhaarQrDecoder(verifier);
         this.log = log;
         this.clock = clock;
@@ -253,16 +266,132 @@ public class ScanService {
         }
     }
 
-    public ScanResult scanAadhaarFile(byte[] bytes, String password, UUID tenantId, UUID userId)
+    public static final String MSG_COPY_OFF = "Keeping copies is switched off.";
+    public static final String MSG_COPY_PHOTOS_ONLY = "Copies are kept only for photos of the card.";
+    public static final String MSG_COPY_NOT_MASKED = "We couldn't hide the number, so no copy was kept.";
+    public static final String MSG_COPY_NOT_SAVED = "The copy couldn't be saved, so none was kept.";
+    public static final String COPY_NOT_KEPT = "COPY_NOT_KEPT";
+    /** How long a link to a stored copy works. */
+    public static final Duration COPY_LINK_TTL = Duration.ofMinutes(5);
+
+    /**
+     * @param keepCopy also store a masked copy of the photo. Only a masked
+     *     image is ever stored (C26): when the number can't be found to hide,
+     *     or the upload is a PDF (there is no rendered page to mask), the scan
+     *     still answers and carries a {@code COPY_NOT_KEPT} warning instead.
+     */
+    public ScanResult scanAadhaarFile(byte[] bytes, String password, boolean keepCopy, UUID tenantId, UUID userId)
             throws UnsupportedDocumentException, PdfPasswordException {
+        if (keepCopy && !store.enabled()) {
+            throw new ValidationException("keepCopy", MSG_COPY_OFF);
+        }
+        ScanResult r;
+        MaskedCopy copy = null;
         acquire();
         try {
             long start = System.nanoTime();
-            ScanResult r = readFile(bytes, password == null || password.isBlank() ? null : password);
-            return logged(r, tenantId, userId, start);
+            FileRead read = readFile(bytes, password == null || password.isBlank() ? null : password);
+            if (keepCopy) {
+                copy = maskedCopy(read);
+            }
+            r = logged(read.result(), tenantId, userId, start);
         } finally {
             SLOTS.release();
         }
+        // Outside the slot and outside any transaction: the upload to the
+        // store is network I/O, and neither a parse slot nor a pooled
+        // connection should wait on it.
+        return copy == null ? r : keep(r, copy, tenantId);
+    }
+
+    /** A masked JPEG ready to store, or why there is none. */
+    private record MaskedCopy(byte[] jpeg, ScanWarning notKept) {
+        static MaskedCopy not(String message) {
+            return new MaskedCopy(null, new ScanWarning(COPY_NOT_KEPT, null, message));
+        }
+    }
+
+    /**
+     * Masks the exact image that was scanned: the masker needs OCR boxes in
+     * its coordinates, so a scan the QR answered (no OCR yet) is read once
+     * more here. Every failure gives no copy rather than an unmasked one.
+     */
+    private MaskedCopy maskedCopy(FileRead read) {
+        if (read.image() == null) {
+            return MaskedCopy.not(MSG_COPY_PHOTOS_ONLY);
+        }
+        if (!ocr.enabled()) {
+            return MaskedCopy.not(MSG_COPY_NOT_MASKED);
+        }
+        try {
+            OcrPage page = read.cardPage() != null ? read.cardPage() : ocr.read(read.image(), OcrMode.CARD);
+            Optional<BufferedImage> masked = AadhaarMasker.mask(read.image(), page,
+                    read.qr().map(QrHit::region));
+            if (masked.isEmpty()) {
+                return MaskedCopy.not(MSG_COPY_NOT_MASKED);
+            }
+            return new MaskedCopy(jpeg(masked.get()), null);
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Masking a kept copy failed: {}", e.getClass().getSimpleName());
+            return MaskedCopy.not(MSG_COPY_NOT_MASKED);
+        }
+    }
+
+    private static byte[] jpeg(BufferedImage rgb) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        if (!ImageIO.write(rgb, "jpg", out)) {
+            throw new IOException("No JPEG writer");
+        }
+        return out.toByteArray();
+    }
+
+    /**
+     * Stores the copy as {@code {tenantId}/scans/{scanId}.jpg} and records the
+     * key on the scan. A store that is down costs the copy, not the scan.
+     */
+    private ScanResult keep(ScanResult r, MaskedCopy copy, UUID tenantId) {
+        if (copy.notKept() != null) {
+            return r.withWarning(copy.notKept());
+        }
+        String key = tenantId + "/scans/" + r.scanId() + ".jpg";
+        try {
+            store.put(key, copy.jpeg());
+        } catch (RuntimeException e) {
+            LOG.warn("Storing a masked copy failed: {}", e.getClass().getSimpleName());
+            return r.withWarning(new ScanWarning(COPY_NOT_KEPT, null, MSG_COPY_NOT_SAVED));
+        }
+        try {
+            log.setObjectKey(tenantId, r.scanId(), key);
+        } catch (RuntimeException e) {
+            LOG.warn("Recording a masked copy failed: {}", e.getClass().getSimpleName());
+            deleteQuietly(key);
+            return r.withWarning(new ScanWarning(COPY_NOT_KEPT, null, MSG_COPY_NOT_SAVED));
+        }
+        return r;
+    }
+
+    private void deleteQuietly(String key) {
+        try {
+            store.delete(key);
+        } catch (RuntimeException e) {
+            LOG.warn("Removing an unrecorded copy failed: {}", e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * A short-lived link to the rider's stored copy (rider named by code), and
+     * a {@code document_access} row saying who asked (C29). Not found when
+     * the rider is another tenant's (RLS), or has no confirmed scan with a
+     * copy. The link is never logged.
+     */
+    public URL copyLink(String riderCode, UUID actorId) {
+        if (!store.enabled()) {
+            throw NotFoundException.of("Aadhaar copy for rider", riderCode);
+        }
+        ScanLog.StoredCopy copy = log.copyForRider(riderCode)
+                .orElseThrow(() -> NotFoundException.of("Aadhaar copy for rider", riderCode));
+        log.recordAccess(copy, actorId);
+        return store.presignedGet(copy.objectKey(), COPY_LINK_TTL);
     }
 
     /** A card has a few dozen printed lines; more than this is not a card. */
@@ -289,20 +418,31 @@ public class ScanService {
         return logged(r, tenantId, userId, start);
     }
 
-    private ScanResult readFile(byte[] bytes, String password)
+    /**
+     * What one upload gave: the result, and for a photo the image as scanned
+     * (EXIF-turned, uncropped), where its QR was, and the card OCR pass if
+     * one ran, so a kept copy is masked in the same coordinates.
+     *
+     * @param image null for a PDF
+     * @param cardPage null unless OCR read the card
+     */
+    private record FileRead(ScanResult result, BufferedImage image, Optional<QrHit> qr, OcrPage cardPage) {}
+
+    private FileRead readFile(byte[] bytes, String password)
             throws UnsupportedDocumentException, PdfPasswordException {
         DocumentType type = DocumentSniffer.sniff(bytes);
         if (type == DocumentType.PDF) {
-            return readPdf(bytes, password);
+            return new FileRead(readPdf(bytes, password), null, Optional.empty(), null);
         }
         BufferedImage img = ImageLoader.load(bytes);
         Optional<QrHit> hit = findQr(img);
         ScanResult qr = hit.isEmpty() ? AadhaarFieldMapper.none("QR_NOT_FOUND") : fromQr(hit.get().text(), null);
         if (qr.source() != ScanSource.NONE || !ocr.enabled()) {
-            return qr;
+            return new FileRead(qr, img, hit, null);
         }
         // No QR, or one that would not decode: read the printed text instead.
-        return fromCardLines(ocr.read(img, OcrMode.CARD).lines(), ScanSource.OCR).orElse(qr);
+        OcrPage page = ocr.read(img, OcrMode.CARD);
+        return new FileRead(fromCardLines(page.lines(), ScanSource.OCR).orElse(qr), img, hit, page);
     }
 
     /** Empty when the lines held nothing a card would print. */

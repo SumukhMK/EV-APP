@@ -87,7 +87,43 @@ public class ScanLog {
                 riderId, vehicleId, edited, id) == 1;
     }
 
+    /**
+     * Records where a scan's masked copy was stored. Like {@link #record}, it
+     * runs after a file scan that held no transaction, so it names the tenant
+     * itself.
+     */
+    @Transactional
+    public void setObjectKey(UUID tenantId, UUID scanId, String objectKey) {
+        jdbc.queryForObject("SELECT set_config('app.tenant_id', ?, true)", String.class, tenantId.toString());
+        jdbc.update("UPDATE document_scans SET object_key = ? WHERE id = ?", objectKey, scanId);
+    }
+
+    /**
+     * The newest confirmed Aadhaar scan of this rider (code, any case) that
+     * kept a copy; empty when there is none, or the rider is not this
+     * tenant's (RLS).
+     */
+    public Optional<StoredCopy> copyForRider(String riderCode) {
+        return jdbc.query("SELECT s.tenant_id, s.rider_id, s.id, s.object_key "
+                        + "FROM document_scans s JOIN riders r ON r.id = s.rider_id "
+                        + "WHERE lower(r.rider_code) = lower(?) AND s.kind = 'AADHAAR' "
+                        + "AND s.confirmed_at IS NOT NULL AND s.object_key IS NOT NULL "
+                        + "ORDER BY s.confirmed_at DESC LIMIT 1",
+                        (rs, n) -> new StoredCopy(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                                rs.getObject(3, UUID.class), rs.getString(4)),
+                        riderCode)
+                .stream().findFirst();
+    }
+
+    /** One row per signed link issued (C29). */
+    public void recordAccess(StoredCopy copy, UUID actorId) {
+        jdbc.update("INSERT INTO document_access (tenant_id, rider_id, scan_id, actor_id) VALUES (?, ?, ?, ?)",
+                copy.tenantId(), copy.riderId(), copy.scanId(), actorId);
+    }
+
     public record ScanRow(ScanKind kind, String aadhaarLast4, boolean confirmed) {}
+
+    public record StoredCopy(UUID tenantId, UUID riderId, UUID scanId, String objectKey) {}
 
     public record RiderRef(UUID id, String aadhaarEncrypted) {}
 }

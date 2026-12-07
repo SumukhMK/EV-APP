@@ -46,7 +46,9 @@ public abstract class ScanTestBase extends PostgresTestBase {
     @BeforeEach
     void seedTenantsAndUsers() {
         superAdmin(jdbc -> {
-            // document_scans references both the tenant and the user who scanned.
+            // document_access references scans, riders and users; document_scans
+            // references both the tenant and the user who scanned.
+            jdbc.update("DELETE FROM document_access WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM document_scans WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM riders WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM vehicles WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);

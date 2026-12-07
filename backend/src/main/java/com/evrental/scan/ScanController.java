@@ -2,6 +2,7 @@ package com.evrental.scan;
 
 import com.evrental.auth.JwtPrincipal;
 import com.evrental.scan.ocr.OcrEngine;
+import com.evrental.scan.store.DocumentStore;
 import java.io.IOException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -24,12 +25,12 @@ import org.springframework.web.multipart.MultipartFile;
 public class ScanController {
 
     private final ScanService scans;
-    private final ScanProperties properties;
+    private final DocumentStore store;
     private final OcrEngine ocr;
 
-    public ScanController(ScanService scans, ScanProperties properties, OcrEngine ocr) {
+    public ScanController(ScanService scans, DocumentStore store, OcrEngine ocr) {
         this.scans = scans;
-        this.properties = properties;
+        this.store = store;
         this.ocr = ocr;
     }
 
@@ -42,14 +43,19 @@ public class ScanController {
      * <p>{@code TenantFilter} skips this path, so no transaction or pooled
      * connection is held while the file uploads and parses; {@link ScanLog}
      * opens its own for the one insert.
+     *
+     * <p>{@code keepCopy=true} (a multipart part) also stores a masked copy of
+     * a card photo; any other value, or none, keeps nothing.
      */
     @PostMapping("/aadhaar")
     public ScanResult aadhaar(@RequestParam("file") MultipartFile file,
                               @RequestPart(value = "password", required = false) String password,
+                              @RequestPart(value = "keepCopy", required = false) String keepCopy,
                               Authentication authentication)
             throws IOException, UnsupportedDocumentException, PdfPasswordException {
         JwtPrincipal principal = (JwtPrincipal) authentication.getPrincipal();
-        return scans.scanAadhaarFile(file.getBytes(), password, principal.tenantId(), principal.userId());
+        boolean keep = keepCopy != null && "true".equalsIgnoreCase(keepCopy.trim());
+        return scans.scanAadhaarFile(file.getBytes(), password, keep, principal.tenantId(), principal.userId());
     }
 
     /**
@@ -99,6 +105,6 @@ public class ScanController {
 
     @GetMapping("/capabilities")
     public CapabilitiesResponse capabilities() {
-        return new CapabilitiesResponse(ocr.enabled(), properties.storageEnabled());
+        return new CapabilitiesResponse(ocr.enabled(), store.enabled());
     }
 }

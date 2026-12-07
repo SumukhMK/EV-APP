@@ -45,7 +45,7 @@ import tools.jackson.databind.ObjectMapper;
 class ScanAadhaarApiTest extends ScanTestBase {
 
     private static final KeyPair KEY = SecureQrFixtures.newKey();
-    private static final String QR_TEXT = SecureQrFixtures.v2(KEY, 0);
+    static final String QR_TEXT = SecureQrFixtures.v2(KEY, 0);
     private static final List<String> PDF_LINES = List.of(
             "Ravi Kumar", "DOB: 15/03/1994", "MALE", "2345 6789 0124");
 
@@ -417,6 +417,20 @@ class ScanAadhaarApiTest extends ScanTestBase {
                         .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL)))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"ocr\":false,\"storage\":false}", true));
+    }
+
+    @Test
+    void keepingACopyIsRefusedWhenStorageIsOff() throws Exception {
+        byte[] png = QrImages.png(QrImages.onCard(QrImages.qr(QR_TEXT, 7), 2000, 1300, 300, 10));
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "card.png", png, null)
+                        .part(new MockPart("keepCopy", "true".getBytes(java.nio.charset.StandardCharsets.UTF_8))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("keepCopy"))
+                .andExpect(jsonPath("$.message").value("Keeping copies is switched off."));
+        Integer rows = asTenant(TENANT, jdbc -> jdbc.queryForObject(
+                "SELECT count(*) FROM document_scans", Integer.class));
+        assertThat(rows).isZero();
     }
 
     private static MockMultipartHttpServletRequestBuilder upload(String token, String name, byte[] bytes,
