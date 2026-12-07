@@ -2,6 +2,10 @@ package com.evrental.scan;
 
 import com.evrental.auth.JwtPrincipal;
 import java.io.IOException;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -53,6 +57,25 @@ public class ScanController {
     public ScanResult parse(@RequestBody(required = false) ParseRequest request, Authentication authentication) {
         JwtPrincipal principal = (JwtPrincipal) authentication.getPrincipal();
         return scans.parseAadhaar(request, principal.tenantId(), principal.userId());
+    }
+
+    /**
+     * Typed or device-read chassis text. Small JSON, so it stays under
+     * {@code TenantFilter}'s transaction, which the maker-prefix lookup needs.
+     */
+    @PostMapping("/chassis/parse")
+    public ScanResult chassis(@RequestBody(required = false) ParseRequest request,
+                              @RequestParam(value = "model", required = false) String model,
+                              Authentication authentication) {
+        JwtPrincipal principal = (JwtPrincipal) authentication.getPrincipal();
+        return scans.parseChassis(request, model, principal.tenantId(), principal.userId());
+    }
+
+    /** Called once the pre-filled rider or vehicle is saved. */
+    @PostMapping("/{id}/confirm")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirm(@PathVariable UUID id, @RequestBody ConfirmScanRequest request) {
+        scans.confirm(id, request);
     }
 
     @GetMapping("/capabilities")

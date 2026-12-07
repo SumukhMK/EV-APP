@@ -1,5 +1,7 @@
 package com.evrental.scan;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -46,4 +48,42 @@ public class ScanLog {
                 r.signature() == null ? null : r.signature().name(),
                 fields, last4, duration, userId);
     }
+
+    /** What confirm needs to know about a scan; empty when it is not this tenant's (RLS). */
+    public Optional<ScanRow> find(UUID id) {
+        return jdbc.query("SELECT kind, aadhaar_last4, confirmed_at IS NOT NULL AS confirmed "
+                        + "FROM document_scans WHERE id = ?",
+                (rs, n) -> new ScanRow(ScanKind.valueOf(rs.getString("kind")),
+                        rs.getString("aadhaar_last4"), rs.getBoolean("confirmed")), id)
+                .stream().findFirst();
+    }
+
+    public boolean riderExists(UUID riderId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM riders WHERE id = ?)", Boolean.class, riderId));
+    }
+
+    public boolean vehicleExists(UUID vehicleId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM vehicles WHERE id = ?)", Boolean.class, vehicleId));
+    }
+
+    /** The rider's stored (encrypted) Aadhaar number. */
+    public Optional<String> riderAadhaarEncrypted(UUID riderId) {
+        return jdbc.queryForList("SELECT aadhaar_encrypted FROM riders WHERE id = ?", String.class, riderId)
+                .stream().findFirst();
+    }
+
+    /**
+     * @return false when another request confirmed the scan first; the
+     *     {@code confirmed_at IS NULL} guard makes the first one win
+     */
+    public boolean confirm(UUID id, UUID riderId, UUID vehicleId, List<String> editedFields) {
+        String[] edited = editedFields == null ? new String[0] : editedFields.toArray(String[]::new);
+        return jdbc.update("UPDATE document_scans SET rider_id = ?, vehicle_id = ?, edited_fields = ?, "
+                        + "confirmed_at = now() WHERE id = ? AND confirmed_at IS NULL",
+                riderId, vehicleId, edited, id) == 1;
+    }
+
+    public record ScanRow(ScanKind kind, String aadhaarLast4, boolean confirmed) {}
 }

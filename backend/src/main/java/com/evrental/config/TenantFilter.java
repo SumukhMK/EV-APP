@@ -63,7 +63,8 @@ public class TenantFilter extends OncePerRequestFilter {
      * tenant-scoped reads; the one insert sets the tenant itself in its own
      * transaction ({@code ScanLog}). Authentication and roles still apply:
      * this filter runs after the JWT filter and only skips the transaction.
-     * Add the chassis endpoint here when it exists.
+     * The chassis and confirm endpoints are small JSON that read tenant data,
+     * so they stay under this filter.
      */
     private static final Set<String> FILE_SCAN_PATHS = Set.of(
             "/api/v1/scans/aadhaar");

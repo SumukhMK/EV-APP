@@ -1,12 +1,22 @@
 package com.evrental.scan;
 
+import com.evrental.common.AadhaarCipher;
+import com.evrental.common.ConflictException;
+import com.evrental.common.NotFoundException;
+import com.evrental.common.ValidationException;
 import com.evrental.payment.BillingClock;
+import com.evrental.scan.ScanResult.ChassisCandidate;
+import com.evrental.scan.ScanResult.ScanWarning;
 import com.evrental.scan.AadhaarQrData.QrKind;
 import com.evrental.scan.QrFinder.QrHit;
 import com.evrental.scan.ScanResult.ScanField;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
@@ -35,11 +45,98 @@ public class ScanService {
     private final AadhaarQrDecoder decoder;
     private final ScanLog log;
     private final BillingClock clock;
+    private final AadhaarCipher cipher;
+    private final ChassisMakerCheck makerCheck;
 
-    public ScanService(SecureQrVerifier verifier, ScanLog log, BillingClock clock) {
+    public ScanService(SecureQrVerifier verifier, ScanLog log, BillingClock clock,
+                       AadhaarCipher cipher, ChassisMakerCheck makerCheck) {
         this.decoder = new AadhaarQrDecoder(verifier);
         this.log = log;
         this.clock = clock;
+        this.cipher = cipher;
+        this.makerCheck = makerCheck;
+    }
+
+    public static final String MSG_LAST4_MISMATCH = "The number doesn't match the QR's last 4 digits.";
+    private static final int MAX_CANDIDATES = 3;
+
+    /**
+     * Typed text is one line; device OCR may send several. Each line is cleaned
+     * and only 17-character results are offered (at most three), because a
+     * shorter one is a fragment, not a chassis number. The top candidate is
+     * also put in {@code fields.chassisNumber} so the form pre-fills the same
+     * way as for an Aadhaar scan and the log records that a number was found.
+     * Typed text logs source NONE: the column has no "typed" value and the
+     * clerk, not a scanner, produced it.
+     *
+     * @param model the vehicle model on the form, for the maker-prefix check
+     */
+    public ScanResult parseChassis(ParseRequest req, String model, UUID tenantId, UUID userId) {
+        long start = System.nanoTime();
+        boolean ocr = req != null && "OCR".equals(req.deviceSource());
+        ScanSource source = ocr ? ScanSource.DEVICE_OCR : ScanSource.NONE;
+        Confidence confidence = ocr ? Confidence.MEDIUM : Confidence.HIGH;
+        List<ChassisCandidate> candidates = new ArrayList<>();
+        List<String> lines = req == null || req.textLines() == null ? List.of() : req.textLines();
+        for (String line : lines) {
+            if (candidates.size() == MAX_CANDIDATES) {
+                break;
+            }
+            if (line == null) {
+                continue;
+            }
+            ChassisCheck c = ChassisNumber.check(line);
+            if (c.value().length() == ChassisNumber.LENGTH
+                    && candidates.stream().noneMatch(x -> x.value().equals(c.value()))) {
+                candidates.add(new ChassisCandidate(c.value(), confidence, c.problems()));
+            }
+        }
+        Map<String, ScanField> fields = new LinkedHashMap<>();
+        List<ScanWarning> warnings = new ArrayList<>();
+        if (!candidates.isEmpty()) {
+            String top = candidates.get(0).value();
+            fields.put("chassisNumber", new ScanField(top, confidence, source));
+            makerCheck.expectedPrefix(model)
+                    .filter(wmi -> !top.startsWith(wmi))
+                    .ifPresent(wmi -> warnings.add(new ScanWarning("MAKER_PREFIX_DIFFERS", "chassisNumber",
+                            "Other " + model.trim() + " bikes in this fleet start with " + wmi
+                                    + ". Check the first 3 characters.")));
+        }
+        ScanResult r = new ScanResult(null, ScanKind.CHASSIS, source, null, fields, candidates, warnings);
+        return logged(r, tenantId, userId, start);
+    }
+
+    /**
+     * Ties a scan to the saved rider or vehicle and records which fields staff
+     * edited. A scan or record from another tenant is invisible under RLS and
+     * reads as not found. For an Aadhaar scan the saved number must end in the
+     * digits the QR carried: a clerk who retyped a different card's number
+     * after scanning this one is caught here, and the scan stays unconfirmed.
+     */
+    public void confirm(UUID scanId, ConfirmScanRequest req) {
+        ScanLog.ScanRow scan = log.find(scanId).orElseThrow(() -> NotFoundException.of("Scan", scanId));
+        if (req == null || (req.riderId() == null) == (req.vehicleId() == null)) {
+            throw new ValidationException("riderId", "Give either a rider or a vehicle.");
+        }
+        if ((scan.kind() == ScanKind.AADHAAR) != (req.riderId() != null)) {
+            throw new ValidationException("riderId", "This scan does not match that record.");
+        }
+        if (scan.confirmed()) {
+            throw new ConflictException("This scan was already confirmed.");
+        }
+        if (req.riderId() != null) {
+            String stored = log.riderAadhaarEncrypted(req.riderId())
+                    .orElseThrow(() -> NotFoundException.of("Rider", req.riderId()));
+            if (scan.aadhaarLast4() != null
+                    && !scan.aadhaarLast4().equals(AadhaarNumber.last4(cipher.decrypt(stored)))) {
+                throw new ConflictException(MSG_LAST4_MISMATCH, "aadhaarNumber");
+            }
+        } else if (!log.vehicleExists(req.vehicleId())) {
+            throw NotFoundException.of("Vehicle", req.vehicleId());
+        }
+        if (!log.confirm(scanId, req.riderId(), req.vehicleId(), req.editedFields())) {
+            throw new ConflictException("This scan was already confirmed.");
+        }
     }
 
     public ScanResult scanAadhaarFile(byte[] bytes, String password, UUID tenantId, UUID userId)
