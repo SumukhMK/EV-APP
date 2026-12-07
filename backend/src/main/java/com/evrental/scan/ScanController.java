@@ -74,6 +74,22 @@ public class ScanController {
         return scans.parseChassis(request, model, principal.tenantId(), principal.userId());
     }
 
+    /**
+     * A photo of the chassis plate or the RC. Like the Aadhaar upload,
+     * {@code TenantFilter} skips this path so the upload and OCR hold no
+     * pooled connection.
+     *
+     * @param model the vehicle model on the form, for the maker-prefix check
+     */
+    @PostMapping("/chassis")
+    public ScanResult chassisFile(@RequestParam("file") MultipartFile file,
+                                  @RequestParam(value = "model", required = false) String model,
+                                  Authentication authentication)
+            throws IOException, UnsupportedDocumentException {
+        JwtPrincipal principal = (JwtPrincipal) authentication.getPrincipal();
+        return scans.scanChassisFile(file.getBytes(), model, principal.tenantId(), principal.userId());
+    }
+
     /** Called once the pre-filled rider or vehicle is saved. */
     @PostMapping("/{id}/confirm")
     @ResponseStatus(HttpStatus.NO_CONTENT)

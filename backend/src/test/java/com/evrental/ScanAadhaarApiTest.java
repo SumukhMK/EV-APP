@@ -56,10 +56,20 @@ class ScanAadhaarApiTest extends ScanTestBase {
      */
     private static final AtomicReference<Boolean> TX_DURING_PARSE = new AtomicReference<>();
 
-    /** What the stub OCR engine does; null means OCR is off, as in a default deployment. */
-    private static final AtomicReference<java.util.function.Supplier<OcrPage>> OCR = new AtomicReference<>();
+    /**
+     * What the stub OCR engine does; null means OCR is off, as in a default
+     * deployment. Shared with {@link ScanChassisApiTest}, which uses this
+     * class's configuration so both run in one Spring context.
+     */
+    static final AtomicReference<java.util.function.Supplier<OcrPage>> OCR = new AtomicReference<>();
 
-    private static OcrPage page(List<String> lines) {
+    /** The modes the stub was asked to read with, in order. */
+    static final List<OcrMode> OCR_MODES = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    /** Whether a database transaction was open during the last OCR read. */
+    static final AtomicReference<Boolean> TX_DURING_OCR = new AtomicReference<>();
+
+    static OcrPage page(List<String> lines) {
         List<OcrWord> words = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             words.add(new OcrWord(lines.get(i), 90, new Rectangle(0, i * 10, 10, 10), i));
@@ -70,8 +80,10 @@ class ScanAadhaarApiTest extends ScanTestBase {
     @AfterEach
     void ocrOff() {
         OCR.set(null);
+        OCR_MODES.clear();
     }
 
+    /** Also the configuration of {@link ScanChassisApiTest}: same classes, same cached context. */
     @TestConfiguration
     static class FixtureKey {
         @Bean
@@ -85,6 +97,8 @@ class ScanAadhaarApiTest extends ScanTestBase {
 
                 @Override
                 public OcrPage read(BufferedImage img, OcrMode mode) {
+                    OCR_MODES.add(mode);
+                    TX_DURING_OCR.set(TransactionSynchronizationManager.isActualTransactionActive());
                     return OCR.get().get();
                 }
             };

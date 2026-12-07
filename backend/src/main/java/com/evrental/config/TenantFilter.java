@@ -63,11 +63,13 @@ public class TenantFilter extends OncePerRequestFilter {
      * tenant-scoped reads; the one insert sets the tenant itself in its own
      * transaction ({@code ScanLog}). Authentication and roles still apply:
      * this filter runs after the JWT filter and only skips the transaction.
-     * The chassis and confirm endpoints are small JSON that read tenant data,
-     * so they stay under this filter.
+     * The chassis-text parse and confirm endpoints are small JSON that read
+     * tenant data, so they stay under this filter; the chassis photo's one
+     * tenant read (the maker prefix) opens its own transaction.
      */
     private static final Set<String> FILE_SCAN_PATHS = Set.of(
-            "/api/v1/scans/aadhaar");
+            "/api/v1/scans/aadhaar",
+            "/api/v1/scans/chassis");
 
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;

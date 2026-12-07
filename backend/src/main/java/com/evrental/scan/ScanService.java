@@ -101,14 +101,101 @@ public class ScanService {
         if (!candidates.isEmpty()) {
             String top = candidates.get(0).value();
             fields.put("chassisNumber", new ScanField(top, confidence, source));
-            makerCheck.expectedPrefix(model != null && model.length() > CreateVehicleRequest.MODEL_MAX ? null : model)
-                    .filter(wmi -> !top.startsWith(wmi))
-                    .ifPresent(wmi -> warnings.add(new ScanWarning("MAKER_PREFIX_DIFFERS", "chassisNumber",
-                            "Other " + model.trim() + " bikes in this fleet start with " + wmi
-                                    + ". Check the first 3 characters.")));
+            makerCheck.expectedPrefix(usableModel(model))
+                    .flatMap(wmi -> makerWarning(top, model, wmi))
+                    .ifPresent(warnings::add);
         }
         ScanResult r = new ScanResult(null, ScanKind.CHASSIS, source, null, fields, candidates, warnings);
         return logged(r, tenantId, userId, start);
+    }
+
+    /** An over-long model is not one the fleet has; skip the lookup rather than query with it. */
+    private static String usableModel(String model) {
+        return model != null && model.length() > CreateVehicleRequest.MODEL_MAX ? null : model;
+    }
+
+    private static Optional<ScanWarning> makerWarning(String chassis, String model, String wmi) {
+        if (chassis.startsWith(wmi)) {
+            return Optional.empty();
+        }
+        return Optional.of(new ScanWarning("MAKER_PREFIX_DIFFERS", "chassisNumber",
+                "Other " + model.trim() + " bikes in this fleet start with " + wmi
+                        + ". Check the first 3 characters."));
+    }
+
+    public static final String MSG_OCR_OFF = "Reading photos is switched off. Type the number.";
+    public static final String MSG_CHASSIS_NOT_FOUND =
+            "No chassis number could be read. Try a sharper photo, or type it.";
+    public static final String MSG_CHASSIS_FROM_PHOTO = "Read from the photo \u2014 compare it with the plate.";
+
+    /**
+     * A photo of the chassis plate or of the RC. The plate pass reads only the
+     * characters a VIN may hold; when it finds no 17-character run (an RC is a
+     * printed page, not a plate) the sparse pass reads everything, which also
+     * catches the RC's "Chassis No" and "Regn. No" labels. Each pass is a
+     * Tesseract run of a second or two, so the second only runs when needed.
+     *
+     * <p>{@code TenantFilter} skips this path: no pooled connection is held
+     * while the photo uploads and OCR runs. The maker-prefix lookup and the
+     * log insert each open their own short transaction under the tenant.
+     *
+     * @param model the vehicle model on the form, for the maker-prefix check
+     */
+    public ScanResult scanChassisFile(byte[] bytes, String model, UUID tenantId, UUID userId)
+            throws UnsupportedDocumentException {
+        long start = System.nanoTime();
+        if (!ocr.enabled()) {
+            ScanResult off = new ScanResult(null, ScanKind.CHASSIS, ScanSource.NONE, null, Map.of(), List.of(),
+                    List.of(new ScanWarning("OCR_OFF", null, MSG_OCR_OFF)));
+            return logged(off, tenantId, userId, start);
+        }
+        ScanResult r;
+        acquire();
+        try {
+            if (DocumentSniffer.sniff(bytes) == DocumentType.PDF) {
+                throw new UnsupportedDocumentException(UnsupportedDocumentException.UNSUPPORTED_FILE);
+            }
+            BufferedImage img = ImageLoader.load(bytes);
+            List<String> lines = ocr.read(img, OcrMode.CHASSIS).lines();
+            List<ChassisCandidate> candidates = ChassisTextParser.candidates(lines);
+            Optional<String> registration = Optional.empty();
+            if (candidates.isEmpty()) {
+                List<String> sparse = ocr.read(img, OcrMode.SPARSE).lines();
+                candidates = ChassisTextParser.candidates(sparse);
+                registration = ChassisTextParser.registration(sparse);
+            }
+            r = fromPhoto(candidates, registration);
+        } finally {
+            SLOTS.release();
+        }
+        if (!r.chassisCandidates().isEmpty()) {
+            String top = r.chassisCandidates().get(0).value();
+            Optional<ScanWarning> maker = Optional.ofNullable(usableModel(model))
+                    .flatMap(m -> makerCheck.expectedPrefix(tenantId, m))
+                    .flatMap(wmi -> makerWarning(top, model, wmi));
+            if (maker.isPresent()) {
+                List<ScanWarning> w = new ArrayList<>(r.warnings());
+                w.add(maker.get());
+                r = new ScanResult(null, r.kind(), r.source(), null, r.fields(), r.chassisCandidates(), w);
+            }
+        }
+        return logged(r, tenantId, userId, start);
+    }
+
+    private static ScanResult fromPhoto(List<ChassisCandidate> candidates, Optional<String> registration) {
+        Map<String, ScanField> fields = new LinkedHashMap<>();
+        List<ScanWarning> warnings = new ArrayList<>();
+        if (!candidates.isEmpty()) {
+            fields.put("chassisNumber", new ScanField(candidates.get(0).value(), Confidence.LOW, ScanSource.OCR));
+        }
+        registration.ifPresent(reg ->
+                fields.put("registrationNumber", new ScanField(reg, Confidence.LOW, ScanSource.OCR)));
+        if (fields.isEmpty()) {
+            warnings.add(new ScanWarning("CHASSIS_NOT_FOUND", "chassisNumber", MSG_CHASSIS_NOT_FOUND));
+            return new ScanResult(null, ScanKind.CHASSIS, ScanSource.NONE, null, fields, List.of(), warnings);
+        }
+        warnings.add(new ScanWarning("READ_FROM_PHOTO", null, MSG_CHASSIS_FROM_PHOTO));
+        return new ScanResult(null, ScanKind.CHASSIS, ScanSource.OCR, null, fields, candidates, warnings);
     }
 
     /** Names only, from the known keys: the column must never become free text. Order kept, repeats dropped. */
