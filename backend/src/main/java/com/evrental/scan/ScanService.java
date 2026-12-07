@@ -47,7 +47,7 @@ public class ScanService {
         acquire();
         try {
             long start = System.nanoTime();
-            ScanResult r = readFile(bytes, password == null || password.isEmpty() ? null : password);
+            ScanResult r = readFile(bytes, password == null || password.isBlank() ? null : password);
             return logged(r, tenantId, userId, start);
         } finally {
             SLOTS.release();
@@ -61,7 +61,7 @@ public class ScanService {
     public ScanResult parseAadhaar(ParseRequest req, UUID tenantId, UUID userId) {
         long start = System.nanoTime();
         ScanResult r;
-        if (req.qrText() == null || req.qrText().isBlank()) {
+        if (req == null || req.qrText() == null || req.qrText().isBlank()) {
             r = AadhaarFieldMapper.none("QR_NOT_FOUND");
         } else {
             r = fromQr(req.qrText(), ScanSource.DEVICE_QR);

@@ -74,7 +74,7 @@ public final class PdfDocumentReader {
         }
         try (PDDocument doc = open(bytes, password)) {
             if (doc.getNumberOfPages() > MAX_PAGES) {
-                throw new UnsupportedDocumentException("PDF_TOO_MANY_PAGES");
+                throw new UnsupportedDocumentException(UnsupportedDocumentException.PDF_TOO_MANY_PAGES);
             }
             PDFTextStripper stripper = new PDFTextStripper();
             String text = stripper.getText(doc);

@@ -20,6 +20,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -45,7 +46,7 @@ public class GlobalExceptionHandler {
             UnsupportedDocumentException.IMAGE_TOO_LARGE, "This image is too large. Use a normal phone photo.",
             UnsupportedDocumentException.PDF_TOO_LARGE,
             "This PDF is too large. Upload the e-Aadhaar PDF downloaded from UIDAI.",
-            "PDF_TOO_MANY_PAGES", "Upload the e-Aadhaar PDF (2 pages at most).",
+            UnsupportedDocumentException.PDF_TOO_MANY_PAGES, "Upload the e-Aadhaar PDF (2 pages at most).",
             PdfPasswordException.PDF_PASSWORD_REQUIRED,
             "This PDF is locked. Enter its password: first 4 letters of the name in capitals and the year "
                     + "of birth, e.g. RAVI1994.",
@@ -145,6 +146,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<ApiErrorResponse> missingPart(MissingServletRequestPartException ex) {
         return body(HttpStatus.BAD_REQUEST, "Choose a file to upload", ex.getRequestPartName());
+    }
+
+    /**
+     * An upload endpoint called without a multipart body at all (JSON, or
+     * nothing). Same answer as a form sent without its file; the more
+     * specific {@link MaxUploadSizeExceededException} keeps its own handler.
+     */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ApiErrorResponse> notMultipart(MultipartException ex) {
+        return body(HttpStatus.BAD_REQUEST, "Choose a file to upload", "file");
     }
 
     /**

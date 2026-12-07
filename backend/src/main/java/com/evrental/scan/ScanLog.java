@@ -6,7 +6,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Writes the {@code document_scans} row for one scan.
+ * Writes the {@code document_scans} row for one scan, in its own short
+ * transaction under the scanning user's tenant.
  *
  * <p>Only the names of the fields found are stored, never their values: the
  * log answers "how often does a scan fill the form", and a list of names and
@@ -28,6 +29,11 @@ public class ScanLog {
      */
     @Transactional
     public UUID record(UUID tenantId, UUID userId, ScanResult r, String aadhaarLast4, long durationMs) {
+        // A file scan runs outside TenantFilter so it holds no connection while
+        // parsing; nothing has told Postgres the tenant, and RLS would refuse
+        // the insert. Under the filter (/parse) this joins its transaction and
+        // sets the same value again.
+        jdbc.queryForObject("SELECT set_config('app.tenant_id', ?, true)", String.class, tenantId.toString());
         String[] fields = r.fields().keySet().toArray(String[]::new);
         String last4 = aadhaarLast4 != null && aadhaarLast4.matches("\\d{4}") ? aadhaarLast4 : null;
         int duration = (int) Math.min(Integer.MAX_VALUE, Math.max(0, durationMs));

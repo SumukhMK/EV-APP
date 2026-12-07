@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -27,20 +28,29 @@ public class ScanController {
 
     /**
      * A photo of the card or the e-Aadhaar PDF. {@code password} opens a
-     * locked PDF; it is used once and never stored, logged or echoed.
+     * locked PDF; it is used once and never stored, logged or echoed. It is
+     * read only as a multipart part, never from the query string, which ends
+     * up in access logs and browser history.
+     *
+     * <p>{@code TenantFilter} skips this path, so no transaction or pooled
+     * connection is held while the file uploads and parses; {@link ScanLog}
+     * opens its own for the one insert.
      */
     @PostMapping("/aadhaar")
     public ScanResult aadhaar(@RequestParam("file") MultipartFile file,
-                              @RequestParam(value = "password", required = false) String password,
+                              @RequestPart(value = "password", required = false) String password,
                               Authentication authentication)
             throws IOException, UnsupportedDocumentException, PdfPasswordException {
         JwtPrincipal principal = (JwtPrincipal) authentication.getPrincipal();
         return scans.scanAadhaarFile(file.getBytes(), password, principal.tenantId(), principal.userId());
     }
 
-    /** What the phone already decoded itself; nothing is uploaded. */
+    /**
+     * What the phone already decoded itself; nothing is uploaded. A JSON
+     * {@code null} body reads as "nothing found" rather than an error.
+     */
     @PostMapping("/aadhaar/parse")
-    public ScanResult parse(@RequestBody ParseRequest request, Authentication authentication) {
+    public ScanResult parse(@RequestBody(required = false) ParseRequest request, Authentication authentication) {
         JwtPrincipal principal = (JwtPrincipal) authentication.getPrincipal();
         return scans.parseAadhaar(request, principal.tenantId(), principal.userId());
     }

@@ -15,14 +15,17 @@ import com.evrental.scan.SecureQrVerifier;
 import java.security.KeyPair;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mock.web.MockPart;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -37,13 +40,85 @@ class ScanAadhaarApiTest extends ScanTestBase {
     private static final List<String> PDF_LINES = List.of(
             "Ravi Kumar", "DOB: 15/03/1994", "MALE", "2345 6789 0124");
 
+    /**
+     * Whether a database transaction was open when the last QR signature was
+     * checked. Signature checking happens mid-parse, so this shows whether
+     * parsing holds a pooled connection.
+     */
+    private static final AtomicReference<Boolean> TX_DURING_PARSE = new AtomicReference<>();
+
     @TestConfiguration
     static class FixtureKey {
         @Bean
         @Primary
         SecureQrVerifier fixtureVerifier() {
-            return new SecureQrVerifier(List.of(KEY.getPublic()));
+            return new SecureQrVerifier(List.of(KEY.getPublic())) {
+                @Override
+                public boolean verify(byte[] signed, byte[] signature) {
+                    TX_DURING_PARSE.set(TransactionSynchronizationManager.isActualTransactionActive());
+                    return super.verify(signed, signature);
+                }
+            };
         }
+    }
+
+    @Test
+    void aFileScanHoldsNoTransactionWhileParsing() throws Exception {
+        byte[] png = QrImages.png(QrImages.onCard(QrImages.qr(QR_TEXT, 7), 2000, 1300, 300, 10));
+        TX_DURING_PARSE.set(null);
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "card.png", png, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.signature").value("VERIFIED"));
+
+        assertThat(TX_DURING_PARSE.get()).isFalse();
+        Integer rows = asTenant(TENANT, jdbc -> jdbc.queryForObject(
+                "SELECT count(*) FROM document_scans", Integer.class));
+        assertThat(rows).isEqualTo(1);
+    }
+
+    @Test
+    void aPasswordInTheQueryStringIsIgnored() throws Exception {
+        byte[] pdf = PdfFixtures.pdf(PDF_LINES, null, "RAVI1994", 1);
+
+        mvc.perform(multipart("/api/v1/scans/aadhaar")
+                        .file(new MockMultipartFile("file", "e.pdf", "application/pdf", pdf))
+                        .queryParam("password", "RAVI1994")
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.details.code").value("PDF_PASSWORD_REQUIRED"));
+    }
+
+    @Test
+    void aBlankPasswordCountsAsNone() throws Exception {
+        byte[] pdf = PdfFixtures.pdf(PDF_LINES, null, "RAVI1994", 1);
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "e.pdf", pdf, "   "))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.details.code").value("PDF_PASSWORD_REQUIRED"));
+    }
+
+    @Test
+    void aNonMultipartUploadAsksForAFile() throws Exception {
+        mvc.perform(post("/api/v1/scans/aadhaar")
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("file"))
+                .andExpect(jsonPath("$.message").value("Choose a file to upload"));
+    }
+
+    @Test
+    void aNullParseBodyFindsNothing() throws Exception {
+        mvc.perform(post("/api/v1/scans/aadhaar/parse")
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("null"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("NONE"))
+                .andExpect(jsonPath("$.warnings[0].code").value("QR_NOT_FOUND"))
+                .andExpect(jsonPath("$.scanId").isNotEmpty());
     }
 
     @Test
@@ -229,7 +304,7 @@ class ScanAadhaarApiTest extends ScanTestBase {
         MockMultipartHttpServletRequestBuilder b = multipart("/api/v1/scans/aadhaar");
         b.file(new MockMultipartFile("file", name, "application/octet-stream", bytes));
         if (password != null) {
-            b.param("password", password);
+            b.part(new MockPart("password", password.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         }
         b.header("Authorization", "Bearer " + token);
         return b;
