@@ -251,7 +251,7 @@ function rowOf(rider: Rider): CollectionRow {
     dueBy: current ? iso(current.weekEnd) : null,
     weekRent: current && !current.weekEnd.isBefore(today()) ? current.rent : 0,
     usualMethod: rider.paymentMode,
-    lastPayment: last ? { amount: last.amount, method: last.method, at: last.at, by: last.by } : null,
+    lastPayment: last ? { id: last.id, amount: last.amount, method: last.method, at: last.at, by: last.by } : null,
   };
 }
 

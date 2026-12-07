@@ -7,6 +7,9 @@ import { getPaymentsReceived } from '../../lib/api/payments';
 import { isoDay, thisWeek } from '../../lib/dateRange';
 import type { TodayCollections as Received } from '../../types';
 import { TodayCollections } from './TodayCollections';
+import useMediaQuery from '@mui/material/useMediaQuery';
+
+vi.mock('@mui/material/useMediaQuery', () => ({ default: vi.fn(() => false) }));
 
 vi.mock('../../lib/api/payments', () => ({ getPaymentsReceived: vi.fn() }));
 const received = vi.mocked(getPaymentsReceived);
@@ -30,11 +33,38 @@ const today = isoDay(new Date());
 const week = thisWeek(today);
 
 beforeEach(() => {
+  vi.mocked(useMediaQuery).mockReturnValue(false);
   received.mockReset();
   received.mockImplementation(async (from, to) => empty(from, to));
 });
 
 describe('Payments received', () => {
+  it.each([false, true])('paginates payments and resets the page when dates change (mobile: %s)', async (mobile) => {
+    vi.mocked(useMediaQuery).mockReturnValue(mobile);
+    received.mockImplementation(async (from, to) => ({
+      ...empty(from, to), count: 26, total: 260_000,
+      payments: Array.from({ length: 26 }, (_, i) => ({
+        id: `p${i}`, receiptNo: `RCPT-${i}`, riderId: `R${i}`, riderName: `Test rider ${i}`,
+        vehicleId: null, amount: 10_000, method: 'CASH' as const, reference: null,
+        at: '2026-11-03T06:30:00Z', by: 'Admin', owedBefore: 20_000, owedAfter: 10_000,
+        reversesId: null, reason: null, reversed: false,
+      })),
+    }));
+    show();
+    const user = userEvent.setup();
+    await screen.findByText('Test rider 0');
+    expect(screen.queryByText('Test rider 25')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Test rider 25')).toBeInTheDocument();
+    expect(screen.queryByText('Test rider 0')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+    await waitFor(() => expect(received).toHaveBeenLastCalledWith(today, today));
+    expect(screen.getByText('Test rider 0')).toBeInTheDocument();
+    expect(screen.queryByText('Test rider 25')).not.toBeInTheDocument();
+  });
+
   it('opens on this week and asks the server for exactly that range', async () => {
     show();
     await waitFor(() => expect(received).toHaveBeenCalledWith(week.from, week.to));

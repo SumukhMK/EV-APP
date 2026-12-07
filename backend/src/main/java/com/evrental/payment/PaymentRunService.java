@@ -142,7 +142,7 @@ public class PaymentRunService {
                 a.owed() > 0 && a.daysOverdue() > 0 ? DunningStage.forDays(a.daysOverdue()) : null,
                 a.since() == null ? null : a.period().start().plusDays(6), a.weekRent(),
                 usualMethod(rider),
-                last == null ? null : new LastPayment(last.getAmountPaise(), last.getMethod(),
+                last == null ? null : new LastPayment(last.getId(), last.getAmountPaise(), last.getMethod(),
                         last.getCollectedOn(), names.get(last.getCollectedByUserId())));
     }
 
