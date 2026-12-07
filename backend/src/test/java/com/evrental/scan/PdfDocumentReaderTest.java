@@ -74,4 +74,27 @@ class PdfDocumentReaderTest {
                 .isInstanceOf(UnsupportedDocumentException.class)
                 .hasMessage("UNSUPPORTED_FILE");
     }
+
+    @Test
+    void anImageDeclaringAHugeSizeIsRefusedWithoutDecoding() {
+        byte[] pdf = PdfFixtures.pdfWithDeclaredImage(30000, 30000);
+        assertThatThrownBy(() -> PdfDocumentReader.read(pdf, null))
+                .isInstanceOf(UnsupportedDocumentException.class)
+                .hasMessage("IMAGE_TOO_LARGE");
+    }
+
+    @Test
+    void aHugeMediaBoxIsRenderedAtALowerDpi() throws Exception {
+        byte[] pdf = PdfFixtures.pdfWithMediaBox(5000, 5000);
+        List<BufferedImage> pages = PdfDocumentReader.read(pdf, null).renderedPages().get();
+        assertThat(pages).hasSize(1);
+        assertThat((long) pages.get(0).getWidth() * pages.get(0).getHeight())
+                .isLessThanOrEqualTo(ImageLoader.MAX_PIXELS);
+    }
+
+    @Test
+    void aMediaBoxTooLargeEvenForTheLowestDpiIsSkipped() throws Exception {
+        byte[] pdf = PdfFixtures.pdfWithMediaBox(14000, 14000);
+        assertThat(PdfDocumentReader.read(pdf, null).renderedPages().get()).isEmpty();
+    }
 }

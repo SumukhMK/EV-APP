@@ -58,4 +58,35 @@ final class PdfFixtures {
             throw new IllegalStateException(e);
         }
     }
+
+    /** An image XObject whose dictionary declares {@code w x h} over a few real bytes; never decoded. */
+    static byte[] pdfWithDeclaredImage(int w, int h) {
+        try (PDDocument doc = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            PDImageXObject x = LosslessFactory.createFromImage(doc,
+                    new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB));
+            x.getCOSObject().setInt(org.apache.pdfbox.cos.COSName.WIDTH, w);
+            x.getCOSObject().setInt(org.apache.pdfbox.cos.COSName.HEIGHT, h);
+            page.setResources(new org.apache.pdfbox.pdmodel.PDResources());
+            page.getResources().add(x);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A blank one-page PDF with the given MediaBox in points. */
+    static byte[] pdfWithMediaBox(float wPt, float hPt) {
+        try (PDDocument doc = new PDDocument()) {
+            doc.addPage(new PDPage(new PDRectangle(wPt, hPt)));
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }

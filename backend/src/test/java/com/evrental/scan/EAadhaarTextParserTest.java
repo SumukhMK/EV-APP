@@ -56,4 +56,41 @@ class EAadhaarTextParserTest {
     void ignoresAnImpossibleDate() {
         assertThat(EAadhaarTextParser.parse("DOB: 31/02/1994").dateOfBirth()).isNull();
     }
+
+    @Test
+    void aPincodeOnTheLineBeforeDoesNotHideTheNumber() {
+        assertThat(EAadhaarTextParser.parse("Bengaluru - 560027\n2345 6789 0124").aadhaarFull())
+                .isEqualTo("234567890124");
+    }
+
+    @Test
+    void aPincodeOnTheLineAfterDoesNotHideTheNumber() {
+        assertThat(EAadhaarTextParser.parse("2345 6789 0124\n560027").aadhaarFull())
+                .isEqualTo("234567890124");
+    }
+
+    @Test
+    void aSixDigitTokenOnTheSameLineDoesNotHideTheNumber() {
+        assertThat(EAadhaarTextParser.parse("560027 2345 6789 0124").aadhaarFull())
+                .isEqualTo("234567890124");
+    }
+
+    @Test
+    void aVidOnTheSameLineIsStillExcluded() {
+        assertThat(EAadhaarTextParser.parse("VID: 2345 6789 0124 3456").aadhaarFull()).isNull();
+        assertThat(EAadhaarTextParser.parse("VID: 9134 2345 6789 0124").aadhaarFull()).isNull();
+    }
+
+    @Test
+    void skipsARegionalScriptNameLine() {
+        EAadhaarText t = EAadhaarTextParser.parse(
+                "Government of India\n\u0930\u0935\u093f \u0915\u0941\u092e\u093e\u0930\nRavi Kumar\nDOB: 15/03/1994");
+        assertThat(t.name()).isEqualTo("Ravi Kumar");
+    }
+
+    @Test
+    void readsABilingualGenderLineAndIgnoresStrayWords() {
+        assertThat(EAadhaarTextParser.parse("\u092a\u0941\u0930\u0941\u0937 / MALE").gender()).isEqualTo("MALE");
+        assertThat(EAadhaarTextParser.parse("Address: Female Hostel Road").gender()).isNull();
+    }
 }

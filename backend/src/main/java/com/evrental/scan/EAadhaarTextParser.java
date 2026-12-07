@@ -18,14 +18,19 @@ import java.util.regex.Pattern;
  */
 public final class EAadhaarTextParser {
 
-    /** Twelve digits in groups of four, not the head of a VID and not the tail of one. */
+    /**
+     * Twelve digits in groups of four, not the head of a VID and not the tail of one.
+     * The guard looks only along the same line, and only for another group of exactly
+     * four digits, so a pincode on the line above or below cannot hide the number.
+     */
     private static final Pattern NUMBER =
-            Pattern.compile("\\b(?<!\\d{4}\\s)(\\d{4})\\s(\\d{4})\\s(\\d{4})\\b(?!\\s\\d{4})");
+            Pattern.compile("(?<!\\b\\d{4}[ \\t])\\b(\\d{4})[ \\t](\\d{4})[ \\t](\\d{4})\\b(?![ \\t]\\d{4}\\b)");
     private static final Pattern MASKED = Pattern.compile("XXXX\\s?XXXX\\s?(\\d{4})");
     private static final Pattern DOB =
             Pattern.compile("(DOB|Date of Birth)\\s*[:/]?\\s*(\\d{2}/\\d{2}/\\d{4})");
     private static final Pattern GENDER =
-            Pattern.compile("\\b(MALE|FEMALE|TRANSGENDER)\\b", Pattern.CASE_INSENSITIVE);
+            Pattern.compile("^\\s*(?:[^\\n]*/\\s*)?(MALE|FEMALE|TRANSGENDER)\\s*$",
+                    Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
     private static final Pattern ADDRESS =
             Pattern.compile("Address\\s*:\\s*(.*?\\b\\d{6})\\b", Pattern.DOTALL);
     private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z .]*");
@@ -79,14 +84,27 @@ public final class EAadhaarTextParser {
         return new EAadhaarText(name, dob, gender, address, full, last4, masked);
     }
 
-    /** The nearest non-blank line above the one containing {@code pos}, if it is only a name. */
+    private static final Pattern NOT_A_NAME = Pattern.compile(
+            "(?i)government of india|(S|D|W|C)/O\\b.*|unique identification.*");
+
+    /**
+     * The nearest Latin-only line above the one containing {@code pos}. Bilingual cards
+     * print the regional-script name first, so non-Latin lines are skipped; the
+     * "Government of India" banner and care-of lines are never a name.
+     */
     private static String lineBefore(String t, int pos) {
         int end = t.lastIndexOf('\n', pos - 1);
-        while (end > 0) {
+        int guard = 0;
+        while (end > 0 && guard++ < 6) {
             int start = t.lastIndexOf('\n', end - 1);
             String line = t.substring(start + 1, end).trim();
             if (!line.isEmpty()) {
-                return NAME.matcher(line).matches() ? line : null;
+                if (NAME.matcher(line).matches() && !NOT_A_NAME.matcher(line).matches()) {
+                    return line;
+                }
+                if (NAME.matcher(line).matches()) {
+                    return null;
+                }
             }
             end = start;
         }
