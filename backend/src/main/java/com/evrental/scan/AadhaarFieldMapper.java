@@ -28,6 +28,7 @@ public final class AadhaarFieldMapper {
     private static final String MSG_NO_QR = "No QR code found. Try a sharper photo with the QR filling the frame, or type the details.";
     private static final String MSG_UNSUPPORTED = "This QR version isn't supported yet. Type the details.";
     private static final String MSG_FROM_PHOTO = "Read from the photo — check every field.";
+    private static final String MSG_YEAR_ONLY = "Only the year of birth is on the card. Enter the full date.";
     private static final String MSG_MISMATCH = "The number doesn't match the QR's last 4 digits.";
 
     private static final String MSG_NOT_AADHAAR = "This QR code isn't from an Aadhaar card. Scan the QR on the Aadhaar.";
@@ -93,6 +94,9 @@ public final class AadhaarFieldMapper {
         if (t.dateOfBirth() != null) {
             put(f, "dateOfBirth", t.dateOfBirth().toString(), Confidence.LOW, s);
             ageWarning(t.dateOfBirth(), today, w);
+            if (t.dobYearOnly()) {
+                w.add(new ScanWarning("DOB_YEAR_ONLY", "dateOfBirth", MSG_YEAR_ONLY));
+            }
         }
         put(f, "gender", t.gender(), Confidence.LOW, s);
         put(f, "permanentAddress", cut(t.address()), Confidence.LOW, s);

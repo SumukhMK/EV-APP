@@ -47,7 +47,7 @@ public final class AadhaarCardTextParser {
         LocalDate dob = LocalDate.of(Integer.parseInt(y.group(1)), 1, 1);
         String name = base.name() != null ? base.name() : EAadhaarTextParser.lineBefore(text, y.start());
         return new EAadhaarText(name, dob, base.gender(), base.address(),
-                base.aadhaarFull(), base.aadhaarLast4(), base.masked());
+                base.aadhaarFull(), base.aadhaarLast4(), base.masked(), true);
     }
 
     /**

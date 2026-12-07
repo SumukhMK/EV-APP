@@ -31,6 +31,28 @@ class AadhaarCardTextParserTest {
         EAadhaarText t = AadhaarCardTextParser.parse(List.of("Ravi Kumar", "Year of Birth : 1994", "MALE"));
         assertThat(t.name()).isEqualTo("Ravi Kumar");
         assertThat(t.dateOfBirth()).isEqualTo(LocalDate.of(1994, 1, 1));
+        assertThat(t.dobYearOnly()).isTrue();
+        ScanResult r = AadhaarFieldMapper.fromCardText(t, ScanSource.OCR, LocalDate.of(2026, 12, 7));
+        assertThat(r.warnings()).anySatisfy(w -> {
+            assertThat(w.code()).isEqualTo("DOB_YEAR_ONLY");
+            assertThat(w.field()).isEqualTo("dateOfBirth");
+            assertThat(w.message()).isEqualTo("Only the year of birth is on the card. Enter the full date.");
+        });
+    }
+
+    @Test
+    void aFullDateRaisesNoYearOnlyWarning() {
+        EAadhaarText t = AadhaarCardTextParser.parse(List.of("Ravi Kumar", "DOB: 15/03/1994"));
+        assertThat(t.dobYearOnly()).isFalse();
+        assertThat(AadhaarFieldMapper.fromCardText(t, ScanSource.OCR, LocalDate.of(2026, 12, 7)).warnings())
+                .noneMatch(w -> w.code().equals("DOB_YEAR_ONLY"));
+    }
+
+    @Test
+    void aVidAloneIsNotTheNumber() {
+        EAadhaarText t = AadhaarCardTextParser.parse(List.of(
+                "Ravi Kumar", "DOB: 15/03/1994", "VID : 9134 5678 9012 3456"));
+        assertThat(t.aadhaarFull()).isNull();
     }
 
     @Test
