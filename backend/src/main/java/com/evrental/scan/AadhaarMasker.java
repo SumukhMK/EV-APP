@@ -55,28 +55,48 @@ public final class AadhaarMasker {
     }
 
     /**
-     * The first two words of every run of three digit-like words on one line,
-     * provided at least one run is a valid number. A card often prints the
-     * number twice; a copy OCR misread would fail the check yet stay readable,
-     * so every lookalike run is masked once a real one proves the card is an
-     * Aadhaar. Over-masking is harmless, under-masking breaks C26.
+     * What to black out, once at least one candidate is a valid number. A card
+     * often prints the number twice; a copy OCR misread would fail the check
+     * yet stay readable, so every lookalike is masked once a real one proves
+     * the card is an Aadhaar. Over-masking is harmless, under-masking breaks
+     * C26. Candidates, all sliding one word at a time so a stray digit group
+     * before the number cannot swallow part of it:
+     * <ul>
+     * <li>three digit-like 4-char words on a line: the first two are masked;
+     * <li>one digit-like 12-char word (digits glued): the whole word;
+     * <li>a 4+8 or 8+4 pair on a line: both words.
+     * </ul>
+     * A glued form that passes the check also counts as the proof.
      */
     private static List<Rectangle> numberBoxes(OcrPage page) {
         List<OcrWord> words = page.words();
         List<Rectangle> boxes = new ArrayList<>();
         boolean anyValid = false;
-        for (int i = 0; i + 2 < words.size(); i++) {
+        for (int i = 0; i < words.size(); i++) {
             OcrWord a = words.get(i);
-            OcrWord b = words.get(i + 1);
-            OcrWord c = words.get(i + 2);
-            if (a.line() != b.line() || b.line() != c.line()
-                    || !digitLike(a.text()) || !digitLike(b.text()) || !digitLike(c.text())) {
-                continue;
+            String ta = alnum(a.text());
+            if (digitLike(ta, 12)) {
+                boxes.add(a.box());
+                anyValid |= AadhaarNumber.isValid(ta);
             }
-            boxes.add(a.box());
-            boxes.add(b.box());
-            anyValid |= AadhaarNumber.isValid(alnum(a.text()) + alnum(b.text()) + alnum(c.text()));
-            i += 2;
+            if (i + 1 < words.size() && words.get(i + 1).line() == a.line()) {
+                OcrWord b = words.get(i + 1);
+                String tb = alnum(b.text());
+                if ((digitLike(ta, 4) && digitLike(tb, 8)) || (digitLike(ta, 8) && digitLike(tb, 4))) {
+                    boxes.add(a.box());
+                    boxes.add(b.box());
+                    anyValid |= AadhaarNumber.isValid(ta + tb);
+                }
+                if (i + 2 < words.size() && words.get(i + 2).line() == a.line()) {
+                    OcrWord c = words.get(i + 2);
+                    String tc = alnum(c.text());
+                    if (digitLike(ta, 4) && digitLike(tb, 4) && digitLike(tc, 4)) {
+                        boxes.add(a.box());
+                        boxes.add(b.box());
+                        anyValid |= AadhaarNumber.isValid(ta + tb + tc);
+                    }
+                }
+            }
         }
         return anyValid ? boxes : List.of();
     }
@@ -85,10 +105,9 @@ public final class AadhaarMasker {
         return s.replaceAll("[^\\p{Alnum}]", "");
     }
 
-    /** Four characters once punctuation is stripped, at least three of them digits or common digit misreads. */
-    private static boolean digitLike(String text) {
-        String t = alnum(text);
-        if (t.length() != 4) {
+    /** Exactly {@code len} characters (punctuation already stripped), at least three quarters digits or common misreads. */
+    private static boolean digitLike(String t, int len) {
+        if (t.length() != len) {
             return false;
         }
         int digits = 0;
@@ -97,7 +116,7 @@ public final class AadhaarMasker {
                 digits++;
             }
         }
-        return digits >= 3;
+        return digits * 4 >= len * 3;
     }
 
     private static Rectangle pad(Rectangle r, int dx, int dy) {

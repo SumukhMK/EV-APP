@@ -142,4 +142,64 @@ class AadhaarMaskerTest {
         assertThat(AadhaarMasker.mask(white(), new OcrPage(row(0, 20, "2345", "6789", "0125")),
                 Optional.empty())).isEmpty();
     }
+
+    private static OcrPage line(int ln, int y, String... texts) {
+        List<OcrWord> ws = new java.util.ArrayList<>();
+        for (int k = 0; k < texts.length; k++) {
+            ws.add(new OcrWord(texts[k], 90, new Rectangle(20 + k * 90, y, 80, 30), ln));
+        }
+        return new OcrPage(ws);
+    }
+
+    private static OcrPage join(OcrPage a, OcrPage b) {
+        List<OcrWord> all = new java.util.ArrayList<>(a.words());
+        all.addAll(b.words());
+        return new OcrPage(all);
+    }
+
+    @Test
+    void strayDigitsBeforeTheNumberDoNotHideIt() {
+        OcrPage p = line(0, 20, "1990", "2345", "6789", "0124");
+        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        assertThat(black(out, 20 + 90 + 40, 35)).isTrue();      // 2345
+        assertThat(black(out, 20 + 180 + 40, 35)).isTrue();     // 6789
+        assertThat(black(out, 20 + 270 + 40, 35)).isFalse();    // 0124 stays
+    }
+
+    @Test
+    void strayDigitsBeforeASecondCopyDoNotHideIt() {
+        OcrPage p = join(line(0, 20, "1990", "2345", "6789", "0124"), line(1, 200, "2345", "6789", "0124"));
+        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        assertThat(black(out, 20 + 90 + 40, 35)).isTrue();
+        assertThat(black(out, 20 + 180 + 40, 35)).isTrue();
+        assertThat(black(out, 60, 215)).isTrue();
+        assertThat(black(out, 150, 215)).isTrue();
+    }
+
+    @Test
+    void gluedSecondCopyIsMasked() {
+        OcrPage p = join(line(0, 20, "2345", "6789", "0124"), line(1, 200, "234567890125"));
+        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        assertThat(black(out, 60, 215)).isTrue();
+    }
+
+    @Test
+    void splitFourPlusEightCopyIsMasked() {
+        OcrPage p = join(line(0, 20, "2345", "6789", "0124"), line(1, 200, "2345", "67890124"));
+        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        assertThat(black(out, 60, 215)).isTrue();
+        assertThat(black(out, 150, 215)).isTrue();
+        OcrPage q = join(line(0, 20, "2345", "6789", "0124"), line(1, 200, "23456789", "0124"));
+        BufferedImage out2 = AadhaarMasker.mask(white(), q, Optional.empty()).orElseThrow();
+        assertThat(black(out2, 60, 215)).isTrue();
+        assertThat(black(out2, 150, 215)).isTrue();
+    }
+
+    @Test
+    void aCardWhoseOnlyCopyIsGluedIsStillMasked() {
+        BufferedImage out = AadhaarMasker.mask(white(), line(0, 20, "234567890124"), Optional.empty())
+                .orElseThrow();
+        assertThat(black(out, 60, 35)).isTrue();
+        assertThat(AadhaarMasker.mask(white(), line(0, 20, "234567890125"), Optional.empty())).isEmpty();
+    }
 }
