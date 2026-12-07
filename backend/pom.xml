@@ -37,6 +37,7 @@
     <testcontainers.version>2.0.5</testcontainers.version>
     <poi.version>5.4.1</poi.version>
     <commons-csv.version>1.14.1</commons-csv.version>
+    <zxing.version>3.5.4</zxing.version>
   </properties>
 
   <dependencyManagement>
@@ -122,6 +123,20 @@
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-csv</artifactId>
       <version>${commons-csv.version}</version>
+    </dependency>
+    <!-- QR codes on Aadhaar cards. The rider onboarding scan reads the QR on
+         a card photo or an e-Aadhaar PDF and pre-fills the form from it, so
+         nobody retypes a name and address the card already carries. core is
+         the decoder; javase turns a BufferedImage into the bitmap core reads. -->
+    <dependency>
+      <groupId>com.google.zxing</groupId>
+      <artifactId>core</artifactId>
+      <version>${zxing.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.google.zxing</groupId>
+      <artifactId>javase</artifactId>
+      <version>${zxing.version}</version>
     </dependency>
     <dependency>
       <groupId>org.postgresql</groupId>
