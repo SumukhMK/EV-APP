@@ -25,7 +25,7 @@ import { rupeesWithSymbol } from '../../lib/format';
 import { BILLING_DAY_LABEL, PAYMENT_METHOD_LABEL } from '../../lib/labels';
 import { useRiderVerification } from './_components/useRiderVerification';
 import { RiderIdentityStep } from './_components/RiderIdentityStep';
-import { useScanPrefill, withQrLast4Check } from './_components/useScanPrefill';
+import { COPY_NOT_LINKED, useScanPrefill, withQrLast4Check } from './_components/useScanPrefill';
 import type { ScanResult } from '../../types/scan';
 import { RiderContactStep } from './_components/RiderContactStep';
 import { RiderAddressStep } from './_components/RiderAddressStep';
@@ -73,11 +73,13 @@ export function OnboardRider() {
     mode: 'onBlur',
   });
 
-  const scan = useScanPrefill(form.setValue, qrLast4Ref);
-  const applyScan = (result: ScanResult) => {
-    scan.apply(result);
-    if (result.fields.aadhaarNumber) verification.onValueChange('aadhaar');
+  const scan = useScanPrefill(form.setValue, form.getValues, qrLast4Ref);
+  const applyScan = (result: ScanResult, opts?: { copyKept: boolean }) => {
+    const touched = scan.apply(result, opts?.copyKept ?? false);
+    if (touched.includes('aadhaarNumber')) verification.onValueChange('aadhaar');
   };
+  // Said on the rider's record when the kept Aadhaar copy could not be tied to them.
+  const [copyNotice, setCopyNotice] = useState<string | null>(null);
 
   // A number typed before the scan is checked against the QR as soon as the
   // QR's last 4 arrive, rather than at submit.
@@ -174,14 +176,22 @@ export function OnboardRider() {
       // Errors are shown by the mutation's onError; see AddVehicle for the same shape.
       const created = await save.mutateAsync(values).catch(() => null);
       if (!created) return;
-      // Tell the server which scanned values the operator kept. Best effort:
-      // the rider is saved either way, so a failure is only logged.
+      // Tell the server which scanned values the operator kept. Best effort,
+      // tried twice: the rider is saved either way, so a failure is logged —
+      // and, when a masked copy was kept, said, because an unconfirmed copy
+      // is not on the rider's record and is removed after a day.
       const scanId = scan.scanId;
       if (scanId) {
         const editedFields = scan.editedFields(values);
+        const copyKept = scan.copyKept;
+        const body = { riderId: created.id, editedFields };
         Promise.resolve()
-          .then(() => confirmScan(scanId, { riderId: created.id, editedFields }))
-          .catch((e) => console.error('Could not confirm the Aadhaar scan', e));
+          .then(() => confirmScan(scanId, body))
+          .catch(() => confirmScan(scanId, body))
+          .catch((e) => {
+            console.error('Could not confirm the Aadhaar scan', e);
+            if (copyKept) setCopyNotice(COPY_NOT_LINKED);
+          });
       }
       // Confirm on this screen first; the Snackbar's close routes to the record.
       setSuccess({ message: `${created.name} onboarded as ${created.id}`, riderId: created.id });
@@ -224,6 +234,11 @@ export function OnboardRider() {
             {banner}
           </Alert>
         )}
+        {copyNotice && (
+          <Alert severity="warning" variant="outlined" sx={{ mt: 5 }}>
+            {copyNotice}
+          </Alert>
+        )}
 
         {/* The confirmation the operator sees before the screen routes to the
             new rider's record. Closing it — by timeout or by hand — is what
@@ -232,7 +247,7 @@ export function OnboardRider() {
           open={Boolean(success)}
           autoHideDuration={1600}
           onClose={() => {
-            if (success) navigate(`/riders/${success.riderId}`);
+            if (success) navigate(`/riders/${success.riderId}`, copyNotice ? { state: { notice: copyNotice } } : undefined);
           }}
           message={success?.message}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}

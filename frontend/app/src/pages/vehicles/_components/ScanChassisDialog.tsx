@@ -14,15 +14,18 @@ import { ApiError } from '../../../lib/api/client';
 import { CHASSIS_PROBLEM_TEXT } from '../../../lib/idnumbers';
 import { shrinkImage } from '../../../lib/image/shrinkImage';
 import { ScanBadge } from '../../../components/ScanBadge';
-import { accent, neutral } from '../../../theme/tokens';
-import type { ScanResult } from '../../../types/scan';
+import { accent, layer, neutral } from '../../../theme/tokens';
+import type { ScanField, ScanResult } from '../../../types/scan';
 
-/** What the operator chose: the number, and the RC's registration when one was read. */
+/**
+ * What the operator chose: the number, and the RC's registration when one was
+ * read, each with the confidence and source of that reading for the form's badge.
+ */
 export interface ChassisChoice {
   scanId: string | null;
   /** Null when only the RC's registration was read. */
-  chassisNumber: string | null;
-  registrationNumber: string | null;
+  chassisNumber: ScanField | null;
+  registrationNumber: ScanField | null;
 }
 
 type Phase = { kind: 'pick' } | { kind: 'scanning' } | { kind: 'result'; result: ScanResult };
@@ -99,7 +102,9 @@ export default function ScanChassisDialog({ open, model, onClose, onApply }: Pro
   const registration = result?.fields.registrationNumber ?? null;
 
   return (
-    <Dialog open={open} onClose={close} maxWidth="sm" fullWidth>
+    // Above the page tour (its spotlight and bubble sit at 1300-1301), so a
+    // tour step left running never covers the scan the operator opened.
+    <Dialog open={open} onClose={close} maxWidth="sm" fullWidth sx={{ zIndex: layer.aboveTour }}>
       <DialogTitle sx={{ fontSize: 16 }}>Scan chassis</DialogTitle>
       <DialogContent>
         {error && (
@@ -241,8 +246,10 @@ export default function ScanChassisDialog({ open, model, onClose, onApply }: Pro
                 onClick={() => {
                   onApply({
                     scanId: result.scanId,
-                    chassisNumber: chosen?.value ?? null,
-                    registrationNumber: registration?.value ?? null,
+                    chassisNumber: chosen
+                      ? { value: chosen.value, confidence: chosen.confidence, source: result.source }
+                      : null,
+                    registrationNumber: registration,
                   });
                   close();
                 }}

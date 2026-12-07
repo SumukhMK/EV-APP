@@ -21,6 +21,7 @@ import type { ChassisChoice } from './_components/ScanChassisDialog';
 import { ApiError } from '../../lib/api/client';
 import { CHASSIS_PROBLEM_TEXT, checkChassis } from '../../lib/idnumbers';
 import { ScanBadge } from '../../components/ScanBadge';
+import type { ScanField } from '../../types/scan';
 import { ADD_VEHICLE_DEFAULTS, addVehicleSchema, type AddVehicleValues } from '../../lib/schemas/vehicle';
 import { useFormOptions } from '../../lib/useFormOptions';
 import { layout } from '../../theme/tokens';
@@ -34,13 +35,18 @@ type ScannedField = 'chassisNumber' | 'registrationNumber';
 
 /** Which scanned values the operator changed before saving; what confirmScan reports. */
 function editedScanFields(
-  scanned: Partial<Record<ScannedField, string>>,
+  scanned: Partial<Record<ScannedField, ScanField>>,
   values: Partial<Record<ScannedField, string | undefined>>,
 ): ScannedField[] {
   return (Object.keys(scanned) as ScannedField[]).filter(
-    (k) => (values[k] ?? '').trim() !== (scanned[k] ?? '').trim(),
+    (k) => (values[k] ?? '').trim() !== (scanned[k]?.value ?? '').trim(),
   );
 }
+
+/** Keeps a label above a box a scan filled: `setValue` on an uncontrolled field never tells MUI it is filled. */
+const shrinkWhenFilled = (value: string | undefined) => ({
+  inputLabel: { shrink: value ? true : undefined },
+});
 
 /**
  * A new bike enters as INDUCTED, never as READY_TO_DEPLOY — it has to pass
@@ -56,7 +62,7 @@ export function AddVehicle() {
   const [banner, setBanner] = useState<{ message: string; severity: 'error' | 'success' } | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   // The last scan applied, and the values it put in, so the save can report what was edited.
-  const [scan, setScan] = useState<{ scanId: string | null; values: Partial<Record<ScannedField, string>> } | null>(null);
+  const [scan, setScan] = useState<{ scanId: string | null; values: Partial<Record<ScannedField, ScanField>> } | null>(null);
   // The button is only offered where the server can read photos.
   const capabilities = useQuery({ queryKey: ['scans', 'capabilities'], queryFn: getScanCapabilities, staleTime: Infinity });
 
@@ -70,6 +76,7 @@ export function AddVehicle() {
   const hubValue = useWatch({ control: form.control, name: 'hub' });
   const modelValue = useWatch({ control: form.control, name: 'model' });
   const chassisValue = useWatch({ control: form.control, name: 'chassisNumber' });
+  const registrationValue = useWatch({ control: form.control, name: 'registrationNumber' });
   // A warning, never an error: I, O and Q are almost always a misread, but the
   // operator may know better, and submit is never blocked on it.
   const chassis = checkChassis(chassisValue ?? '');
@@ -153,15 +160,22 @@ export function AddVehicle() {
       },
     );
 
+  /**
+   * A second scan replaces the first: a field the first scan filled and this
+   * one does not is emptied while it still holds that reading, so the form
+   * never mixes two bikes. A value the operator changed is left alone.
+   */
   const applyScan = (choice: ChassisChoice) => {
-    const values: Partial<Record<ScannedField, string>> = {};
-    if (choice.chassisNumber) {
-      values.chassisNumber = choice.chassisNumber;
-      form.setValue('chassisNumber', choice.chassisNumber, { shouldDirty: true, shouldValidate: true });
-    }
-    if (choice.registrationNumber) {
-      values.registrationNumber = choice.registrationNumber;
-      form.setValue('registrationNumber', choice.registrationNumber, { shouldDirty: true, shouldValidate: true });
+    const values: Partial<Record<ScannedField, ScanField>> = {};
+    for (const key of ['chassisNumber', 'registrationNumber'] as const) {
+      const next = choice[key];
+      const before = scan?.values[key];
+      if (next) {
+        values[key] = next;
+        form.setValue(key, next.value, { shouldDirty: true, shouldValidate: true });
+      } else if (before && (form.getValues(key) ?? '').trim() === before.value.trim()) {
+        form.setValue(key, '', { shouldDirty: true });
+      }
     }
     setScan({ scanId: choice.scanId, values });
   };
@@ -224,6 +238,7 @@ export function AddVehicle() {
               label={<>Chassis number <MandatoryLabel /></>}
               placeholder="17 characters"
               {...field('chassisNumber')}
+              slotProps={shrinkWhenFilled(chassisValue)}
               helperText={
                 form.formState.errors.chassisNumber?.message ??
                 (chassisProblems.length > 0 ? (
@@ -241,13 +256,18 @@ export function AddVehicle() {
                       </Link>
                     )}
                   </>
-                ) : scan?.values.chassisNumber && scan.values.chassisNumber === chassisValue ? (
-                  // Still the scanned reading: OCR is never sure, so ask for a look.
-                  <ScanBadge field={{ value: chassisValue, confidence: 'LOW', source: 'OCR' }} />
+                ) : scan?.values.chassisNumber && scan.values.chassisNumber.value === chassisValue ? (
+                  // Still the scanned reading: badge it as that scan rated it.
+                  <ScanBadge field={scan.values.chassisNumber} />
                 ) : undefined)
               }
             />
-            <TextField label="Registration number" placeholder="KA01AB1234" {...field('registrationNumber')} />
+            <TextField
+              label="Registration number"
+              placeholder="KA01AB1234"
+              {...field('registrationNumber')}
+              slotProps={shrinkWhenFilled(registrationValue)}
+            />
             <SelectField
               control={form.control}
               name="hub"

@@ -134,6 +134,81 @@ describe('scan chassis', () => {
     expect(screen.getByLabelText(/Chassis number/)).toHaveValue('');
   });
 
+  it('lifts the chassis and registration labels clear of the values a scan filled', async () => {
+    show();
+    const user = userEvent.setup();
+    const labelOf = (name: RegExp | string) =>
+      document.querySelector(`label[for="${screen.getByLabelText(name).id}"]`);
+    expect(labelOf(/Chassis number/)).toHaveAttribute('data-shrink', 'false');
+
+    await scanPhoto(user, photo('rc.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Use this number' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(labelOf(/Chassis number/)).toHaveAttribute('data-shrink', 'true');
+    expect(labelOf('Registration number')).toHaveAttribute('data-shrink', 'true');
+  });
+
+  it('badges the chassis as the scan rated it, and only while it holds the scanned value', async () => {
+    vi.mocked(scanChassisFile).mockResolvedValueOnce({
+      scanId: 'scan-1',
+      kind: 'CHASSIS',
+      source: 'NONE',
+      signature: null,
+      fields: { chassisNumber: { value: 'MD2A11CZ0NWA12345', confidence: 'HIGH', source: 'NONE' } },
+      chassisCandidates: [{ value: 'MD2A11CZ0NWA12345', confidence: 'HIGH', problems: [] }],
+      warnings: [],
+    });
+    show();
+    const user = userEvent.setup();
+    await scanPhoto(user);
+    await user.click(screen.getByRole('button', { name: 'Use this number' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Not the hard-coded "Check this" of an OCR read: this reading was HIGH.
+    expect(screen.getByText('From scan')).toBeInTheDocument();
+    expect(screen.queryByText('Check this')).not.toBeInTheDocument();
+
+    const chassis = screen.getByLabelText(/Chassis number/);
+    await user.clear(chassis);
+    await user.type(chassis, 'MD2A11CZ0NWA12399');
+    expect(screen.queryByText('From scan')).not.toBeInTheDocument();
+  });
+
+  it('a second scan empties the registration the first filled and it did not', async () => {
+    show();
+    const user = userEvent.setup();
+    await scanPhoto(user, photo('rc.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Use this number' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('Registration number')).toHaveValue('KA01AB1234');
+
+    // Another bike's plate: no registration on it.
+    await scanPhoto(user, photo('plate.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Use this number' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(screen.getByLabelText('Registration number')).toHaveValue('');
+    expect(screen.getByLabelText(/Chassis number/)).toHaveValue('MD2A11CZ0NWA12345');
+  });
+
+  it('keeps a registration the operator typed over the first scan', async () => {
+    show();
+    const user = userEvent.setup();
+    await scanPhoto(user, photo('rc.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Use this number' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const reg = screen.getByLabelText('Registration number');
+    await user.clear(reg);
+    await user.type(reg, 'KA02CD5678');
+
+    await scanPhoto(user, photo('plate.jpg'));
+    await user.click(screen.getByRole('button', { name: 'Use this number' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(screen.getByLabelText('Registration number')).toHaveValue('KA02CD5678');
+  });
+
   it('hides the scan button when the server cannot read photos', async () => {
     capabilities.mockResolvedValueOnce({ ocr: false, storage: false });
     show();

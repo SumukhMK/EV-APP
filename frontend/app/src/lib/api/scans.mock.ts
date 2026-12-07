@@ -87,9 +87,9 @@ export function parseChassis(lines: string[], _model?: string, deviceSource?: 'O
   if (!line.trim()) {
     return delay({ ...chassisFixture('', 'NONE', 'LOW'), fields: {}, chassisCandidates: [] });
   }
-  // Typed text is trusted more than a device read, as on the server.
+  // Typed text is trusted; a device read is OCR and LOW, as on the server.
   return delay(
-    deviceSource === 'OCR' ? chassisFixture(line, 'DEVICE_OCR', 'MEDIUM') : chassisFixture(line, 'NONE', 'HIGH'),
+    deviceSource === 'OCR' ? chassisFixture(line, 'DEVICE_OCR', 'LOW') : chassisFixture(line, 'NONE', 'HIGH'),
   );
 }
 
@@ -119,6 +119,10 @@ export function confirmScan(_scanId: string, _body: ConfirmScanBody): Promise<vo
   return delay(undefined);
 }
 
+/**
+ * Everything on, deliberately: the demo shows every scan feature (photo OCR
+ * and kept copies), whatever a real deployment has switched on.
+ */
 export function getScanCapabilities(): Promise<Capabilities> {
   return delay({ ocr: true, storage: true });
 }

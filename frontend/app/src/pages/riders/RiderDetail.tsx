@@ -38,10 +38,10 @@ import {
   EXCHANGE_REASON_LABEL,
   DEBOARD_REASON_LABEL,
   BILLING_DAY_LABEL,
+  GENDER_LABEL,
 } from '../../lib/labels';
 import { formatDate, rupees } from '../../lib/format';
 
-const GENDER_LABEL = { MALE: 'Male', FEMALE: 'Female', TRANSGENDER: 'Transgender' } as const;
 import { neutral, status as tones } from '../../theme/tokens';
 
 /**

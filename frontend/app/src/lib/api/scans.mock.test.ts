@@ -44,10 +44,10 @@ describe('scans mock', () => {
     expect(r.fields.chassisNumber?.confidence).toBe('HIGH');
   });
 
-  it('marks a device read MEDIUM and reports realistic problems', async () => {
+  it('marks a device read LOW and reports realistic problems', async () => {
     const r = await scans.parseChassis(['MD2A11CZ0NW'], undefined, 'OCR');
     expect(r.source).toBe('DEVICE_OCR');
-    expect(r.fields.chassisNumber?.confidence).toBe('MEDIUM');
+    expect(r.fields.chassisNumber?.confidence).toBe('LOW');
     expect(r.chassisCandidates[0].problems).toContain('LENGTH');
   });
 

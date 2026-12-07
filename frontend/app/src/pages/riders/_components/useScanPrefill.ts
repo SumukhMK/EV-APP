@@ -1,5 +1,5 @@
 import { useCallback, useState, type RefObject } from 'react';
-import type { FieldValues, Path, PathValue, Resolver, UseFormSetValue } from 'react-hook-form';
+import type { FieldValues, Path, PathValue, Resolver, UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { aadhaarLast4 } from '../../../lib/idnumbers';
 import type { ScanField, ScanFieldKey, ScanResult } from '../../../types/scan';
 
@@ -8,6 +8,10 @@ const FORM_FIELDS = ['name', 'dateOfBirth', 'gender', 'permanentAddress', 'aadha
 type PrefillField = (typeof FORM_FIELDS)[number];
 
 export const QR_LAST4_MISMATCH = "The number doesn't match the QR's last 4 digits.";
+
+/** Shown when the scan that kept a masked copy could not be confirmed against the saved rider. */
+export const COPY_NOT_LINKED =
+  "The rider is saved, but the kept Aadhaar copy couldn't be linked to them, so it will be removed in a day.";
 
 /** True when a full 12-digit number is typed and its last 4 disagree with the QR's. */
 export function mismatchesQr(aadhaar: string, qrLast4: string | null): boolean {
@@ -42,23 +46,46 @@ export function withQrLast4Check<T extends FieldValues, C, O>(
  */
 export function useScanPrefill<T extends FieldValues>(
   setValue: UseFormSetValue<T>,
+  getValues: UseFormGetValues<T>,
   /** Mirrors `qrLast4` for the resolver, which runs outside render. */
   qrLast4Ref?: RefObject<string | null>,
 ) {
   const [result, setResult] = useState<ScanResult | null>(null);
+  // Whether the applied scan stored a masked copy, so a failed confirm can say it was not linked.
+  const [copyKept, setCopyKept] = useState(false);
 
+  /**
+   * Puts a scan into the form. A second scan replaces the first: a field the
+   * first one filled and this one does not is emptied — while it still holds
+   * what the first scan put there — so the form never mixes two people's
+   * cards. A field staff changed since is left alone.
+   *
+   * @returns the form fields this scan set or emptied
+   */
   const apply = useCallback(
-    (next: ScanResult) => {
+    (next: ScanResult, kept = false): PrefillField[] => {
       if (qrLast4Ref) qrLast4Ref.current = next.fields.aadhaarLast4?.value ?? null;
+      const touched: PrefillField[] = [];
+      for (const key of FORM_FIELDS) {
+        const before = result?.fields[key];
+        if (next.fields[key] || !before) continue;
+        if (String(getValues(key as Path<T>) ?? '').trim() === before.value.trim()) {
+          setValue(key as Path<T>, '' as PathValue<T, Path<T>>, { shouldDirty: true });
+          touched.push(key);
+        }
+      }
       setResult(next);
+      setCopyKept(kept);
       for (const key of FORM_FIELDS) {
         const field = next.fields[key];
         if (field) {
           setValue(key as Path<T>, field.value as PathValue<T, Path<T>>, { shouldDirty: true, shouldValidate: true });
+          touched.push(key);
         }
       }
+      return touched;
     },
-    [setValue, qrLast4Ref],
+    [setValue, getValues, qrLast4Ref, result],
   );
 
   const badgeFor = useCallback(
@@ -89,6 +116,7 @@ export function useScanPrefill<T extends FieldValues>(
   return {
     apply,
     scanId: result?.scanId ?? null,
+    copyKept,
     badgeFor,
     hintFor,
     editedFields,

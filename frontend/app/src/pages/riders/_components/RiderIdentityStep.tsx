@@ -11,6 +11,7 @@ import { VerifyField } from '../../../components/VerifyField';
 import { MandatoryLabel } from '../../../components/form/MandatoryLabel';
 import { ScanBadge } from '../../../components/ScanBadge';
 import { digitsOnly } from '../../../lib/inputFormat';
+import { GENDER_LABEL } from '../../../lib/labels';
 import type { ScanFieldKey, ScanResult } from '../../../types/scan';
 import type { useRiderVerification } from './useRiderVerification';
 import type { ScanPrefill } from './useScanPrefill';
@@ -22,7 +23,7 @@ interface Props {
   step: number;
   verification: ReturnType<typeof useRiderVerification>;
   scan: ScanPrefill;
-  onScanApply: (result: ScanResult) => void;
+  onScanApply: (result: ScanResult, opts?: { copyKept: boolean }) => void;
 }
 
 /**
@@ -54,6 +55,15 @@ export function RiderIdentityStep({ step, verification, scan, onScanApply }: Pro
       </Box>
     );
   };
+
+  /**
+   * Keeps the label above a filled box. The text fields are uncontrolled, so
+   * a value the scan sets never tells MUI the box is filled, and the label
+   * sat on top of the text.
+   */
+  const shrinkWhenFilled = (name: string) => ({
+    inputLabel: { shrink: String(watch(name) ?? '') !== '' ? true : undefined },
+  });
 
   const fieldError = (name: string) => {
     const err = formState.errors[name] as { message?: string } | undefined;
@@ -118,6 +128,7 @@ export function RiderIdentityStep({ step, verification, scan, onScanApply }: Pro
             label={<>Full name <MandatoryLabel /></>}
             placeholder="As on Aadhaar"
             {...register('name')}
+            slotProps={shrinkWhenFilled('name')}
             error={fieldError('name').error}
             helperText={fieldError('name').helperText}
           />
@@ -128,6 +139,7 @@ export function RiderIdentityStep({ step, verification, scan, onScanApply }: Pro
             label={<>Permanent address <MandatoryLabel /></>}
             placeholder="Address as per Aadhaar"
             {...register('permanentAddress')}
+            slotProps={shrinkWhenFilled('permanentAddress')}
             error={fieldError('permanentAddress').error}
             helperText={fieldError('permanentAddress').helperText}
             // On the TextField, not the native input: `multiline` is not a
@@ -154,9 +166,9 @@ export function RiderIdentityStep({ step, verification, scan, onScanApply }: Pro
             label="Gender"
             options={[
               { value: '', label: 'Not stated' },
-              { value: 'MALE', label: 'Male' },
-              { value: 'FEMALE', label: 'Female' },
-              { value: 'TRANSGENDER', label: 'Transgender' },
+              { value: 'MALE', label: GENDER_LABEL.MALE },
+              { value: 'FEMALE', label: GENDER_LABEL.FEMALE },
+              { value: 'TRANSGENDER', label: GENDER_LABEL.TRANSGENDER },
             ]}
           />
           ))}

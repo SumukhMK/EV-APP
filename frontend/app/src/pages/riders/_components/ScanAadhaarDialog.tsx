@@ -15,9 +15,10 @@ import { useQuery } from '@tanstack/react-query';
 import { getScanCapabilities, scanAadhaarFile } from '../../../lib/api/scans';
 import { ApiError } from '../../../lib/api/client';
 import { shrinkImage } from '../../../lib/image/shrinkImage';
+import { GENDER_LABEL } from '../../../lib/labels';
 import { shakeStyles } from '../../../hooks/useShakeValidation';
 import { ScanBadge } from '../../../components/ScanBadge';
-import { accent, neutral } from '../../../theme/tokens';
+import { accent, layer, neutral } from '../../../theme/tokens';
 import {
   PDF_PASSWORD_REQUIRED,
   PDF_PASSWORD_WRONG,
@@ -40,13 +41,15 @@ type Phase =
   | { kind: 'pick' }
   | { kind: 'scanning' }
   | { kind: 'password'; message: string; wrong: boolean }
-  | { kind: 'result'; result: ScanResult };
+  /** `copyRequested`: keepCopy went with this scan. */
+  | { kind: 'result'; result: ScanResult; copyRequested: boolean };
 
 interface Props {
   open: boolean;
   onClose: () => void;
   /** Called with the scan when the operator accepts it; the dialog closes itself after. */
-  onApply: (result: ScanResult) => void;
+  /** `copyKept`: the server stored a masked copy with this scan. */
+  onApply: (result: ScanResult, opts: { copyKept: boolean }) => void;
 }
 
 /**
@@ -83,8 +86,9 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
     setPhase({ kind: 'scanning' });
     try {
       const upload = await shrinkImage(picked);
-      const result = await scanAadhaarFile(upload, pdfPassword, canKeepCopy && keepCopy ? true : undefined);
-      setPhase({ kind: 'result', result });
+      const copyRequested = canKeepCopy && keepCopy;
+      const result = await scanAadhaarFile(upload, pdfPassword, copyRequested ? true : undefined);
+      setPhase({ kind: 'result', result, copyRequested });
     } catch (e) {
       const code = e instanceof ApiError ? e.details?.code : undefined;
       if (e instanceof ApiError && (code === PDF_PASSWORD_REQUIRED || code === PDF_PASSWORD_WRONG)) {
@@ -124,7 +128,9 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
   };
 
   return (
-    <Dialog open={open} onClose={close} maxWidth="sm" fullWidth>
+    // Above the page tour (its spotlight and bubble sit at 1300-1301), so a
+    // tour step left running never covers the scan the operator opened.
+    <Dialog open={open} onClose={close} maxWidth="sm" fullWidth sx={{ zIndex: layer.aboveTour }}>
       <DialogTitle sx={{ fontSize: 16 }}>Scan Aadhaar</DialogTitle>
       <DialogContent sx={shakeStyles}>
         {error && (
@@ -240,7 +246,8 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
             <Button
               variant="contained"
               onClick={() => {
-                onApply(phase.result);
+                const notKept = phase.result.warnings.some((w) => w.code === 'COPY_NOT_KEPT');
+                onApply(phase.result, { copyKept: phase.copyRequested && !notKept });
                 close();
               }}
             >
@@ -251,6 +258,11 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
       </DialogActions>
     </Dialog>
   );
+}
+
+/** A value as the form will show it: a gender code reads as its label. */
+function shown(key: ScanFieldKey, value: string): string {
+  return key === 'gender' ? (GENDER_LABEL as Record<string, string>)[value] ?? value : value;
 }
 
 function ScanSummary({ result }: { result: ScanResult }) {
@@ -268,7 +280,7 @@ function ScanSummary({ result }: { result: ScanResult }) {
               </Typography>
               <Box component="dd" sx={{ m: 0, display: 'flex', gap: 2, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 <Typography component="span" sx={{ fontSize: 14 }}>
-                  {field.value}
+                  {shown(key, field.value)}
                 </Typography>
                 <ScanBadge field={field} />
               </Box>
