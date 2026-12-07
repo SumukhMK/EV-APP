@@ -7,12 +7,15 @@ export function scanAadhaarFile(file: File, password?: string): Promise<ScanResu
   return request<ScanResult>('/scans/aadhaar', { method: 'POST', file, fields: { password } });
 }
 
-/** Typed or device-read chassis text. */
-export function parseChassis(lines: string[], model?: string): Promise<ScanResult> {
+/**
+ * Chassis text. Typed text omits `deviceSource`, so the server treats it as
+ * typed (high confidence); pass 'OCR' only for lines a device read.
+ */
+export function parseChassis(lines: string[], model?: string, deviceSource?: 'OCR'): Promise<ScanResult> {
   return request<ScanResult>('/scans/chassis/parse', {
     method: 'POST',
     query: { model },
-    body: { textLines: lines, deviceSource: 'OCR' },
+    body: deviceSource ? { textLines: lines, deviceSource } : { textLines: lines },
   });
 }
 

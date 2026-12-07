@@ -193,7 +193,7 @@ describe('request', () => {
     await request('/scans/aadhaar', {
       method: 'POST',
       file: new File(['x'], 'card.pdf', { type: 'application/pdf' }),
-      fields: { password: 'RAVI1994', skipped: undefined as unknown as string },
+      fields: { password: 'RAVI1994', skipped: undefined },
     });
 
     const form = fetchMock.mock.calls[0][1].body as FormData;

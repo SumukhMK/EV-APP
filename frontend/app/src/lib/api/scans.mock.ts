@@ -1,4 +1,5 @@
-import type { Capabilities, ConfirmScanBody, ScanResult } from '../../types';
+import type { Capabilities, Confidence, ConfirmScanBody, ScanResult } from '../../types';
+import { CHASSIS_PROBLEM_TEXT, checkChassis } from '../idnumbers';
 import { ApiError, delay } from './client';
 
 /** Mock half of the scan module — scans.ts picks between this and scans.live. */
@@ -27,14 +28,16 @@ function aadhaarFixture(): ScanResult {
   };
 }
 
-function chassisFixture(value: string, source: ScanResult['source']): ScanResult {
+function chassisFixture(value: string, source: ScanResult['source'], confidence: Confidence): ScanResult {
+  const check = checkChassis(value);
+  const problems = check.problems.map((p) => CHASSIS_PROBLEM_TEXT[p]);
   return {
     scanId: crypto.randomUUID(),
     kind: 'CHASSIS',
     source,
     signature: null,
-    fields: { chassisNumber: { value, confidence: 'HIGH', source } },
-    chassisCandidates: [{ value, confidence: 'HIGH', problems: [] }],
+    fields: { chassisNumber: { value: check.value, confidence, source } },
+    chassisCandidates: [{ value: check.value, confidence, problems }],
     warnings: [],
   };
 }
@@ -50,13 +53,19 @@ export async function scanAadhaarFile(file: File, password?: string): Promise<Sc
   return delay(aadhaarFixture());
 }
 
-export function parseChassis(lines: string[], _model?: string): Promise<ScanResult> {
-  const value = (lines[0] ?? '').replace(/\s+/g, '').toUpperCase();
-  return delay(value ? chassisFixture(value, 'DEVICE_OCR') : { ...chassisFixture('', 'NONE'), fields: {}, chassisCandidates: [] });
+export function parseChassis(lines: string[], _model?: string, deviceSource?: 'OCR'): Promise<ScanResult> {
+  const line = lines[0] ?? '';
+  if (!line.trim()) {
+    return delay({ ...chassisFixture('', 'NONE', 'LOW'), fields: {}, chassisCandidates: [] });
+  }
+  // Typed text is trusted more than a device read, as on the server.
+  return delay(
+    deviceSource === 'OCR' ? chassisFixture(line, 'DEVICE_OCR', 'MEDIUM') : chassisFixture(line, 'NONE', 'HIGH'),
+  );
 }
 
 export function scanChassisFile(_file: File, _model?: string): Promise<ScanResult> {
-  return delay(chassisFixture('MD2A11CZ0NWA12345', 'OCR'));
+  return delay(chassisFixture('MD2A11CZ0NWA12345', 'OCR', 'HIGH'));
 }
 
 export function confirmScan(_scanId: string, _body: ConfirmScanBody): Promise<void> {

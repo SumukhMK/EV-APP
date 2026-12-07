@@ -38,6 +38,19 @@ describe('scans mock', () => {
     expect(r.fields.chassisNumber?.value).toBe('MD2A11CZ0NWA12345');
   });
 
+  it('treats typed chassis text as HIGH with no device source', async () => {
+    const r = await scans.parseChassis(['MD2A11CZ0NWA12345']);
+    expect(r.source).toBe('NONE');
+    expect(r.fields.chassisNumber?.confidence).toBe('HIGH');
+  });
+
+  it('marks a device read MEDIUM and reports realistic problems', async () => {
+    const r = await scans.parseChassis(['MD2A11CZ0NW'], undefined, 'OCR');
+    expect(r.source).toBe('DEVICE_OCR');
+    expect(r.fields.chassisNumber?.confidence).toBe('MEDIUM');
+    expect(r.chassisCandidates[0].problems).toContain('A chassis number has 17 characters');
+  });
+
   it('reports capabilities and confirms with no value', async () => {
     expect(await scans.getScanCapabilities()).toEqual({ ocr: true, storage: false });
     await expect(scans.confirmScan('id', { riderId: 'r', editedFields: [] })).resolves.toBeUndefined();
