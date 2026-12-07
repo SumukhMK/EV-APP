@@ -1,0 +1,237 @@
+package com.evrental;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.evrental.scan.PdfFixtures;
+import com.evrental.scan.QrImages;
+import com.evrental.scan.SecureQrFixtures;
+import com.evrental.scan.SecureQrVerifier;
+import java.security.KeyPair;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * The Aadhaar scan endpoints end to end: upload, decode, log, and what the
+ * log must never hold. The QR fixtures are signed with a key made here, so
+ * the verifier the app uses trusts that key instead of UIDAI's.
+ */
+class ScanAadhaarApiTest extends ScanTestBase {
+
+    private static final KeyPair KEY = SecureQrFixtures.newKey();
+    private static final String QR_TEXT = SecureQrFixtures.v2(KEY, 0);
+    private static final List<String> PDF_LINES = List.of(
+            "Ravi Kumar", "DOB: 15/03/1994", "MALE", "2345 6789 0124");
+
+    @TestConfiguration
+    static class FixtureKey {
+        @Bean
+        @Primary
+        SecureQrVerifier fixtureVerifier() {
+            return new SecureQrVerifier(List.of(KEY.getPublic()));
+        }
+    }
+
+    @Test
+    void staffScansACardPhotoAndOnlyFieldNamesAreLogged() throws Exception {
+        byte[] png = QrImages.png(QrImages.onCard(QrImages.qr(QR_TEXT, 7), 2000, 1300, 300, 10));
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "card.png", png, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kind").value("AADHAAR"))
+                .andExpect(jsonPath("$.source").value("SECURE_QR"))
+                .andExpect(jsonPath("$.signature").value("VERIFIED"))
+                .andExpect(jsonPath("$.fields.name.value").value(SecureQrFixtures.NAME))
+                .andExpect(jsonPath("$.fields.aadhaarLast4.value").value("0124"))
+                .andExpect(jsonPath("$.scanId").isNotEmpty());
+
+        Map<String, Object> row = superAdmin(jdbc -> jdbc.queryForMap(
+                "SELECT kind, source, signature, array_to_string(fields_found, ',') AS fields, aadhaar_last4 "
+                        + "FROM document_scans WHERE tenant_id = ?", TENANT));
+        assertThat(row.get("kind")).isEqualTo("AADHAAR");
+        assertThat(row.get("source")).isEqualTo("SECURE_QR");
+        assertThat(row.get("signature")).isEqualTo("VERIFIED");
+        assertThat(((String) row.get("fields")).split(",")).contains("name");
+        assertThat(row.get("aadhaar_last4")).isEqualTo("0124");
+        Integer leaks = superAdmin(jdbc -> jdbc.queryForObject(
+                "SELECT count(*) FROM document_scans WHERE row_to_json(document_scans)::text ILIKE '%Ravi%'",
+                Integer.class));
+        assertThat(leaks).isZero();
+    }
+
+    @Test
+    void anEAadhaarPdfMergesTheQrWithTheFullNumberFromItsText() throws Exception {
+        byte[] pdf = PdfFixtures.pdf(PDF_LINES, QrImages.qr(QR_TEXT, 6), null, 1);
+
+        mvc.perform(upload(tokenFor(ADMIN_EMAIL), "eaadhaar.pdf", pdf, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("SECURE_QR"))
+                .andExpect(jsonPath("$.signature").value("VERIFIED"))
+                .andExpect(jsonPath("$.fields.name.value").value(SecureQrFixtures.NAME))
+                .andExpect(jsonPath("$.fields.aadhaarNumber.value").value("234567890124"));
+
+        String last4 = superAdmin(jdbc -> jdbc.queryForObject(
+                "SELECT aadhaar_last4 FROM document_scans WHERE tenant_id = ?", String.class, TENANT));
+        assertThat(last4).isEqualTo("0124");
+    }
+
+    @Test
+    void aPdfWithNoQrStillReadsItsText() throws Exception {
+        byte[] pdf = PdfFixtures.pdf(PDF_LINES, null, null, 1);
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "eaadhaar.pdf", pdf, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("PDF_TEXT"))
+                .andExpect(jsonPath("$.fields.aadhaarNumber.value").value("234567890124"));
+    }
+
+    @Test
+    void aLockedPdfAsksForItsPasswordAndNeverEchoesIt() throws Exception {
+        byte[] pdf = PdfFixtures.pdf(PDF_LINES, null, "RAVI1994", 1);
+        String token = tokenFor(STAFF_EMAIL);
+
+        mvc.perform(upload(token, "eaadhaar.pdf", pdf, null))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("password"))
+                .andExpect(jsonPath("$.details.code").value("PDF_PASSWORD_REQUIRED"))
+                .andExpect(jsonPath("$.message").value(
+                        "This PDF is locked. Enter its password: first 4 letters of the name in capitals "
+                                + "and the year of birth, e.g. RAVI1994."));
+
+        MvcResult wrong = mvc.perform(upload(token, "eaadhaar.pdf", pdf, "KUMA1987"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("password"))
+                .andExpect(jsonPath("$.details.code").value("PDF_PASSWORD_WRONG"))
+                .andExpect(jsonPath("$.message").value("That password didn't open the PDF."))
+                .andReturn();
+        assertThat(wrong.getResponse().getContentAsString()).doesNotContain("KUMA1987");
+
+        mvc.perform(upload(token, "eaadhaar.pdf", pdf, "RAVI1994"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("PDF_TEXT"));
+    }
+
+    @Test
+    void heicPhotosAreRefusedWithAWayForward() throws Exception {
+        byte[] heic = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c', 0, 0, 0, 0};
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "IMG_0001.HEIC", heic, null))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("file"))
+                .andExpect(jsonPath("$.details.code").value("HEIC_NOT_SUPPORTED"))
+                .andExpect(jsonPath("$.message").value(
+                        "This photo is in HEIC format. Take it as JPEG, or upload a screenshot."));
+    }
+
+    @Test
+    void aPhotoWithNoQrComesBackEmptyWithAWarning() throws Exception {
+        byte[] png = QrImages.png(QrImages.noise(600, 400, 7));
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "blurry.png", png, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("NONE"))
+                .andExpect(jsonPath("$.warnings[0].code").value("QR_NOT_FOUND"))
+                .andExpect(jsonPath("$.scanId").isNotEmpty());
+    }
+
+    @Test
+    void parseTakesQrTextReadOnTheDevice() throws Exception {
+        String body = new ObjectMapper().writeValueAsString(Map.of("qrText", QR_TEXT, "deviceSource", "QR"));
+
+        mvc.perform(post("/api/v1/scans/aadhaar/parse")
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("DEVICE_QR"))
+                .andExpect(jsonPath("$.signature").value("VERIFIED"))
+                .andExpect(jsonPath("$.fields.name.value").value(SecureQrFixtures.NAME))
+                .andExpect(jsonPath("$.fields.name.source").value("DEVICE_QR"))
+                .andExpect(jsonPath("$.scanId").isNotEmpty());
+
+        Integer rows = superAdmin(jdbc -> jdbc.queryForObject(
+                "SELECT count(*) FROM document_scans WHERE tenant_id = ? AND source = 'DEVICE_QR'",
+                Integer.class, TENANT));
+        assertThat(rows).isEqualTo(1);
+    }
+
+    @Test
+    void parseWithOnlyTextLinesFindsNothingYet() throws Exception {
+        mvc.perform(post("/api/v1/scans/aadhaar/parse")
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"textLines\":[\"Ravi Kumar\"],\"deviceSource\":\"OCR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("NONE"))
+                .andExpect(jsonPath("$.warnings[0].code").value("QR_NOT_FOUND"));
+    }
+
+    @Test
+    void serviceManagerIsRefusedAndAnonymousIsNotSignedIn() throws Exception {
+        byte[] png = QrImages.png(QrImages.noise(60, 40, 1));
+        String token = tokenFor(SERVICE_MANAGER_EMAIL);
+
+        mvc.perform(upload(token, "card.png", png, null)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/scans/aadhaar/parse")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"qrText\":\"1\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/scans/capabilities").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(multipart("/api/v1/scans/aadhaar")
+                        .file(new MockMultipartFile("file", "card.png", "image/png", png)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/scans/capabilities")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void anotherTenantCannotSeeTheScanLog() throws Exception {
+        mvc.perform(post("/api/v1/scans/aadhaar/parse")
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"qrText\":\"" + QR_TEXT + "\"}"))
+                .andExpect(status().isOk());
+
+        Integer own = asTenant(TENANT, jdbc -> jdbc.queryForObject(
+                "SELECT count(*) FROM document_scans", Integer.class));
+        Integer other = asTenant(OTHER_TENANT, jdbc -> jdbc.queryForObject(
+                "SELECT count(*) FROM document_scans", Integer.class));
+        assertThat(own).isEqualTo(1);
+        assertThat(other).isZero();
+    }
+
+    @Test
+    void capabilitiesSayWhatThisDeploymentCanDo() throws Exception {
+        mvc.perform(get("/api/v1/scans/capabilities")
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"ocr\":false,\"storage\":false}", true));
+    }
+
+    private static MockMultipartHttpServletRequestBuilder upload(String token, String name, byte[] bytes,
+                                                                 String password) {
+        MockMultipartHttpServletRequestBuilder b = multipart("/api/v1/scans/aadhaar");
+        b.file(new MockMultipartFile("file", name, "application/octet-stream", bytes));
+        if (password != null) {
+            b.param("password", password);
+        }
+        b.header("Authorization", "Bearer " + token);
+        return b;
+    }
+}

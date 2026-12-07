@@ -1,8 +1,12 @@
 package com.evrental.common;
 
+import com.evrental.scan.PdfPasswordException;
+import com.evrental.scan.ScanBusyException;
+import com.evrental.scan.UnsupportedDocumentException;
 import com.evrental.vehicle.ImportBusyException;
 import com.evrental.vehicle.ImportFileException;
 import java.util.Comparator;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -28,6 +32,24 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /**
+     * What to tell the operator for each document the scan refuses. The
+     * exceptions carry only a code (nothing read from the file), so the
+     * wording lives here; an unknown code reads as an unsupported file.
+     */
+    private static final Map<String, String> DOCUMENT_MESSAGES = Map.of(
+            UnsupportedDocumentException.HEIC_NOT_SUPPORTED,
+            "This photo is in HEIC format. Take it as JPEG, or upload a screenshot.",
+            UnsupportedDocumentException.UNSUPPORTED_FILE, "Upload a JPG, PNG or PDF.",
+            UnsupportedDocumentException.IMAGE_TOO_LARGE, "This image is too large. Use a normal phone photo.",
+            UnsupportedDocumentException.PDF_TOO_LARGE,
+            "This PDF is too large. Upload the e-Aadhaar PDF downloaded from UIDAI.",
+            "PDF_TOO_MANY_PAGES", "Upload the e-Aadhaar PDF (2 pages at most).",
+            PdfPasswordException.PDF_PASSWORD_REQUIRED,
+            "This PDF is locked. Enter its password: first 4 letters of the name in capitals and the year "
+                    + "of birth, e.g. RAVI1994.",
+            PdfPasswordException.PDF_PASSWORD_WRONG, "That password didn't open the PDF.");
 
     @ExceptionHandler(UnauthorizedException.class)
     public ResponseEntity<ApiErrorResponse> unauthorized(UnauthorizedException ex) {
@@ -93,6 +115,30 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ImportBusyException.class)
     public ResponseEntity<ApiErrorResponse> importBusy(ImportBusyException ex) {
         return body(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), "file");
+    }
+
+    /** The scan's file slots are all taken. Temporary, like {@link #importBusy}. */
+    @ExceptionHandler(ScanBusyException.class)
+    public ResponseEntity<ApiErrorResponse> scanBusy(ScanBusyException ex) {
+        return body(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), "file");
+    }
+
+    /** An upload the scan cannot read. {@code details.code} lets the screen pick its own help. */
+    @ExceptionHandler(UnsupportedDocumentException.class)
+    public ResponseEntity<ApiErrorResponse> unsupportedDocument(UnsupportedDocumentException ex) {
+        return documentRefused(ex.code(), "file");
+    }
+
+    /** A locked PDF. The password the caller sent is never part of the answer. */
+    @ExceptionHandler(PdfPasswordException.class)
+    public ResponseEntity<ApiErrorResponse> pdfPassword(PdfPasswordException ex) {
+        return documentRefused(ex.code(), "password");
+    }
+
+    private ResponseEntity<ApiErrorResponse> documentRefused(String code, String field) {
+        String message = DOCUMENT_MESSAGES.getOrDefault(code,
+                DOCUMENT_MESSAGES.get(UnsupportedDocumentException.UNSUPPORTED_FILE));
+        return body(HttpStatus.UNPROCESSABLE_CONTENT, message, field, Map.of("code", code));
     }
 
     /** A multipart request with no {@code file} part: the form was submitted empty. */

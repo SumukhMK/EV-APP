@@ -16,13 +16,13 @@ import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 
 /** Builds small PDFs for the e-Aadhaar reader tests. */
-final class PdfFixtures {
+public final class PdfFixtures {
 
     private PdfFixtures() {
     }
 
     /** One text line per entry on the first page, an optional image below, an optional user password. */
-    static byte[] pdf(List<String> lines, BufferedImage image, String password, int pages) {
+    public static byte[] pdf(List<String> lines, BufferedImage image, String password, int pages) {
         try (PDDocument doc = new PDDocument()) {
             for (int p = 0; p < pages; p++) {
                 PDPage page = new PDPage(PDRectangle.A4);

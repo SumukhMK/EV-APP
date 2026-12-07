@@ -16,13 +16,13 @@ import java.util.Map;
 import javax.imageio.ImageIO;
 
 /** Builds QR images and awkward uploads for the file-intake tests. */
-final class QrImages {
+public final class QrImages {
 
     private QrImages() {
     }
 
     /** The text as a QR with {@code modulePx} pixels per module and a four-module quiet zone. */
-    static BufferedImage qr(String text, int modulePx) {
+    public static BufferedImage qr(String text, int modulePx) {
         try {
             BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, Map.of(
                     EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.L,
@@ -42,7 +42,7 @@ final class QrImages {
     }
 
     /** A white card of the given size with the image placed at (x, y). */
-    static BufferedImage onCard(BufferedImage img, int cardW, int cardH, int x, int y) {
+    public static BufferedImage onCard(BufferedImage img, int cardW, int cardH, int x, int y) {
         BufferedImage card = new BufferedImage(cardW, cardH, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = card.createGraphics();
         g.setColor(Color.WHITE);
@@ -116,7 +116,7 @@ final class QrImages {
     }
 
     /** A noisy grey-ish picture with no code in it. */
-    static BufferedImage noise(int w, int h, long seed) {
+    public static BufferedImage noise(int w, int h, long seed) {
         java.util.Random rnd = new java.util.Random(seed);
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < h; y++) {
@@ -128,7 +128,7 @@ final class QrImages {
         return img;
     }
 
-    static byte[] png(BufferedImage img) {
+    public static byte[] png(BufferedImage img) {
         return encode(img, "png");
     }
 

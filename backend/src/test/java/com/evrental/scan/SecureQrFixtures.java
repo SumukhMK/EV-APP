@@ -23,9 +23,9 @@ import java.util.zip.GZIPOutputStream;
  * mobile hashes, then a SHA256withRSA signature over everything before it,
  * gzipped and written out as one big decimal number.
  */
-final class SecureQrFixtures {
+public final class SecureQrFixtures {
 
-    static final String NAME = "Ravi Kumar";
+    public static final String NAME = "Ravi Kumar";
     static final String DOB = "15-03-1994";
     static final String PINCODE = "560027";
     static final String VTC = "Bengaluru";
@@ -34,7 +34,7 @@ final class SecureQrFixtures {
 
     private SecureQrFixtures() {}
 
-    static KeyPair newKey() {
+    public static KeyPair newKey() {
         try {
             KeyPairGenerator gen = KeyPairGenerator.getInstance("RSA");
             gen.initialize(2048);
@@ -100,7 +100,7 @@ final class SecureQrFixtures {
         }
     }
 
-    static String v2(KeyPair key, int indicator) {
+    public static String v2(KeyPair key, int indicator) {
         return secure("V2", indicator, key);
     }
 
