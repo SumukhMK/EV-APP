@@ -31,6 +31,11 @@ class AadhaarMaskerTest {
                 new OcrWord(c, 90, W3, 0)));
     }
 
+    /** Masks with no last 4 digits known from elsewhere. */
+    private static Optional<BufferedImage> mask(BufferedImage img, OcrPage page, Optional<Rectangle> qr) {
+        return AadhaarMasker.mask(img, page, qr, Optional.empty());
+    }
+
     private static boolean black(BufferedImage img, int x, int y) {
         return (img.getRGB(x, y) & 0xFFFFFF) == 0;
     }
@@ -38,7 +43,7 @@ class AadhaarMaskerTest {
     @Test
     void blacksOutFirstTwoGroupsOnly() {
         BufferedImage in = white();
-        BufferedImage out = AadhaarMasker.mask(in, page("2345", "6789", "0124"), Optional.empty()).orElseThrow();
+        BufferedImage out = mask(in, page("2345", "6789", "0124"), Optional.empty()).orElseThrow();
 
         assertThat(black(out, 90, 115)).isTrue();
         assertThat(black(out, 190, 115)).isTrue();
@@ -50,41 +55,41 @@ class AadhaarMaskerTest {
     @Test
     void doesNotModifyTheCallersImage() {
         BufferedImage in = white();
-        AadhaarMasker.mask(in, page("2345", "6789", "0124"), Optional.empty()).orElseThrow();
+        mask(in, page("2345", "6789", "0124"), Optional.empty()).orElseThrow();
         assertThat(black(in, 90, 115)).isFalse();
     }
 
     @Test
     void emptyWhenNoValidNumber() {
-        assertThat(AadhaarMasker.mask(white(), page("2345", "6789", "0125"), Optional.empty())).isEmpty();
-        assertThat(AadhaarMasker.mask(white(), OcrPage.empty(), Optional.empty())).isEmpty();
+        assertThat(mask(white(), page("2345", "6789", "0125"), Optional.empty())).isEmpty();
+        assertThat(mask(white(), OcrPage.empty(), Optional.empty())).isEmpty();
     }
 
     @Test
     void numberSplitAcrossLinesIsNotMatched() {
         OcrPage p = new OcrPage(List.of(new OcrWord("2345", 90, W1, 0), new OcrWord("6789", 90, W2, 0),
                 new OcrWord("0124", 90, W3, 1)));
-        assertThat(AadhaarMasker.mask(white(), p, Optional.empty())).isEmpty();
+        assertThat(mask(white(), p, Optional.empty())).isEmpty();
     }
 
     @Test
     void oldQrIsPaintedWithPadding() {
         Rectangle qr = new Rectangle(100, 180, 100, 100);
-        BufferedImage out = AadhaarMasker.mask(white(), page("2345", "6789", "0124"), Optional.of(qr))
+        BufferedImage out = mask(white(), page("2345", "6789", "0124"), Optional.of(qr))
                 .orElseThrow();
 
         assertThat(black(out, 150, 230)).isTrue();
         // just outside the raw region, inside the 15% padding
         assertThat(black(out, 100 - 10, 230)).isTrue();
         assertThat(black(out, 150, 180 + 100 + 10)).isTrue();
-        // beyond the padding
-        assertThat(black(out, 100 - 20, 230)).isFalse();
+        // beyond the padding (40 px, more than 15% of 100)
+        assertThat(black(out, 100 - 45, 230)).isFalse();
     }
 
     @Test
     void regionsPastTheEdgeAreClamped() {
         Rectangle qr = new Rectangle(350, 250, 100, 100);
-        BufferedImage out = AadhaarMasker.mask(white(), page("2345", "6789", "0124"), Optional.of(qr))
+        BufferedImage out = mask(white(), page("2345", "6789", "0124"), Optional.of(qr))
                 .orElseThrow();
         assertThat(black(out, 399, 299)).isTrue();
     }
@@ -104,7 +109,7 @@ class AadhaarMaskerTest {
     @Test
     void masksEveryValidCopy() {
         OcrPage p = rows(row(0, 20, "2345", "6789", "0124"), row(1, 200, "2345", "6789", "0124"));
-        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
         for (int y : new int[] {35, 215}) {
             assertThat(black(out, 90, y)).isTrue();
             assertThat(black(out, 190, y)).isTrue();
@@ -115,7 +120,7 @@ class AadhaarMaskerTest {
     @Test
     void masksAMisreadSecondCopy() {
         OcrPage p = rows(row(0, 20, "2345", "6789", "0124"), row(1, 200, "2345", "6789", "0125"));
-        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
         assertThat(black(out, 90, 215)).isTrue();
         assertThat(black(out, 190, 215)).isTrue();
     }
@@ -123,23 +128,23 @@ class AadhaarMaskerTest {
     @Test
     void masksACopyWithStuckPunctuationOrAMisreadDigit() {
         OcrPage p = rows(row(0, 20, "2345", "6789", "0124"), row(1, 200, "2345", "6789", "0124."));
-        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
         assertThat(black(out, 90, 215)).isTrue();
 
         OcrPage q = rows(row(0, 20, "2345", "6789", "0124"), row(1, 200, "Z345", "6l89", "O124"));
-        BufferedImage out2 = AadhaarMasker.mask(white(), q, Optional.empty()).orElseThrow();
+        BufferedImage out2 = mask(white(), q, Optional.empty()).orElseThrow();
         assertThat(black(out2, 90, 215)).isTrue();
     }
 
     @Test
     void punctuatedValidCopyCountsAsValid() {
         OcrPage p = new OcrPage(row(0, 20, "2345", "6789", "0124."));
-        assertThat(AadhaarMasker.mask(white(), p, Optional.empty())).isPresent();
+        assertThat(mask(white(), p, Optional.empty())).isPresent();
     }
 
     @Test
     void aMisreadCopyAloneDoesNotQualify() {
-        assertThat(AadhaarMasker.mask(white(), new OcrPage(row(0, 20, "2345", "6789", "0125")),
+        assertThat(mask(white(), new OcrPage(row(0, 20, "2345", "6789", "0125")),
                 Optional.empty())).isEmpty();
     }
 
@@ -160,7 +165,7 @@ class AadhaarMaskerTest {
     @Test
     void strayDigitsBeforeTheNumberDoNotHideIt() {
         OcrPage p = line(0, 20, "1990", "2345", "6789", "0124");
-        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
         assertThat(black(out, 20 + 90 + 40, 35)).isTrue();      // 2345
         assertThat(black(out, 20 + 180 + 40, 35)).isTrue();     // 6789
         assertThat(black(out, 20 + 270 + 40, 35)).isFalse();    // 0124 stays
@@ -169,7 +174,7 @@ class AadhaarMaskerTest {
     @Test
     void strayDigitsBeforeASecondCopyDoNotHideIt() {
         OcrPage p = join(line(0, 20, "1990", "2345", "6789", "0124"), line(1, 200, "2345", "6789", "0124"));
-        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
         assertThat(black(out, 20 + 90 + 40, 35)).isTrue();
         assertThat(black(out, 20 + 180 + 40, 35)).isTrue();
         assertThat(black(out, 60, 215)).isTrue();
@@ -179,27 +184,74 @@ class AadhaarMaskerTest {
     @Test
     void gluedSecondCopyIsMasked() {
         OcrPage p = join(line(0, 20, "2345", "6789", "0124"), line(1, 200, "234567890125"));
-        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
         assertThat(black(out, 60, 215)).isTrue();
     }
 
     @Test
     void splitFourPlusEightCopyIsMasked() {
         OcrPage p = join(line(0, 20, "2345", "6789", "0124"), line(1, 200, "2345", "67890124"));
-        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
         assertThat(black(out, 60, 215)).isTrue();
         assertThat(black(out, 150, 215)).isTrue();
         OcrPage q = join(line(0, 20, "2345", "6789", "0124"), line(1, 200, "23456789", "0124"));
-        BufferedImage out2 = AadhaarMasker.mask(white(), q, Optional.empty()).orElseThrow();
+        BufferedImage out2 = mask(white(), q, Optional.empty()).orElseThrow();
         assertThat(black(out2, 60, 215)).isTrue();
         assertThat(black(out2, 150, 215)).isTrue();
     }
 
     @Test
     void aCardWhoseOnlyCopyIsGluedIsStillMasked() {
-        BufferedImage out = AadhaarMasker.mask(white(), line(0, 20, "234567890124"), Optional.empty())
+        BufferedImage out = mask(white(), line(0, 20, "234567890124"), Optional.empty())
                 .orElseThrow();
         assertThat(black(out, 60, 35)).isTrue();
-        assertThat(AadhaarMasker.mask(white(), line(0, 20, "234567890125"), Optional.empty())).isEmpty();
+        assertThat(mask(white(), line(0, 20, "234567890125"), Optional.empty())).isEmpty();
+    }
+
+    @Test
+    void aTinyQrRegionStillGetsTheMinimumPadding() {
+        Rectangle qr = new Rectangle(200, 150, 0, 0);
+        BufferedImage out = mask(white(), page("2345", "6789", "0124"), Optional.of(qr)).orElseThrow();
+        assertThat(black(out, 200, 150)).isTrue();
+        assertThat(black(out, 200 - 39, 150 - 39)).isTrue();
+        assertThat(black(out, 200 + 39, 150 + 39)).isTrue();
+        assertThat(black(out, 200 - 45, 150)).isFalse();
+    }
+
+    @Test
+    void aLowConfidenceNumberIsStillMasked() {
+        OcrPage p = new OcrPage(List.of(new OcrWord("2345", 12, W1, 0), new OcrWord("6789", 20, W2, 0),
+                new OcrWord("0124", 25, W3, 0)));
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
+        assertThat(black(out, 90, 115)).isTrue();
+        assertThat(black(out, 190, 115)).isTrue();
+        assertThat(black(out, 290, 115)).isFalse();
+    }
+
+    @Test
+    void aFourPlusFourCopyIsMaskedOnceTheCardIsProven() {
+        OcrPage p = join(line(0, 20, "2345", "6789", "0124"), line(1, 200, "2345", "6789"));
+        BufferedImage out = mask(white(), p, Optional.empty()).orElseThrow();
+        assertThat(black(out, 60, 215)).isTrue();
+        assertThat(black(out, 150, 215)).isTrue();
+        // The proven copy still shows its last 4 digits.
+        assertThat(black(out, 20 + 180 + 40, 35)).isFalse();
+    }
+
+    @Test
+    void aFourPlusFourPairAloneProvesNothing() {
+        assertThat(mask(white(), line(0, 20, "2345", "6789"), Optional.empty())).isEmpty();
+    }
+
+    @Test
+    void theProvingNumberMustEndInTheLast4TheScanRead() {
+        OcrPage p = line(0, 20, "2345", "6789", "0124");
+        assertThat(AadhaarMasker.mask(white(), p, Optional.empty(), Optional.of("0124"))).isPresent();
+        assertThat(AadhaarMasker.mask(white(), p, Optional.empty(), Optional.of("9999"))).isEmpty();
+        // A stray valid 4+8 pair elsewhere on the card does not prove it either.
+        assertThat(AadhaarMasker.mask(white(), line(0, 20, "2345", "67890124"), Optional.empty(),
+                Optional.of("5555"))).isEmpty();
+        assertThat(AadhaarMasker.mask(white(), line(0, 20, "234567890124"), Optional.empty(),
+                Optional.of("0124"))).isPresent();
     }
 }

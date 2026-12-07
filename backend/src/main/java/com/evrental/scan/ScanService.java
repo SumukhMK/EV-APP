@@ -315,18 +315,23 @@ public class ScanService {
      * Masks the exact image that was scanned: the masker needs OCR boxes in
      * its coordinates, so a scan the QR answered (no OCR yet) is read once
      * more here. Every failure gives no copy rather than an unmasked one.
+     *
+     * <p>A photo where no QR was found keeps nothing: an old-format QR holds
+     * the whole number, and one the finder missed would be stored readable.
+     * The number that proves the card must end in the last 4 digits the scan
+     * read, when it read them.
      */
     private MaskedCopy maskedCopy(FileRead read) {
         if (read.image() == null) {
             return MaskedCopy.not(MSG_COPY_PHOTOS_ONLY);
         }
-        if (!ocr.enabled()) {
+        if (read.qr().isEmpty() || !ocr.enabled()) {
             return MaskedCopy.not(MSG_COPY_NOT_MASKED);
         }
         try {
             OcrPage page = read.cardPage() != null ? read.cardPage() : ocr.read(read.image(), OcrMode.CARD);
             Optional<BufferedImage> masked = AadhaarMasker.mask(read.image(), page,
-                    read.qr().map(QrHit::region));
+                    read.qr().map(QrHit::region), Optional.ofNullable(last4(read.result())));
             if (masked.isEmpty()) {
                 return MaskedCopy.not(MSG_COPY_NOT_MASKED);
             }

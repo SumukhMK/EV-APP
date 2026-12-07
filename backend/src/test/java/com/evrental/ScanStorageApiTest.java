@@ -52,8 +52,21 @@ class ScanStorageApiTest extends ScanStorageTestBase {
     @Autowired
     private AadhaarCipher cipher;
 
-    /** A plain card, grey where the number is printed, so masking shows as black on grey. */
+    /**
+     * A card grey where the number is printed, so masking shows as black on
+     * grey, with a QR that is not an Aadhaar one: the finder sees a code, it
+     * decodes to nothing, and the scan reads the printed text. A copy is only
+     * kept when a QR was found, so the masker knows where it is.
+     */
     private static BufferedImage card() {
+        BufferedImage img = cardWithoutQr();
+        Graphics2D g = img.createGraphics();
+        g.drawImage(QrImages.qr("not an aadhaar code", 7), 500, 40, null);
+        g.dispose();
+        return img;
+    }
+
+    private static BufferedImage cardWithoutQr() {
         BufferedImage img = new BufferedImage(800, 500, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
         g.setColor(Color.WHITE);
@@ -182,6 +195,20 @@ class ScanStorageApiTest extends ScanStorageTestBase {
 
         ResultActions r = upload(STAFF_EMAIL, "card.png", QrImages.png(card()), "true")
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.warnings[?(@.code == 'COPY_NOT_KEPT')].message")
+                        .value("We couldn't hide the number, so no copy was kept."));
+
+        assertThat(objectKey(scanId(r))).isNull();
+        assertThat(keys()).isEmpty();
+    }
+
+    @Test
+    void noCopyIsKeptOfAPhotoWhereNoQrWasFound() throws Exception {
+        ScanAadhaarApiTest.OCR.set(() -> numberPage(G1, G2, G3));
+
+        ResultActions r = upload(STAFF_EMAIL, "card.png", QrImages.png(cardWithoutQr()), "true")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("OCR"))
                 .andExpect(jsonPath("$.warnings[?(@.code == 'COPY_NOT_KEPT')].message")
                         .value("We couldn't hide the number, so no copy was kept."));
 

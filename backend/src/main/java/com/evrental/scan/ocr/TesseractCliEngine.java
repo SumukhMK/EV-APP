@@ -35,7 +35,6 @@ public class TesseractCliEngine implements OcrEngine {
     private static final Logger log = LoggerFactory.getLogger(TesseractCliEngine.class);
 
     static final int MIN_HEIGHT = 1000;
-    static final int MIN_CONFIDENCE = 30;
     static final long WAIT_SECONDS = 10;
     static final long PROCESS_SECONDS = 20;
 
@@ -195,9 +194,10 @@ public class TesseractCliEngine implements OcrEngine {
 
     /**
      * Word rows (level 5) of Tesseract's TSV. Columns: level, page, block,
-     * paragraph, line, word, left, top, width, height, conf, text. Words under
-     * the confidence floor are dropped; a line index is one per (block,
-     * paragraph, line) in the order first seen.
+     * paragraph, line, word, left, top, width, height, conf, text. Every word
+     * is kept, however unsure: the masker must see a low-confidence number too,
+     * and {@link OcrPage#lines()} leaves such words out of the parsers' text. A
+     * line index is one per (block, paragraph, line) in the order first seen.
      */
     static OcrPage parseTsv(String tsv) {
         List<OcrWord> words = new ArrayList<>();
@@ -210,7 +210,7 @@ public class TesseractCliEngine implements OcrEngine {
             try {
                 int conf = (int) Math.round(Double.parseDouble(c[10]));
                 String text = c[11].strip();
-                if (conf < MIN_CONFIDENCE || text.isEmpty()) {
+                if (text.isEmpty()) {
                     continue;
                 }
                 int line = lineIndex.computeIfAbsent(c[1] + "." + c[2] + "." + c[3] + "." + c[4],

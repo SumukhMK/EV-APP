@@ -9,6 +9,7 @@ import java.time.Period;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -167,7 +168,7 @@ public final class AadhaarFieldMapper {
         if (g == null) {
             return null;
         }
-        return switch (g.trim().toUpperCase()) {
+        return switch (g.trim().toUpperCase(Locale.ROOT)) {
             case "M" -> "MALE";
             case "F" -> "FEMALE";
             case "T" -> "TRANSGENDER";

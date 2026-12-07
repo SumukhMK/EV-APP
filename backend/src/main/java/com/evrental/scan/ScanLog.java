@@ -121,9 +121,20 @@ public class ScanLog {
                 copy.tenantId(), copy.riderId(), copy.scanId(), actorId);
     }
 
-    public record ScanRow(ScanKind kind, String aadhaarLast4, boolean confirmed) {}
+    /** The last 4 digits stay out of {@code toString()}, like every other document value (C25). */
+    public record ScanRow(ScanKind kind, String aadhaarLast4, boolean confirmed) {
+        @Override
+        public String toString() {
+            return "ScanRow[kind=" + kind + ", confirmed=" + confirmed + "]";
+        }
+    }
 
     public record StoredCopy(UUID tenantId, UUID riderId, UUID scanId, String objectKey) {}
 
-    public record RiderRef(UUID id, String aadhaarEncrypted) {}
+    public record RiderRef(UUID id, String aadhaarEncrypted) {
+        @Override
+        public String toString() {
+            return "RiderRef[id=" + id + "]";
+        }
+    }
 }

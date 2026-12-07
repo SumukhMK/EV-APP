@@ -21,18 +21,27 @@ public final class AadhaarMasker {
     static final int PADDING = 4;
     /** Share of the QR's size added on every side: the decoded area can be tighter than the printed code. */
     static final double QR_PADDING = 0.15;
+    /**
+     * The least padding on each side of the QR: a region the finder gave as a
+     * point or a sliver would otherwise get almost none.
+     */
+    static final int QR_MIN_PADDING = 40;
 
     private AadhaarMasker() {
     }
 
     /**
      * @param img the caller's image; never modified
-     * @param page OCR words with boxes in {@code img}'s pixel coordinates
+     * @param page OCR words with boxes in {@code img}'s pixel coordinates,
+     *     every word however unsure
      * @param oldQrRegion where an old-format QR (holds the full number) was found
+     * @param last4 the last 4 digits the scan read (QR, OCR or PDF), when it
+     *     read them: only a number ending in them proves the card
      * @return a masked RGB copy, or empty when no valid number was found
      */
-    public static Optional<BufferedImage> mask(BufferedImage img, OcrPage page, Optional<Rectangle> oldQrRegion) {
-        List<Rectangle> boxes = numberBoxes(page);
+    public static Optional<BufferedImage> mask(BufferedImage img, OcrPage page, Optional<Rectangle> oldQrRegion,
+                                               Optional<String> last4) {
+        List<Rectangle> boxes = numberBoxes(page, last4);
         if (boxes.isEmpty()) {
             return Optional.empty();
         }
@@ -46,8 +55,9 @@ public final class AadhaarMasker {
             for (Rectangle r : boxes) {
                 paint(g, out, pad(r, PADDING, PADDING));
             }
-            oldQrRegion.ifPresent(r -> paint(g, out,
-                    pad(r, (int) Math.ceil(r.width * QR_PADDING), (int) Math.ceil(r.height * QR_PADDING))));
+            oldQrRegion.ifPresent(r -> paint(g, out, pad(r,
+                    Math.max(QR_MIN_PADDING, (int) Math.ceil(r.width * QR_PADDING)),
+                    Math.max(QR_MIN_PADDING, (int) Math.ceil(r.height * QR_PADDING)))));
         } finally {
             g.dispose();
         }
@@ -64,11 +74,17 @@ public final class AadhaarMasker {
      * <ul>
      * <li>three digit-like 4-char words on a line: the first two are masked;
      * <li>one digit-like 12-char word (digits glued): the whole word;
-     * <li>a 4+8 or 8+4 pair on a line: both words.
+     * <li>a 4+8 or 8+4 pair on a line: both words;
+     * <li>a 4+4 pair on a line that does not continue an earlier 4-char group
+     *     (a copy whose last group OCR lost): both words. A pair that does
+     *     continue one is the second and third group, already handled, and
+     *     its third group is the 4 digits that stay visible.
      * </ul>
-     * A glued form that passes the check also counts as the proof.
+     * A glued form that passes the check also counts as the proof. When the
+     * scan read the last 4 digits elsewhere, the proving number must end in
+     * them: a stray 12 digits pass the check about one time in ten.
      */
-    private static List<Rectangle> numberBoxes(OcrPage page) {
+    private static List<Rectangle> numberBoxes(OcrPage page, Optional<String> last4) {
         List<OcrWord> words = page.words();
         List<Rectangle> boxes = new ArrayList<>();
         boolean anyValid = false;
@@ -77,7 +93,7 @@ public final class AadhaarMasker {
             String ta = alnum(a.text());
             if (digitLike(ta, 12)) {
                 boxes.add(a.box());
-                anyValid |= AadhaarNumber.isValid(ta);
+                anyValid |= proves(ta, last4);
             }
             if (i + 1 < words.size() && words.get(i + 1).line() == a.line()) {
                 OcrWord b = words.get(i + 1);
@@ -85,7 +101,13 @@ public final class AadhaarMasker {
                 if ((digitLike(ta, 4) && digitLike(tb, 8)) || (digitLike(ta, 8) && digitLike(tb, 4))) {
                     boxes.add(a.box());
                     boxes.add(b.box());
-                    anyValid |= AadhaarNumber.isValid(ta + tb);
+                    anyValid |= proves(ta + tb, last4);
+                }
+                boolean continuesGroup = i > 0 && words.get(i - 1).line() == a.line()
+                        && digitLike(alnum(words.get(i - 1).text()), 4);
+                if (digitLike(ta, 4) && digitLike(tb, 4) && !continuesGroup) {
+                    boxes.add(a.box());
+                    boxes.add(b.box());
                 }
                 if (i + 2 < words.size() && words.get(i + 2).line() == a.line()) {
                     OcrWord c = words.get(i + 2);
@@ -93,12 +115,16 @@ public final class AadhaarMasker {
                     if (digitLike(ta, 4) && digitLike(tb, 4) && digitLike(tc, 4)) {
                         boxes.add(a.box());
                         boxes.add(b.box());
-                        anyValid |= AadhaarNumber.isValid(ta + tb + tc);
+                        anyValid |= proves(ta + tb + tc, last4);
                     }
                 }
             }
         }
         return anyValid ? boxes : List.of();
+    }
+
+    private static boolean proves(String number, Optional<String> last4) {
+        return AadhaarNumber.isValid(number) && last4.map(number::endsWith).orElse(true);
     }
 
     private static String alnum(String s) {

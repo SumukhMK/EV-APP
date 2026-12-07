@@ -22,4 +22,13 @@ public record EAadhaarText(
                         String aadhaarFull, String aadhaarLast4, boolean masked) {
         this(name, dateOfBirth, gender, address, aadhaarFull, aadhaarLast4, masked, false);
     }
+
+    /** Which fields were found, never what they say (C25). */
+    @Override
+    public String toString() {
+        return "EAadhaarText[name=" + (name != null) + ", dateOfBirth=" + (dateOfBirth != null)
+                + ", gender=" + (gender != null) + ", address=" + (address != null)
+                + ", aadhaarFull=" + (aadhaarFull != null) + ", aadhaarLast4=" + (aadhaarLast4 != null)
+                + ", masked=" + masked + ", dobYearOnly=" + dobYearOnly + "]";
+    }
 }

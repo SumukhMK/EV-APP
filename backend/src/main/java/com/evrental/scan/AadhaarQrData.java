@@ -41,4 +41,10 @@ public record AadhaarQrData(
      * treat them as proof.
      */
     public enum SignatureStatus { VERIFIED, NOT_VERIFIED, NOT_SIGNED }
+
+    /** Layout and signature only: every other component is the holder's data (C25). */
+    @Override
+    public String toString() {
+        return "AadhaarQrData[kind=" + kind + ", signature=" + signature + "]";
+    }
 }
