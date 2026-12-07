@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.evrental.scan.QrImages;
+import com.evrental.scan.ScanService;
 import com.evrental.scan.ocr.OcrBusyException;
 import com.evrental.scan.ocr.OcrMode;
 import java.util.List;
@@ -79,11 +80,12 @@ class ScanChassisApiTest extends ScanTestBase {
     }
 
     @Test
-    void deviceOcrIsMediumAndLogged() throws Exception {
+    void deviceOcrIsLowAndLogged() throws Exception {
         parse("{\"textLines\":[\"MD2A11CZ50WC12345\",\"short\"],\"deviceSource\":\"OCR\"}", null)
                 .andExpect(jsonPath("$.source").value("DEVICE_OCR"))
                 .andExpect(jsonPath("$.chassisCandidates.length()").value(1))
-                .andExpect(jsonPath("$.chassisCandidates[0].confidence").value("MEDIUM"));
+                .andExpect(jsonPath("$.chassisCandidates[0].confidence").value("LOW"))
+                .andExpect(jsonPath("$.fields.chassisNumber.confidence").value("LOW"));
         String kind = asTenant(TENANT, jdbc -> jdbc.queryForObject(
                 "SELECT kind || '/' || source FROM document_scans", String.class));
         assertThat(kind).isEqualTo("CHASSIS/DEVICE_OCR");
@@ -207,13 +209,31 @@ class ScanChassisApiTest extends ScanTestBase {
     }
 
     @Test
-    void aPdfIsRefused() throws Exception {
+    void aPdfIsRefusedWithAskForAPhoto() throws Exception {
         ScanAadhaarApiTest.OCR.set(() -> ScanAadhaarApiTest.page(List.of("MD2A11CZ5PWC12345")));
 
         mvc.perform(multipart("/api/v1/scans/chassis")
                         .file(new MockMultipartFile("file", "rc.pdf", "application/pdf", "%PDF-1.4\n".getBytes()))
                         .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL)))
-                .andExpect(status().isUnprocessableContent());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.details.code").value("PHOTO_ONLY"))
+                .andExpect(jsonPath("$.message").value("Upload a photo (JPG or PNG)."));
+        assertThat(ScanAadhaarApiTest.OCR_MODES).isEmpty();
+    }
+
+    @Test
+    void aPhotoOverTheCapIsRefusedAsTooLarge() throws Exception {
+        ScanAadhaarApiTest.OCR.set(() -> ScanAadhaarApiTest.page(List.of("MD2A11CZ5PWC12345")));
+        byte[] big = new byte[ScanService.MAX_IMAGE_BYTES + 1];
+        big[0] = (byte) 0xFF;
+        big[1] = (byte) 0xD8;
+        big[2] = (byte) 0xFF;
+
+        mvc.perform(multipart("/api/v1/scans/chassis")
+                        .file(new MockMultipartFile("file", "plate.jpg", "image/jpeg", big))
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.details.code").value("IMAGE_TOO_LARGE"));
     }
 
     @Test

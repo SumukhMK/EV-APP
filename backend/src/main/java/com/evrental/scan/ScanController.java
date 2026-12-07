@@ -55,7 +55,9 @@ public class ScanController {
             throws IOException, UnsupportedDocumentException, PdfPasswordException {
         JwtPrincipal principal = (JwtPrincipal) authentication.getPrincipal();
         boolean keep = keepCopy != null && "true".equalsIgnoreCase(keepCopy.trim());
-        return scans.scanAadhaarFile(file.getBytes(), password, keep, principal.tenantId(), principal.userId());
+        // The stream, not getBytes(): the bytes are read once a parse slot is held.
+        return scans.scanAadhaarFile(file::getInputStream, password, keep,
+                principal.tenantId(), principal.userId());
     }
 
     /**
@@ -93,7 +95,7 @@ public class ScanController {
                                   Authentication authentication)
             throws IOException, UnsupportedDocumentException {
         JwtPrincipal principal = (JwtPrincipal) authentication.getPrincipal();
-        return scans.scanChassisFile(file.getBytes(), model, principal.tenantId(), principal.userId());
+        return scans.scanChassisFile(file::getInputStream, model, principal.tenantId(), principal.userId());
     }
 
     /** Called once the pre-filled rider or vehicle is saved. */

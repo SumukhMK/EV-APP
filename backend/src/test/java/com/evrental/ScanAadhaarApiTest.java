@@ -375,6 +375,68 @@ class ScanAadhaarApiTest extends ScanTestBase {
                 .andExpect(jsonPath("$.field").value("file"));
     }
 
+    /**
+     * Two scans hold both slots (their OCR waits on a latch); a third waits
+     * out its few seconds and is told to come back, before its file is read.
+     */
+    @Test
+    void aThirdScanWhileTwoAreReadingIsAskedToRetryLater() throws Exception {
+        java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        OCR.set(() -> {
+            inside.countDown();
+            try {
+                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return page(List.of("smudge"));
+        });
+        byte[] png = QrImages.png(QrImages.noise(600, 400, 7));
+        String token = tokenFor(STAFF_EMAIL);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            List<java.util.concurrent.Future<Integer>> holders = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                holders.add(pool.submit(() -> mvc.perform(upload(token, "card.png", png, null))
+                        .andReturn().getResponse().getStatus()));
+            }
+            assertThat(inside.await(30, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+            mvc.perform(upload(token, "card.png", png, null))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.field").value("file"))
+                    .andExpect(jsonPath("$.message")
+                            .value("Other documents are being read right now. Try again in a moment."));
+
+            release.countDown();
+            for (java.util.concurrent.Future<Integer> h : holders) {
+                assertThat(h.get(30, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(200);
+            }
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void aPhotoOverTheCapIsRefusedAsTooLargeAndAnOversizedPdfAsAPdf() throws Exception {
+        byte[] jpeg = new byte[com.evrental.scan.ScanService.MAX_IMAGE_BYTES + 1];
+        jpeg[0] = (byte) 0xFF;
+        jpeg[1] = (byte) 0xD8;
+        jpeg[2] = (byte) 0xFF;
+        byte[] pdf = java.util.Arrays.copyOf("%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                4 * 1024 * 1024);
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "card.jpg", jpeg, null))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.details.code").value("IMAGE_TOO_LARGE"))
+                .andExpect(jsonPath("$.message").value("This image is too large. Use a normal phone photo."));
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "e.pdf", pdf, null))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.details.code").value("PDF_TOO_LARGE"));
+    }
+
     @Test
     void serviceManagerIsRefusedAndAnonymousIsNotSignedIn() throws Exception {
         byte[] png = QrImages.png(QrImages.noise(60, 40, 1));

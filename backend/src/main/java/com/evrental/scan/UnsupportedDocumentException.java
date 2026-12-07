@@ -16,6 +16,8 @@ public class UnsupportedDocumentException extends Exception {
     public static final String IMAGE_TOO_LARGE = "IMAGE_TOO_LARGE";
     /** A PDF far bigger than any e-Aadhaar; refused before it is parsed. */
     public static final String PDF_TOO_LARGE = "PDF_TOO_LARGE";
+    /** Not a JPEG or PNG where only a photo is read (the chassis plate or RC). */
+    public static final String PHOTO_ONLY = "PHOTO_ONLY";
     /** More pages than an e-Aadhaar has; refused before any text is read. */
     public static final String PDF_TOO_MANY_PAGES = "PDF_TOO_MANY_PAGES";
 

@@ -17,6 +17,11 @@ spring:
       # which is what the parser does.
       max-file-size: 10MB
       max-request-size: 12MB
+      # Parts up to this size stay in memory instead of a temp file. The
+      # Aadhaar scan takes photos up to 8 MB (ScanService.MAX_IMAGE_BYTES) and
+      # a rider's document must never land on disk, not even one about to be
+      # refused as too large, so the threshold is the whole file limit.
+      file-size-threshold: 10MB
 
   datasource:
     url: ${DB_URL}

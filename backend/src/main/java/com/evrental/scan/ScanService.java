@@ -16,8 +16,10 @@ import com.evrental.scan.ocr.OcrMode;
 import com.evrental.scan.ocr.OcrPage;
 import com.evrental.scan.store.DocumentStore;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -54,6 +56,26 @@ public class ScanService {
      */
     private static final Semaphore SLOTS = new Semaphore(2);
     private static final Duration SLOT_WAIT = Duration.ofSeconds(5);
+
+    /**
+     * The most an uploaded photo may weigh. A 12 MP phone JPEG is 3-6 MB; the
+     * multipart limit (10 MB, for the bulk import) is the outer bound, this
+     * the scan's own. A PDF is held to {@link PdfDocumentReader#MAX_PDF_BYTES}.
+     */
+    public static final int MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+    /**
+     * An upload's bytes, opened only once a parse slot is held, so a queue of
+     * waiting requests does not each hold a copy of its file in memory.
+     */
+    @FunctionalInterface
+    public interface Upload {
+        InputStream open() throws IOException;
+
+        static Upload of(byte[] bytes) {
+            return () -> new ByteArrayInputStream(bytes);
+        }
+    }
 
     private final AadhaarQrDecoder decoder;
     private final ScanLog log;
@@ -93,7 +115,8 @@ public class ScanService {
         long start = System.nanoTime();
         boolean ocr = req != null && "OCR".equals(req.deviceSource());
         ScanSource source = ocr ? ScanSource.DEVICE_OCR : ScanSource.NONE;
-        Confidence confidence = ocr ? Confidence.MEDIUM : Confidence.HIGH;
+        // Text a phone's recogniser read is OCR like any other: LOW, as for a device-read Aadhaar.
+        Confidence confidence = ocr ? Confidence.LOW : Confidence.HIGH;
         List<ChassisCandidate> candidates = new ArrayList<>();
         List<String> lines = req == null || req.textLines() == null ? List.of() : req.textLines();
         for (String line : lines) {
@@ -155,7 +178,17 @@ public class ScanService {
      * @param model the vehicle model on the form, for the maker-prefix check
      */
     public ScanResult scanChassisFile(byte[] bytes, String model, UUID tenantId, UUID userId)
-            throws UnsupportedDocumentException {
+            throws UnsupportedDocumentException, IOException {
+        return scanChassisFile(Upload.of(bytes), model, tenantId, userId);
+    }
+
+    /**
+     * As {@link #scanChassisFile(byte[], String, UUID, UUID)}, reading the
+     * upload only once a slot is held. Only photos: a PDF, or a file that is
+     * not a JPEG or PNG, is refused with {@code PHOTO_ONLY}.
+     */
+    public ScanResult scanChassisFile(Upload file, String model, UUID tenantId, UUID userId)
+            throws UnsupportedDocumentException, IOException {
         long start = System.nanoTime();
         if (!ocr.enabled()) {
             ScanResult off = new ScanResult(null, ScanKind.CHASSIS, ScanSource.NONE, null, Map.of(), List.of(),
@@ -165,10 +198,7 @@ public class ScanService {
         ScanResult r;
         acquire();
         try {
-            if (DocumentSniffer.sniff(bytes) == DocumentType.PDF) {
-                throw new UnsupportedDocumentException(UnsupportedDocumentException.UNSUPPORTED_FILE);
-            }
-            BufferedImage img = ImageLoader.load(bytes);
+            BufferedImage img = photoOnly(file);
             List<String> lines = ocr.read(img, OcrMode.CHASSIS).lines();
             List<ChassisCandidate> candidates = ChassisTextParser.candidates(lines);
             Optional<String> registration = Optional.empty();
@@ -193,6 +223,45 @@ public class ScanService {
             }
         }
         return logged(r, tenantId, userId, start);
+    }
+
+    /** The upload as an image; anything but a readable JPEG or PNG is {@code PHOTO_ONLY}. */
+    private static BufferedImage photoOnly(Upload file) throws UnsupportedDocumentException, IOException {
+        try {
+            byte[] bytes = readBounded(file, false);
+            if (DocumentSniffer.sniff(bytes) == DocumentType.PDF) {
+                throw new UnsupportedDocumentException(UnsupportedDocumentException.PHOTO_ONLY);
+            }
+            return ImageLoader.load(bytes);
+        } catch (UnsupportedDocumentException e) {
+            if (UnsupportedDocumentException.UNSUPPORTED_FILE.equals(e.code())) {
+                throw new UnsupportedDocumentException(UnsupportedDocumentException.PHOTO_ONLY);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * At most {@link #MAX_IMAGE_BYTES} of the upload. One byte more is read
+     * to tell "exactly the cap" from "over it"; an oversized file is named by
+     * what it starts as, so the refusal reads right for a PDF.
+     *
+     * @param pdfAllowed false where only photos are taken: an oversized PDF
+     *     is then {@code PHOTO_ONLY}, not "this PDF is too large"
+     */
+    static byte[] readBounded(Upload file, boolean pdfAllowed) throws UnsupportedDocumentException, IOException {
+        byte[] bytes;
+        try (InputStream in = file.open()) {
+            bytes = in.readNBytes(MAX_IMAGE_BYTES + 1);
+        }
+        if (bytes.length <= MAX_IMAGE_BYTES) {
+            return bytes;
+        }
+        if (DocumentSniffer.sniff(bytes) == DocumentType.PDF) {
+            throw new UnsupportedDocumentException(pdfAllowed
+                    ? UnsupportedDocumentException.PDF_TOO_LARGE : UnsupportedDocumentException.PHOTO_ONLY);
+        }
+        throw new UnsupportedDocumentException(UnsupportedDocumentException.IMAGE_TOO_LARGE);
     }
 
     private static ScanResult fromPhoto(List<ChassisCandidate> candidates, Optional<String> registration) {
@@ -281,7 +350,13 @@ public class ScanService {
      *     still answers and carries a {@code COPY_NOT_KEPT} warning instead.
      */
     public ScanResult scanAadhaarFile(byte[] bytes, String password, boolean keepCopy, UUID tenantId, UUID userId)
-            throws UnsupportedDocumentException, PdfPasswordException {
+            throws UnsupportedDocumentException, PdfPasswordException, IOException {
+        return scanAadhaarFile(Upload.of(bytes), password, keepCopy, tenantId, userId);
+    }
+
+    /** As the {@code byte[]} form, reading the upload only once a slot is held. */
+    public ScanResult scanAadhaarFile(Upload file, String password, boolean keepCopy, UUID tenantId, UUID userId)
+            throws UnsupportedDocumentException, PdfPasswordException, IOException {
         if (keepCopy && !store.enabled()) {
             throw new ValidationException("keepCopy", MSG_COPY_OFF);
         }
@@ -290,6 +365,7 @@ public class ScanService {
         acquire();
         try {
             long start = System.nanoTime();
+            byte[] bytes = readBounded(file, true);
             FileRead read = readFile(bytes, password == null || password.isBlank() ? null : password);
             if (keepCopy) {
                 copy = maskedCopy(read);

@@ -44,6 +44,7 @@ public class GlobalExceptionHandler {
             UnsupportedDocumentException.HEIC_NOT_SUPPORTED,
             "This photo is in HEIC format. Take it as JPEG, or upload a screenshot.",
             UnsupportedDocumentException.UNSUPPORTED_FILE, "Upload a JPG, PNG or PDF.",
+            UnsupportedDocumentException.PHOTO_ONLY, "Upload a photo (JPG or PNG).",
             UnsupportedDocumentException.IMAGE_TOO_LARGE, "This image is too large. Use a normal phone photo.",
             UnsupportedDocumentException.PDF_TOO_LARGE,
             "This PDF is too large. Upload the e-Aadhaar PDF downloaded from UIDAI.",

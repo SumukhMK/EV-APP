@@ -38,9 +38,14 @@ import tools.jackson.databind.ObjectMapper;
  * or {@code {"chassisNumber": "MD2A14AZ5NWL12345"}}. Field names are the ones in
  * {@link ScanFields}. Files without an expected file are ignored.
  *
+ * <p>The sample is scanned as a chassis plate or RC when its expected file has
+ * a {@code chassisNumber} or a {@code registrationNumber} key (either one), and
+ * as an Aadhaar card otherwise.
+ *
  * <h2>Output</h2>
- * Per field, how many samples hit and the rate. Values, expected or read, are
- * never printed: CI logs must not carry document content.
+ * Per field, how many samples hit and the rate, and how many samples could not
+ * be processed at all. Values, expected or read, are never printed, nor is any
+ * exception message: CI logs must not carry document content.
  */
 @EnabledIfEnvironmentVariable(named = "SCAN_SAMPLES_DIR", matches = ".+")
 class RealPhotoHarnessTest extends ScanTestBase {
@@ -60,6 +65,7 @@ class RealPhotoHarnessTest extends ScanTestBase {
         ObjectMapper json = new ObjectMapper();
         Map<String, int[]> hits = new TreeMap<>();
         int samples = 0;
+        int errors = 0;
         try (Stream<Path> files = Files.list(root)) {
             for (Path file : files.sorted().toList()) {
                 String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
@@ -73,37 +79,40 @@ class RealPhotoHarnessTest extends ScanTestBase {
                     continue;
                 }
                 samples++;
-                JsonNode expected = json.readTree(Files.readString(expectedFile));
-                Map<String, String> actual = scan(Files.readAllBytes(file), expected.has("chassisNumber"));
-                for (Map.Entry<String, JsonNode> e : expected.properties()) {
-                    int[] counts = hits.computeIfAbsent(e.getKey(), k -> new int[2]);
-                    counts[1]++;
-                    if (e.getValue().asString().equals(actual.get(e.getKey()))) {
-                        counts[0]++;
+                // One unreadable sample (bad JSON, unreadable file, a scan
+                // that throws) is counted, never printed, and the run goes on.
+                try {
+                    JsonNode expected = json.readTree(Files.readString(expectedFile));
+                    boolean chassis = expected.has("chassisNumber") || expected.has("registrationNumber");
+                    Map<String, String> actual = scan(Files.readAllBytes(file), chassis);
+                    for (Map.Entry<String, JsonNode> e : expected.properties()) {
+                        int[] counts = hits.computeIfAbsent(e.getKey(), k -> new int[2]);
+                        counts[1]++;
+                        if (e.getValue().asString().equals(actual.get(e.getKey()))) {
+                            counts[0]++;
+                        }
                     }
+                } catch (Exception e) {
+                    errors++;
                 }
             }
         }
-        System.out.println("Real-photo scan accuracy over " + samples + " samples");
+        System.out.println("Real-photo scan accuracy over " + samples + " samples (" + errors
+                + " could not be processed)");
         hits.forEach((field, c) -> System.out.printf(Locale.ROOT, "  %-18s %d/%d  %.0f%%%n",
                 field, c[0], c[1], 100.0 * c[0] / c[1]));
     }
 
     /**
      * Field name to the value the scanner read. A scan that throws counts as
-     * reading nothing; the message is not printed because it may name a file.
+     * a sample that could not be processed; its message is never printed.
      */
-    private Map<String, String> scan(byte[] bytes, boolean chassis) {
+    private Map<String, String> scan(byte[] bytes, boolean chassis) throws Exception {
         UUID user = superAdmin(jdbc -> jdbc.queryForObject(
                 "SELECT id FROM users WHERE email = ?", UUID.class, ADMIN_EMAIL));
-        ScanResult r;
-        try {
-            r = chassis
-                    ? scans.scanChassisFile(bytes, null, TENANT, user)
-                    : scans.scanAadhaarFile(bytes, null, false, TENANT, user);
-        } catch (Exception e) {
-            return Map.of();
-        }
+        ScanResult r = chassis
+                ? scans.scanChassisFile(bytes, null, TENANT, user)
+                : scans.scanAadhaarFile(bytes, null, false, TENANT, user);
         Map<String, String> out = new TreeMap<>();
         r.fields().forEach((k, f) -> out.put(k, f.value()));
         if (chassis && !r.chassisCandidates().isEmpty()) {
