@@ -146,6 +146,9 @@ public class TesseractCliEngine implements OcrEngine {
         BufferedImage gray = new BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY);
         var g = gray.createGraphics();
         try {
+            // The gray canvas starts black; a transparent PNG would otherwise become black text on black.
+            g.setColor(java.awt.Color.WHITE);
+            g.fillRect(0, 0, w, h);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             g.drawImage(img, 0, 0, w, h, null);
         } finally {

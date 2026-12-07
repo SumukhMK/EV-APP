@@ -92,7 +92,7 @@ public final class EAadhaarTextParser {
      * print the regional-script name first, so non-Latin lines are skipped; the
      * "Government of India" banner and care-of lines are never a name.
      */
-    private static String lineBefore(String t, int pos) {
+    static String lineBefore(String t, int pos) {
         int end = t.lastIndexOf('\n', pos - 1);
         int guard = 0;
         while (end > 0 && guard++ < 6) {

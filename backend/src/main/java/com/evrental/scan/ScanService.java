@@ -11,6 +11,8 @@ import com.evrental.scan.ScanResult.ScanWarning;
 import com.evrental.scan.AadhaarQrData.QrKind;
 import com.evrental.scan.QrFinder.QrHit;
 import com.evrental.scan.ScanResult.ScanField;
+import com.evrental.scan.ocr.OcrEngine;
+import com.evrental.scan.ocr.OcrMode;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -48,9 +50,11 @@ public class ScanService {
     private final BillingClock clock;
     private final AadhaarCipher cipher;
     private final ChassisMakerCheck makerCheck;
+    private final OcrEngine ocr;
 
     public ScanService(SecureQrVerifier verifier, ScanLog log, BillingClock clock,
-                       AadhaarCipher cipher, ChassisMakerCheck makerCheck) {
+                       AadhaarCipher cipher, ChassisMakerCheck makerCheck, OcrEngine ocr) {
+        this.ocr = ocr;
         this.decoder = new AadhaarQrDecoder(verifier);
         this.log = log;
         this.clock = clock;
@@ -166,17 +170,26 @@ public class ScanService {
         }
     }
 
+    /** A card has a few dozen printed lines; more than this is not a card. */
+    private static final int MAX_TEXT_LINES = 100;
+    private static final int MAX_LINE_CHARS = 300;
+
     /**
-     * Phase 1 reads only the QR text. Printed lines need the text parser the
-     * OCR phase adds, so until then they come back as "no QR found".
+     * The QR text a phone decoded, or else the lines its text recogniser read
+     * off the card. Lines are bounded before parsing; nothing readable in them
+     * comes back as "no QR found".
      */
     public ScanResult parseAadhaar(ParseRequest req, UUID tenantId, UUID userId) {
         long start = System.nanoTime();
         ScanResult r;
-        if (req == null || req.qrText() == null || req.qrText().isBlank()) {
-            r = AadhaarFieldMapper.none("QR_NOT_FOUND");
-        } else {
+        if (req != null && req.qrText() != null && !req.qrText().isBlank()) {
             r = fromQr(req.qrText(), ScanSource.DEVICE_QR);
+        } else if (req != null && req.textLines() != null && !req.textLines().isEmpty()) {
+            List<String> lines = req.textLines().stream().filter(l -> l != null).limit(MAX_TEXT_LINES)
+                    .map(l -> l.length() > MAX_LINE_CHARS ? l.substring(0, MAX_LINE_CHARS) : l).toList();
+            r = fromCardLines(lines, ScanSource.DEVICE_OCR).orElseGet(() -> AadhaarFieldMapper.none("QR_NOT_FOUND"));
+        } else {
+            r = AadhaarFieldMapper.none("QR_NOT_FOUND");
         }
         return logged(r, tenantId, userId, start);
     }
@@ -187,8 +200,20 @@ public class ScanService {
         if (type == DocumentType.PDF) {
             return readPdf(bytes, password);
         }
-        Optional<QrHit> hit = findQr(ImageLoader.load(bytes));
-        return hit.isEmpty() ? AadhaarFieldMapper.none("QR_NOT_FOUND") : fromQr(hit.get().text(), null);
+        BufferedImage img = ImageLoader.load(bytes);
+        Optional<QrHit> hit = findQr(img);
+        ScanResult qr = hit.isEmpty() ? AadhaarFieldMapper.none("QR_NOT_FOUND") : fromQr(hit.get().text(), null);
+        if (qr.source() != ScanSource.NONE || !ocr.enabled()) {
+            return qr;
+        }
+        // No QR, or one that would not decode: read the printed text instead.
+        return fromCardLines(ocr.read(img, OcrMode.CARD).lines(), ScanSource.OCR).orElse(qr);
+    }
+
+    /** Empty when the lines held nothing a card would print. */
+    private Optional<ScanResult> fromCardLines(List<String> lines, ScanSource source) {
+        ScanResult r = AadhaarFieldMapper.fromCardText(AadhaarCardTextParser.parse(lines), source, today());
+        return r.fields().isEmpty() ? Optional.empty() : Optional.of(r);
     }
 
     /**

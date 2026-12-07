@@ -12,6 +12,15 @@ import com.evrental.scan.PdfFixtures;
 import com.evrental.scan.QrImages;
 import com.evrental.scan.SecureQrFixtures;
 import com.evrental.scan.SecureQrVerifier;
+import com.evrental.scan.ocr.OcrBusyException;
+import com.evrental.scan.ocr.OcrEngine;
+import com.evrental.scan.ocr.OcrMode;
+import com.evrental.scan.ocr.OcrPage;
+import com.evrental.scan.ocr.OcrWord;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import org.junit.jupiter.api.AfterEach;
 import java.security.KeyPair;
 import java.util.List;
 import java.util.Map;
@@ -47,8 +56,40 @@ class ScanAadhaarApiTest extends ScanTestBase {
      */
     private static final AtomicReference<Boolean> TX_DURING_PARSE = new AtomicReference<>();
 
+    /** What the stub OCR engine does; null means OCR is off, as in a default deployment. */
+    private static final AtomicReference<java.util.function.Supplier<OcrPage>> OCR = new AtomicReference<>();
+
+    private static OcrPage page(List<String> lines) {
+        List<OcrWord> words = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            words.add(new OcrWord(lines.get(i), 90, new Rectangle(0, i * 10, 10, 10), i));
+        }
+        return new OcrPage(words);
+    }
+
+    @AfterEach
+    void ocrOff() {
+        OCR.set(null);
+    }
+
     @TestConfiguration
     static class FixtureKey {
+        @Bean
+        @Primary
+        OcrEngine stubOcr() {
+            return new OcrEngine() {
+                @Override
+                public boolean enabled() {
+                    return OCR.get() != null;
+                }
+
+                @Override
+                public OcrPage read(BufferedImage img, OcrMode mode) {
+                    return OCR.get().get();
+                }
+            };
+        }
+
         @Bean
         @Primary
         SecureQrVerifier fixtureVerifier() {
@@ -245,7 +286,7 @@ class ScanAadhaarApiTest extends ScanTestBase {
     }
 
     @Test
-    void parseWithOnlyTextLinesFindsNothingYet() throws Exception {
+    void parseWithTextLinesNothingReadableFindsNothing() throws Exception {
         mvc.perform(post("/api/v1/scans/aadhaar/parse")
                         .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -253,6 +294,71 @@ class ScanAadhaarApiTest extends ScanTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.source").value("NONE"))
                 .andExpect(jsonPath("$.warnings[0].code").value("QR_NOT_FOUND"));
+    }
+
+    @Test
+    void parseTakesCardLinesReadOnTheDevice() throws Exception {
+        String body = new ObjectMapper().writeValueAsString(Map.of("deviceSource", "OCR", "textLines",
+                CARD_LINES));
+
+        mvc.perform(post("/api/v1/scans/aadhaar/parse")
+                        .header("Authorization", "Bearer " + tokenFor(STAFF_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("DEVICE_OCR"))
+                .andExpect(jsonPath("$.fields.name.value").value("Ravi Kumar"))
+                .andExpect(jsonPath("$.fields.name.confidence").value("LOW"))
+                .andExpect(jsonPath("$.fields.aadhaarNumber.value").value("234567890124"))
+                .andExpect(jsonPath("$.fields.aadhaarNumber.source").value("DEVICE_OCR"))
+                .andExpect(jsonPath("$.warnings[0].code").value("READ_FROM_PHOTO"));
+    }
+
+    private static final List<String> CARD_LINES = List.of(
+            "Government of India", "Ravi Kumar", "DOB: 15/03/1994", "MALE", "2345 6789 0124");
+
+    @Test
+    void aPhotoWithNoQrIsReadByOcrAtLowConfidence() throws Exception {
+        OCR.set(() -> page(CARD_LINES));
+        byte[] png = QrImages.png(QrImages.noise(600, 400, 7));
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "card.png", png, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("OCR"))
+                .andExpect(jsonPath("$.signature").doesNotExist())
+                .andExpect(jsonPath("$.fields.name.value").value("Ravi Kumar"))
+                .andExpect(jsonPath("$.fields.name.confidence").value("LOW"))
+                .andExpect(jsonPath("$.fields.dateOfBirth.value").value("1994-03-15"))
+                .andExpect(jsonPath("$.fields.dateOfBirth.confidence").value("LOW"))
+                .andExpect(jsonPath("$.fields.gender.value").value("MALE"))
+                .andExpect(jsonPath("$.fields.aadhaarNumber.value").value("234567890124"))
+                .andExpect(jsonPath("$.fields.aadhaarNumber.confidence").value("LOW"))
+                .andExpect(jsonPath("$.fields.aadhaarNumber.source").value("OCR"))
+                .andExpect(jsonPath("$.warnings[?(@.code=='READ_FROM_PHOTO')].message")
+                        .value("Read from the photo \u2014 check every field."));
+    }
+
+    @Test
+    void ocrFindingNothingKeepsTheNoQrWarning() throws Exception {
+        OCR.set(() -> page(List.of("smudge")));
+        byte[] png = QrImages.png(QrImages.noise(600, 400, 7));
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "card.png", png, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("NONE"))
+                .andExpect(jsonPath("$.warnings[0].code").value("QR_NOT_FOUND"));
+    }
+
+    @Test
+    void aBusyOcrEngineIsAskedToRetryLater() throws Exception {
+        OCR.set(() -> {
+            throw new OcrBusyException();
+        });
+        byte[] png = QrImages.png(QrImages.noise(600, 400, 7));
+
+        mvc.perform(upload(tokenFor(STAFF_EMAIL), "card.png", png, null))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.field").value("file"));
     }
 
     @Test

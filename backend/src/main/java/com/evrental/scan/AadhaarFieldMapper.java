@@ -27,6 +27,7 @@ public final class AadhaarFieldMapper {
     private static final String MSG_AGE = "Age is under 18 or over 70 — check the date of birth.";
     private static final String MSG_NO_QR = "No QR code found. Try a sharper photo with the QR filling the frame, or type the details.";
     private static final String MSG_UNSUPPORTED = "This QR version isn't supported yet. Type the details.";
+    private static final String MSG_FROM_PHOTO = "Read from the photo — check every field.";
     private static final String MSG_MISMATCH = "The number doesn't match the QR's last 4 digits.";
 
     private static final String MSG_NOT_AADHAAR = "This QR code isn't from an Aadhaar card. Scan the QR on the Aadhaar.";
@@ -78,6 +79,29 @@ public final class AadhaarFieldMapper {
         } else if (!isBlank(t.aadhaarLast4())) {
             put(f, "aadhaarLast4", t.aadhaarLast4(), Confidence.HIGH, s);
         }
+        return new ScanResult(null, ScanKind.AADHAAR, s, null, f, List.of(), w);
+    }
+
+    /**
+     * Text read from a photo, by the server's OCR or a phone's: every field is a
+     * guess, so every field is LOW and the clerk is told to check them all.
+     */
+    public static ScanResult fromCardText(EAadhaarText t, ScanSource s, LocalDate today) {
+        Map<String, ScanField> f = new LinkedHashMap<>();
+        List<ScanWarning> w = new ArrayList<>();
+        put(f, "name", t.name(), Confidence.LOW, s);
+        if (t.dateOfBirth() != null) {
+            put(f, "dateOfBirth", t.dateOfBirth().toString(), Confidence.LOW, s);
+            ageWarning(t.dateOfBirth(), today, w);
+        }
+        put(f, "gender", t.gender(), Confidence.LOW, s);
+        put(f, "permanentAddress", cut(t.address()), Confidence.LOW, s);
+        if (!isBlank(t.aadhaarFull())) {
+            put(f, "aadhaarNumber", t.aadhaarFull(), Confidence.LOW, s);
+        } else if (!isBlank(t.aadhaarLast4())) {
+            put(f, "aadhaarLast4", t.aadhaarLast4(), Confidence.LOW, s);
+        }
+        w.add(new ScanWarning("READ_FROM_PHOTO", null, MSG_FROM_PHOTO));
         return new ScanResult(null, ScanKind.AADHAAR, s, null, f, List.of(), w);
     }
 
