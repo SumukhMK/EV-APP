@@ -24,7 +24,14 @@ function aadhaarFixture(): ScanResult {
       aadhaarLast4: { value: '0124', ...f },
     },
     chassisCandidates: [],
-    warnings: [],
+    // The server adds this whenever the QR carries only the last 4 digits.
+    warnings: [
+      {
+        code: 'AADHAAR_NUMBER_NOT_IN_QR',
+        field: 'aadhaarNumber',
+        message: 'The QR only holds the last 4 digits. Type the full number.',
+      },
+    ],
   };
 }
 

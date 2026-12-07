@@ -1,0 +1,254 @@
+import { useRef, useState, type DragEvent } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { scanAadhaarFile } from '../../../lib/api/scans';
+import { ApiError } from '../../../lib/api/client';
+import { shrinkImage } from '../../../lib/image/shrinkImage';
+import { shakeStyles } from '../../../hooks/useShakeValidation';
+import { ScanBadge } from '../../../components/ScanBadge';
+import { accent, neutral } from '../../../theme/tokens';
+import {
+  PDF_PASSWORD_REQUIRED,
+  PDF_PASSWORD_WRONG,
+  type ScanFieldKey,
+  type ScanResult,
+} from '../../../types/scan';
+
+const ACCEPT = 'image/jpeg,image/png,application/pdf';
+
+const FIELD_LABEL: Partial<Record<ScanFieldKey, string>> = {
+  name: 'Name',
+  dateOfBirth: 'Date of birth',
+  gender: 'Gender',
+  permanentAddress: 'Address',
+  aadhaarNumber: 'Aadhaar number',
+  aadhaarLast4: 'Aadhaar (last 4)',
+};
+
+type Phase =
+  | { kind: 'pick' }
+  | { kind: 'scanning' }
+  | { kind: 'password'; message: string; wrong: boolean }
+  | { kind: 'result'; result: ScanResult };
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  /** Called with the scan when the operator accepts it; the dialog closes itself after. */
+  onApply: (result: ScanResult) => void;
+}
+
+/**
+ * Reads an e-Aadhaar PDF or a photo of the card's QR and shows what it found
+ * before anything touches the form. Loaded lazily from RiderIdentityStep, so
+ * none of this is in the onboarding screen until someone asks to scan.
+ */
+export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
+  const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
+  const [file, setFile] = useState<File | null>(null);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  const reset = () => {
+    setPhase({ kind: 'pick' });
+    setFile(null);
+    setPassword('');
+    setError(null);
+  };
+
+  const close = () => {
+    reset();
+    onClose();
+  };
+
+  const scan = async (picked: File, pdfPassword?: string) => {
+    setError(null);
+    setPhase({ kind: 'scanning' });
+    try {
+      const upload = await shrinkImage(picked);
+      const result = await scanAadhaarFile(upload, pdfPassword);
+      setPhase({ kind: 'result', result });
+    } catch (e) {
+      const code = e instanceof ApiError ? e.details?.code : undefined;
+      if (e instanceof ApiError && (code === PDF_PASSWORD_REQUIRED || code === PDF_PASSWORD_WRONG)) {
+        setPassword('');
+        setPhase({ kind: 'password', message: e.message, wrong: code === PDF_PASSWORD_WRONG });
+        setTimeout(() => passwordRef.current?.focus(), 0);
+        return;
+      }
+      setPhase({ kind: 'pick' });
+      if (e instanceof ApiError && e.status === 503) setError('Busy, try again in a minute');
+      else setError(e instanceof Error ? e.message : 'Could not read the card');
+    }
+  };
+
+  const pick = (picked: File | undefined) => {
+    if (!picked) return;
+    setFile(picked);
+    void scan(picked);
+  };
+
+  const submitPassword = () => {
+    if (!password.trim() || !file) {
+      const input = passwordRef.current;
+      const el = input?.closest('.MuiFormControl-root');
+      el?.classList.add('shake-field');
+      setTimeout(() => el?.classList.remove('shake-field'), 600);
+      input?.focus();
+      return;
+    }
+    void scan(file, password);
+  };
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    pick(e.dataTransfer.files[0]);
+  };
+
+  return (
+    <Dialog open={open} onClose={close} maxWidth="sm" fullWidth>
+      <DialogTitle sx={{ fontSize: 16 }}>Scan Aadhaar</DialogTitle>
+      <DialogContent sx={shakeStyles}>
+        {error && (
+          <Alert severity="error" variant="outlined" sx={{ mb: 4 }}>
+            {error}
+          </Alert>
+        )}
+
+        {phase.kind === 'pick' && (
+          <Box
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={onDrop}
+            sx={{
+              border: `1px dashed ${dragging ? accent[400] : neutral[700]}`,
+              background: dragging ? accent[900] : undefined,
+              borderRadius: 2,
+              p: { xs: 5, sm: 7 },
+              textAlign: 'center',
+            }}
+          >
+            <Typography sx={{ fontSize: 15 }}>Drop the e-Aadhaar PDF or a photo of the card</Typography>
+            <Typography sx={{ fontSize: 13, color: 'grey.500', mt: 2, mb: 4 }}>
+              The QR on the card is read first; a photo works if the QR is sharp.
+            </Typography>
+            <Button variant="contained" component="label">
+              Choose file or take photo
+              <input
+                hidden
+                type="file"
+                accept={ACCEPT}
+                capture="environment"
+                aria-label="Aadhaar file"
+                onChange={(e) => {
+                  pick(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </Button>
+          </Box>
+        )}
+
+        {phase.kind === 'scanning' && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, py: 5 }}>
+            <CircularProgress size={20} />
+            <Typography sx={{ fontSize: 14 }}>Reading the card…</Typography>
+          </Box>
+        )}
+
+        {phase.kind === 'password' && (
+          <Box
+            component="form"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitPassword();
+            }}
+            sx={{ display: 'grid', gap: 3, pt: 2 }}
+          >
+            <TextField
+              label="PDF password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              inputRef={passwordRef}
+              error={phase.wrong}
+              helperText={phase.message}
+              autoComplete="off"
+            />
+          </Box>
+        )}
+
+        {phase.kind === 'result' && <ScanSummary result={phase.result} />}
+      </DialogContent>
+      <DialogActions>
+        <Button color="inherit" onClick={close}>
+          Cancel
+        </Button>
+        {phase.kind === 'password' && <Button onClick={submitPassword}>Open PDF</Button>}
+        {phase.kind === 'result' && (
+          <>
+            <Button color="inherit" onClick={reset}>
+              Scan another
+            </Button>
+            <Button
+              variant="contained"
+              onClick={() => {
+                onApply(phase.result);
+                close();
+              }}
+            >
+              Use these details
+            </Button>
+          </>
+        )}
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function ScanSummary({ result }: { result: ScanResult }) {
+  const rows = (Object.keys(FIELD_LABEL) as ScanFieldKey[]).filter((k) => result.fields[k]);
+  return (
+    <Box sx={{ display: 'grid', gap: 4 }}>
+      {rows.length === 0 && <Typography sx={{ fontSize: 14 }}>Nothing could be read from this file.</Typography>}
+      <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: 2, columnGap: 4, m: 0 }}>
+        {rows.map((key) => {
+          const field = result.fields[key]!;
+          return (
+            <Box key={key} sx={{ display: 'contents' }}>
+              <Typography component="dt" sx={{ fontSize: 13, color: 'grey.500' }}>
+                {FIELD_LABEL[key]}
+              </Typography>
+              <Box component="dd" sx={{ m: 0, display: 'flex', gap: 2, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                <Typography component="span" sx={{ fontSize: 14 }}>
+                  {field.value}
+                </Typography>
+                <ScanBadge field={field} />
+              </Box>
+            </Box>
+          );
+        })}
+      </Box>
+      {result.warnings.map((w) => (
+        <Alert key={w.code} severity="warning" variant="outlined">
+          {w.message}
+        </Alert>
+      ))}
+    </Box>
+  );
+}
