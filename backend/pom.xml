@@ -38,6 +38,7 @@
     <poi.version>5.4.1</poi.version>
     <commons-csv.version>1.14.1</commons-csv.version>
     <zxing.version>3.5.4</zxing.version>
+    <pdfbox.version>3.0.8</pdfbox.version>
   </properties>
 
   <dependencyManagement>
@@ -137,6 +138,15 @@
       <groupId>com.google.zxing</groupId>
       <artifactId>javase</artifactId>
       <version>${zxing.version}</version>
+    </dependency>
+    <!-- The e-Aadhaar download is a PDF, usually locked with a password built
+         from the holder's name and birth year. PDFBox opens it, pulls the text
+         layer and the embedded QR image, and can render a page when the QR was
+         flattened into the page content. -->
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>${pdfbox.version}</version>
     </dependency>
     <!-- Phone photos arrive rotated: the sensor is fixed and the camera writes
          the turn into an EXIF orientation tag. ImageIO ignores it, so a card
