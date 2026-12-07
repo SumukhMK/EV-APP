@@ -40,8 +40,8 @@ The page also lists `uidai_prod_cdup.cer` under Secure QR Code (expired
 3. Drop it in this folder under UIDAI's own file name, add a row to the table,
    and redeploy. Keep the older files.
 
-A file here that is not a certificate stops the app at startup, naming the
-file, rather than being skipped silently.
+A file here that is not a certificate makes `fromClasspath()` throw an
+`IllegalStateException` naming the file, rather than being skipped silently.
 
 Tests never depend on these files: the fixtures sign with a freshly generated
 key that none of these certificates match.

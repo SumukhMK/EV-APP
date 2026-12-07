@@ -57,6 +57,7 @@ public class AadhaarQrDecoder {
 
     private static final byte DELIMITER = (byte) 0xFF;
     private static final String OLD_XML_ROOT = "PrintLetterBarcodeData";
+    private static final String MALFORMED_PROLOG = "</?xml";
     private static final List<DateTimeFormatter> DOB_FORMATS = List.of(
             strict("dd-MM-uuuu"), strict("dd/MM/uuuu"), strict("uuuu-MM-dd"));
 
@@ -73,6 +74,10 @@ public class AadhaarQrDecoder {
         String text = qrText.strip();
         if (text.length() > MAX_TEXT_CHARS) {
             throw new QrDecodeException(QrDecodeException.QR_TOO_LARGE);
+        }
+        if (text.startsWith(MALFORMED_PROLOG)) {
+            // Some old cards were printed with "</?xml" for "<?xml"; the rest is fine.
+            text = "<?xml" + text.substring(MALFORMED_PROLOG.length());
         }
         if (text.startsWith("<")) {
             return decodeOldXml(text);

@@ -107,8 +107,20 @@ class AadhaarQrDecoderTest {
         assertThat(d.name()).isEqualTo("Ravi Kumar");
         assertThat(d.gender()).isEqualTo("M");
         assertThat(d.landmark()).isEqualTo("Near Water Tank");
-        assertThat(d.postOffice()).isEqualTo("Hebbal");
+        assertThat(d.postOffice()).isEqualTo("RT Nagar PO");
+        assertThat(d.location()).isEqualTo("Hebbal Layout");
         assertThat(d.pincode()).isEqualTo("560027");
+    }
+
+    @Test
+    void oldXmlWithMalformedPrologDecodes() throws Exception {
+        String printed = SecureQrFixtures.oldXml("234567890124").replaceFirst("^<\\?xml", "</?xml");
+        assertThat(printed).startsWith("</?xml");
+
+        AadhaarQrData d = decoder.decode(printed);
+
+        assertThat(d.kind()).isEqualTo(QrKind.OLD_XML);
+        assertThat(d.aadhaarLast4()).isEqualTo("0124");
     }
 
     @Test
@@ -164,9 +176,14 @@ class AadhaarQrDecoderTest {
         assertThat(d.gender()).isEqualTo("M");
         assertThat(d.careOf()).isEqualTo("S/O Suresh Kumar");
         assertThat(d.district()).isEqualTo("Bengaluru Urban");
+        assertThat(d.landmark()).isEqualTo("Near Water Tank");
         assertThat(d.house()).isEqualTo("12/3");
-        assertThat(d.state()).isEqualTo("Karnataka");
+        assertThat(d.location()).isEqualTo("Hebbal Layout");
         assertThat(d.pincode()).isEqualTo("560027");
+        assertThat(d.postOffice()).isEqualTo("RT Nagar PO");
+        assertThat(d.state()).isEqualTo("Karnataka");
+        assertThat(d.street()).isEqualTo("4th Cross");
+        assertThat(d.subDistrict()).isEqualTo("Bengaluru North");
         assertThat(d.vtc()).isEqualTo(SecureQrFixtures.VTC);
         assertThat(d.aadhaarLast4()).isEqualTo("0124");
         assertThat(d.aadhaarFull()).isNull();

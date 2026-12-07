@@ -53,7 +53,8 @@ final class SecureQrFixtures {
         fields.addAll(List.of(
                 String.valueOf(indicator), REFERENCE_ID, NAME, DOB, "M",
                 "S/O Suresh Kumar", "Bengaluru Urban", "Near Water Tank", "12/3",
-                "Hebbal", PINCODE, "Hebbal", "Karnataka", "4th Cross", "Bengaluru North", VTC));
+                "Hebbal Layout", PINCODE, "RT Nagar PO", "Karnataka", "4th Cross",
+                "Bengaluru North", VTC));
         if (version != null) {
             fields.add("9876");
         }
@@ -131,7 +132,7 @@ final class SecureQrFixtures {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
                 + "<PrintLetterBarcodeData uid=\"" + uid + "\" name=\"" + NAME + "\" gender=\"M\""
                 + " yob=\"1994\" co=\"S/O Suresh Kumar\" house=\"12/3\" street=\"4th Cross\""
-                + " lm=\"Near Water Tank\" loc=\"Hebbal\" vtc=\"" + VTC + "\" po=\"Hebbal\""
+                + " lm=\"Near Water Tank\" loc=\"Hebbal Layout\" vtc=\"" + VTC + "\" po=\"RT Nagar PO\""
                 + " dist=\"Bengaluru Urban\" subdist=\"Bengaluru North\" state=\"Karnataka\""
                 + " pc=\"" + PINCODE + "\" dob=\"15/03/1994\"/>";
     }
