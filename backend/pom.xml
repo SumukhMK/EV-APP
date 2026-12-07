@@ -138,6 +138,15 @@
       <artifactId>javase</artifactId>
       <version>${zxing.version}</version>
     </dependency>
+    <!-- Phone photos arrive rotated: the sensor is fixed and the camera writes
+         the turn into an EXIF orientation tag. ImageIO ignores it, so a card
+         shot in portrait would reach the QR reader on its side. This library
+         only reads the tag; the rotation is ours. -->
+    <dependency>
+      <groupId>com.drewnoakes</groupId>
+      <artifactId>metadata-extractor</artifactId>
+      <version>2.19.0</version>
+    </dependency>
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
