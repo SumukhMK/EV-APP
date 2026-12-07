@@ -1,4 +1,4 @@
-import type { Capabilities, Confidence, ConfirmScanBody, ScanResult } from '../../types';
+import type { AadhaarCopyLink, Capabilities, Confidence, ConfirmScanBody, ScanResult } from '../../types';
 import { checkChassis } from '../idnumbers';
 import { ApiError, delay } from './client';
 
@@ -48,7 +48,10 @@ function chassisFixture(value: string, source: ScanResult['source'], confidence:
   };
 }
 
-export async function scanAadhaarFile(file: File, password?: string): Promise<ScanResult> {
+/** Set once a photo is scanned with keepCopy, so the demo can then "view" a copy. */
+let copyKept = false;
+
+export async function scanAadhaarFile(file: File, password?: string, keepCopy?: boolean): Promise<ScanResult> {
   if (file.name.toLowerCase().includes('locked') && password !== LOCKED_PASSWORD) {
     const code = password ? 'PDF_PASSWORD_WRONG' : 'PDF_PASSWORD_REQUIRED';
     const message = password ? "That password didn't open the PDF." : LOCKED_MESSAGE;
@@ -56,7 +59,27 @@ export async function scanAadhaarFile(file: File, password?: string): Promise<Sc
     await delay(undefined);
     throw new ApiError(message, 422, 'password', { code });
   }
-  return delay(aadhaarFixture());
+  const result = aadhaarFixture();
+  if (keepCopy) {
+    if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+      result.warnings.push({
+        code: 'COPY_NOT_KEPT',
+        field: null,
+        message: 'Copies are kept only for photos of the card.',
+      });
+    } else {
+      copyKept = true;
+    }
+  }
+  return delay(result);
+}
+
+export async function getAadhaarCopyUrl(_riderId: string): Promise<AadhaarCopyLink> {
+  if (!copyKept) {
+    await delay(undefined);
+    throw new ApiError('No copy is kept for this rider.', 404);
+  }
+  return delay({ url: 'about:blank#aadhaar-copy-demo', expiresInSeconds: 300 });
 }
 
 export function parseChassis(lines: string[], _model?: string, deviceSource?: 'OCR'): Promise<ScanResult> {
@@ -97,5 +120,5 @@ export function confirmScan(_scanId: string, _body: ConfirmScanBody): Promise<vo
 }
 
 export function getScanCapabilities(): Promise<Capabilities> {
-  return delay({ ocr: true, storage: false });
+  return delay({ ocr: true, storage: true });
 }

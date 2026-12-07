@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { onboardRider } from '../../lib/api/riders';
-import { confirmScan } from '../../lib/api/scans';
+import { confirmScan, getScanCapabilities, scanAadhaarFile } from '../../lib/api/scans';
 import type { Rider } from '../../types';
 import { OnboardRider } from './OnboardRider';
 import onboardSource from './OnboardRider.tsx?raw';
@@ -15,7 +15,12 @@ vi.mock('../../lib/api/riders', () => ({ onboardRider: vi.fn() }));
 // The real mock scans module, with confirmScan observable.
 vi.mock('../../lib/api/scans', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/api/scans')>();
-  return { ...actual, confirmScan: vi.fn(() => Promise.resolve()) };
+  return {
+    ...actual,
+    confirmScan: vi.fn(() => Promise.resolve()),
+    getScanCapabilities: vi.fn(actual.getScanCapabilities),
+    scanAadhaarFile: vi.fn(actual.scanAadhaarFile),
+  };
 });
 
 const createdRider: Rider = {
@@ -220,4 +225,30 @@ describe('scan Aadhaar on the onboarding form', () => {
       expect(source).not.toMatch(/^import[^\n]*ScanAadhaarDialog/m);
     }
   });
+});
+
+describe('keep a copy', () => {
+  const KEEP = 'Keep a copy (number hidden)';
+
+  it('hides the checkbox when the server cannot store copies', async () => {
+    vi.mocked(getScanCapabilities).mockResolvedValue({ ocr: true, storage: false });
+    show();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Scan Aadhaar' }));
+    await screen.findByLabelText('Aadhaar file');
+    await waitFor(() => expect(getScanCapabilities).toHaveBeenCalled());
+    expect(screen.queryByLabelText(KEEP)).not.toBeInTheDocument();
+  }, 20000);
+
+  it('sends keepCopy when ticked and shows the COPY_NOT_KEPT warning', async () => {
+    vi.mocked(getScanCapabilities).mockResolvedValue({ ocr: true, storage: true });
+    show();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Scan Aadhaar' }));
+    await user.click(await screen.findByLabelText(KEEP));
+    await user.upload(screen.getByLabelText('Aadhaar file'), pdf('card.pdf'));
+
+    expect(await screen.findByText('Copies are kept only for photos of the card.')).toBeInTheDocument();
+    expect(vi.mocked(scanAadhaarFile).mock.calls.at(-1)?.[2]).toBe(true);
+  }, 20000);
 });

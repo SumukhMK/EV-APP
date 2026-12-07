@@ -1,15 +1,18 @@
 import { useRef, useState, type DragEvent } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { scanAadhaarFile } from '../../../lib/api/scans';
+import { useQuery } from '@tanstack/react-query';
+import { getScanCapabilities, scanAadhaarFile } from '../../../lib/api/scans';
 import { ApiError } from '../../../lib/api/client';
 import { shrinkImage } from '../../../lib/image/shrinkImage';
 import { shakeStyles } from '../../../hooks/useShakeValidation';
@@ -57,7 +60,11 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [keepCopy, setKeepCopy] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
+  // The option is offered only where the server can store copies.
+  const capabilities = useQuery({ queryKey: ['scans', 'capabilities'], queryFn: getScanCapabilities, staleTime: Infinity });
+  const canKeepCopy = capabilities.data?.storage === true;
 
   const reset = () => {
     setPhase({ kind: 'pick' });
@@ -76,7 +83,7 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
     setPhase({ kind: 'scanning' });
     try {
       const upload = await shrinkImage(picked);
-      const result = await scanAadhaarFile(upload, pdfPassword);
+      const result = await scanAadhaarFile(upload, pdfPassword, canKeepCopy && keepCopy ? true : undefined);
       setPhase({ kind: 'result', result });
     } catch (e) {
       const code = e instanceof ApiError ? e.details?.code : undefined;
@@ -178,6 +185,13 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
                 />
               </Button>
             </Box>
+            {canKeepCopy && (
+              <FormControlLabel
+                sx={{ mt: 3 }}
+                control={<Checkbox checked={keepCopy} onChange={(e) => setKeepCopy(e.target.checked)} />}
+                label="Keep a copy (number hidden)"
+              />
+            )}
           </Box>
         )}
 

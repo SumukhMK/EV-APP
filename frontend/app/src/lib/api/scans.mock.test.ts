@@ -52,7 +52,7 @@ describe('scans mock', () => {
   });
 
   it('reports capabilities and confirms with no value', async () => {
-    expect(await scans.getScanCapabilities()).toEqual({ ocr: true, storage: false });
+    expect(await scans.getScanCapabilities()).toEqual({ ocr: true, storage: true });
     await expect(scans.confirmScan('id', { riderId: 'r', editedFields: [] })).resolves.toBeUndefined();
   });
 });

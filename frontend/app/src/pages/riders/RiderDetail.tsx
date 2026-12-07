@@ -6,7 +6,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../../app/sessionContext';
-import { canDecideKyc } from '../../lib/roles';
+import { canDecideKyc, canViewAadhaarCopy } from '../../lib/roles';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
@@ -17,6 +17,8 @@ import { ArrivalNotice } from '../../components/ArrivalNotice';
 import { SimpleTable } from '../../components/SimpleTable';
 import { EmptyState } from '../../components/EmptyState';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { getAadhaarCopyUrl } from '../../lib/api/scans';
+import { ApiError } from '../../lib/api/client';
 import { decideKyc, getRider } from '../../lib/api/riders';
 import { getRiderAccount } from '../../lib/api/payments';
 import { canCollectPayments } from '../../lib/roles';
@@ -79,6 +81,28 @@ export function RiderDetail() {
   // counter task, and the rest of the register being open to staff does not
   // make this so.
   const mayDecideKyc = canDecideKyc(user.roleKey);
+
+  const mayViewCopy = canViewAadhaarCopy(user.roleKey);
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  // A new tab opened inside the click (before the await) is not treated as a
+  // popup by browsers; it is pointed at the link once that arrives.
+  const viewCopy = async () => {
+    setCopyMessage(null);
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    try {
+      const { url } = await getAadhaarCopyUrl(riderId);
+      if (tab) tab.location.href = url;
+      else window.location.assign(url);
+    } catch (e) {
+      tab?.close();
+      setCopyMessage(
+        e instanceof ApiError && e.status === 404
+          ? 'No copy is kept for this rider.'
+          : 'Could not open the Aadhaar copy. Try again.',
+      );
+    }
+  };
 
   const [rejectOpen, setRejectOpen] = useState(false);
   const kyc = useMutation({
@@ -177,6 +201,12 @@ export function RiderDetail() {
         </Alert>
       )}
 
+      {copyMessage && (
+        <Alert severity="info" variant="outlined" sx={{ mt: 5 }} onClose={() => setCopyMessage(null)}>
+          {copyMessage}
+        </Alert>
+      )}
+
       <Box
         sx={{
           display: 'grid',
@@ -192,6 +222,18 @@ export function RiderDetail() {
             items={[
               { label: 'Rider id', value: <Mono sx={{ fontSize: 13 }}>{r.id}</Mono> },
               { label: 'Phone', value: <Mono sx={{ fontSize: 13 }}>{r.phone}</Mono> },
+              ...(mayViewCopy
+                ? [
+                    {
+                      label: 'Aadhaar',
+                      value: (
+                        <Button size="small" color="inherit" onClick={() => void viewCopy()}>
+                          View Aadhaar copy
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 label: 'KYC',
                 value: (

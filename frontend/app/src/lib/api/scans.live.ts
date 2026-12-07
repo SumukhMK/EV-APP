@@ -1,10 +1,19 @@
-import type { Capabilities, ConfirmScanBody, ScanResult } from '../../types';
+import type { AadhaarCopyLink, Capabilities, ConfirmScanBody, ScanResult } from '../../types';
 import { request } from './client';
 
 /** The scan endpoints against the real API. The JSON is the type. */
 
-export function scanAadhaarFile(file: File, password?: string): Promise<ScanResult> {
-  return request<ScanResult>('/scans/aadhaar', { method: 'POST', file, fields: { password } });
+export function scanAadhaarFile(file: File, password?: string, keepCopy?: boolean): Promise<ScanResult> {
+  return request<ScanResult>('/scans/aadhaar', {
+    method: 'POST',
+    file,
+    fields: { password, keepCopy: keepCopy ? 'true' : undefined },
+  });
+}
+
+/** A short-lived link to the masked copy kept for a rider (admins only; 404 when none is kept). */
+export function getAadhaarCopyUrl(riderId: string): Promise<AadhaarCopyLink> {
+  return request<AadhaarCopyLink>(`/riders/${encodeURIComponent(riderId)}/aadhaar-copy`);
 }
 
 /**

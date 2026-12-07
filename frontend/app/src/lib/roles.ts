@@ -54,3 +54,8 @@ export function canCloseServiceJob(role: UserRole): boolean {
 export function canManageService(role: UserRole): boolean {
   return ['SUPER_ADMIN', 'FLEET_ADMIN', 'SERVICE_MANAGER', 'FLEET_STAFF'].includes(role);
 }
+
+/** The kept Aadhaar copy is for admins only, matching the endpoint. */
+export function canViewAadhaarCopy(role: UserRole): boolean {
+  return role === 'SUPER_ADMIN' || role === 'FLEET_ADMIN';
+}

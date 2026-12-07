@@ -48,6 +48,11 @@ export interface ScanResult {
   warnings: ScanWarning[];
 }
 
+export interface AadhaarCopyLink {
+  url: string;
+  expiresInSeconds: number;
+}
+
 export interface Capabilities {
   ocr: boolean;
   storage: boolean;
