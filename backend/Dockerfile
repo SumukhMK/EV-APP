@@ -45,6 +45,14 @@ WORKDIR /app
 
 # Not root. A container process that is compromised should not also own the
 # filesystem it is standing on.
+# OCR and PDF/AWT support, before USER app because apk needs root.
+#   C19: Tesseract runs as a separate process (about 100-150 MB, freed on exit),
+#        which is why the heap below is capped at 60% instead of 75%.
+#   C20: the CLI, not Tess4J, because Tess4J's natives are glibc-only and this
+#        image is Alpine (musl). tesseract-ocr-data-eng is the English model.
+#   C21: PDFBox and AWT on a headless JRE need fontconfig and a font.
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-eng fontconfig ttf-dejavu
+
 RUN addgroup -S app && adduser -S app -G app
 USER app
 
@@ -65,4 +73,4 @@ EXPOSE 8080
 # instance that only the one person with console access can diagnose. The
 # importer is bounded so this should never fire; it is here for whatever
 # is not.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "org.springframework.boot.loader.launch.JarLauncher"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-Djava.awt.headless=true", "-XX:+ExitOnOutOfMemoryError", "org.springframework.boot.loader.launch.JarLauncher"]

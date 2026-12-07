@@ -1,6 +1,7 @@
 package com.evrental.scan;
 
 import com.evrental.auth.JwtPrincipal;
+import com.evrental.scan.ocr.OcrEngine;
 import java.io.IOException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -24,10 +25,12 @@ public class ScanController {
 
     private final ScanService scans;
     private final ScanProperties properties;
+    private final OcrEngine ocr;
 
-    public ScanController(ScanService scans, ScanProperties properties) {
+    public ScanController(ScanService scans, ScanProperties properties, OcrEngine ocr) {
         this.scans = scans;
         this.properties = properties;
+        this.ocr = ocr;
     }
 
     /**
@@ -80,6 +83,6 @@ public class ScanController {
 
     @GetMapping("/capabilities")
     public CapabilitiesResponse capabilities() {
-        return new CapabilitiesResponse(properties.ocrAvailable(), properties.storageEnabled());
+        return new CapabilitiesResponse(ocr.enabled(), properties.storageEnabled());
     }
 }

@@ -100,6 +100,13 @@ services:
       #                                demo personas (Meenakshi, Abhinandan,
       #                                Dhananjay) the frontend expects
 
+      # SCAN_OCR_ENGINE: unset means `none` (QR and PDF reading only). Set it to
+      # `tesseract` to read printed Aadhaar cards and chassis plates. Tesseract
+      # is a separate process of about 100-150 MB, so do it only on a plan with
+      # more than the starter's 512 MB. The image already carries the binary and
+      # caps the JVM heap at 60% of memory. Deliberately not declared as a key
+      # here: an unset value must stay `none`.
+      #
       # Neon runs a newer Postgres than the tests do — Testcontainers and
       # docker-compose both pin 16, and a Neon project is 17 or 18. Flyway 12
       # handles all three and the migrations are plain DDL, but CI cannot

@@ -3,6 +3,7 @@ package com.evrental.common;
 import com.evrental.scan.PdfPasswordException;
 import com.evrental.scan.ScanBusyException;
 import com.evrental.scan.UnsupportedDocumentException;
+import com.evrental.scan.ocr.OcrBusyException;
 import com.evrental.vehicle.ImportBusyException;
 import com.evrental.vehicle.ImportFileException;
 import java.util.Comparator;
@@ -121,6 +122,12 @@ public class GlobalExceptionHandler {
     /** The scan's file slots are all taken. Temporary, like {@link #importBusy}. */
     @ExceptionHandler(ScanBusyException.class)
     public ResponseEntity<ApiErrorResponse> scanBusy(ScanBusyException ex) {
+        return body(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), "file");
+    }
+
+    /** The OCR slot stayed taken. Temporary, like {@link #scanBusy}. */
+    @ExceptionHandler(OcrBusyException.class)
+    public ResponseEntity<ApiErrorResponse> ocrBusy(OcrBusyException ex) {
         return body(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), "file");
     }
 
