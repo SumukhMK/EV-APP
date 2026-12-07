@@ -44,10 +44,26 @@ class TesseractCliEngineTest {
                 img.getWidth(), img.getHeight());
 
         java.awt.Rectangle b = mapped.words().get(0).box();
-        assertThat(b.x).isBetween(original.x - 1, original.x + 1);
-        assertThat(b.y).isBetween(original.y - 1, original.y + 1);
-        assertThat(b.width).isBetween(original.width - 2, original.width + 2);
-        assertThat(b.height).isBetween(original.height - 2, original.height + 2);
+        assertThat(b.contains(original)).isTrue();
+        assertThat(b.width).isLessThanOrEqualTo(original.width + 3);
+        assertThat(b.height).isLessThanOrEqualTo(original.height + 3);
+    }
+
+    @Test
+    void boxMappingHandlesDifferentHorizontalAndVerticalScales() {
+        // prepared 1000x500 for a 400x100 source: sx 0.4, sy 0.2
+        OcrPage page = new OcrPage(java.util.List.of(
+                new OcrWord("1234", 90, new java.awt.Rectangle(251, 103, 202, 51), 0)));
+
+        java.awt.Rectangle b = TesseractCliEngine.toSourceCoordinates(page, 1000, 500, 400, 100)
+                .words().get(0).box();
+
+        // exact source box is x 100.4..181.2, y 20.6..30.8; rounding must be outward
+        assertThat(b.contains(new java.awt.geom.Rectangle2D.Double(100.4, 20.6, 80.8, 10.2))).isTrue();
+        assertThat(b.x).isEqualTo(100);
+        assertThat(b.y).isEqualTo(20);
+        assertThat(b.width).isEqualTo(82);
+        assertThat(b.height).isEqualTo(11);
     }
 
     @Test

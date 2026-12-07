@@ -54,29 +54,50 @@ public final class AadhaarMasker {
         return Optional.of(out);
     }
 
-    /** The first two words of every run of three 4-digit words on one line that form a valid number. */
+    /**
+     * The first two words of every run of three digit-like words on one line,
+     * provided at least one run is a valid number. A card often prints the
+     * number twice; a copy OCR misread would fail the check yet stay readable,
+     * so every lookalike run is masked once a real one proves the card is an
+     * Aadhaar. Over-masking is harmless, under-masking breaks C26.
+     */
     private static List<Rectangle> numberBoxes(OcrPage page) {
         List<OcrWord> words = page.words();
         List<Rectangle> boxes = new ArrayList<>();
+        boolean anyValid = false;
         for (int i = 0; i + 2 < words.size(); i++) {
             OcrWord a = words.get(i);
             OcrWord b = words.get(i + 1);
             OcrWord c = words.get(i + 2);
             if (a.line() != b.line() || b.line() != c.line()
-                    || !isGroup(a) || !isGroup(b) || !isGroup(c)) {
+                    || !digitLike(a.text()) || !digitLike(b.text()) || !digitLike(c.text())) {
                 continue;
             }
-            if (AadhaarNumber.isValid(a.text() + b.text() + c.text())) {
-                boxes.add(a.box());
-                boxes.add(b.box());
-                i += 2;
-            }
+            boxes.add(a.box());
+            boxes.add(b.box());
+            anyValid |= AadhaarNumber.isValid(alnum(a.text()) + alnum(b.text()) + alnum(c.text()));
+            i += 2;
         }
-        return boxes;
+        return anyValid ? boxes : List.of();
     }
 
-    private static boolean isGroup(OcrWord w) {
-        return w.text().matches("\\d{4}");
+    private static String alnum(String s) {
+        return s.replaceAll("[^\\p{Alnum}]", "");
+    }
+
+    /** Four characters once punctuation is stripped, at least three of them digits or common digit misreads. */
+    private static boolean digitLike(String text) {
+        String t = alnum(text);
+        if (t.length() != 4) {
+            return false;
+        }
+        int digits = 0;
+        for (char ch : t.toCharArray()) {
+            if ((ch >= '0' && ch <= '9') || "OoIil".indexOf(ch) >= 0) {
+                digits++;
+            }
+        }
+        return digits >= 3;
     }
 
     private static Rectangle pad(Rectangle r, int dx, int dy) {

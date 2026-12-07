@@ -88,4 +88,58 @@ class AadhaarMaskerTest {
                 .orElseThrow();
         assertThat(black(out, 399, 299)).isTrue();
     }
+
+    private static List<OcrWord> row(int line, int y, String a, String b, String c) {
+        return List.of(new OcrWord(a, 90, new Rectangle(50, y, 80, 30), line),
+                new OcrWord(b, 90, new Rectangle(150, y, 80, 30), line),
+                new OcrWord(c, 90, new Rectangle(250, y, 80, 30), line));
+    }
+
+    private static OcrPage rows(List<OcrWord> first, List<OcrWord> second) {
+        List<OcrWord> all = new java.util.ArrayList<>(first);
+        all.addAll(second);
+        return new OcrPage(all);
+    }
+
+    @Test
+    void masksEveryValidCopy() {
+        OcrPage p = rows(row(0, 20, "2345", "6789", "0124"), row(1, 200, "2345", "6789", "0124"));
+        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        for (int y : new int[] {35, 215}) {
+            assertThat(black(out, 90, y)).isTrue();
+            assertThat(black(out, 190, y)).isTrue();
+            assertThat(black(out, 290, y)).isFalse();
+        }
+    }
+
+    @Test
+    void masksAMisreadSecondCopy() {
+        OcrPage p = rows(row(0, 20, "2345", "6789", "0124"), row(1, 200, "2345", "6789", "0125"));
+        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        assertThat(black(out, 90, 215)).isTrue();
+        assertThat(black(out, 190, 215)).isTrue();
+    }
+
+    @Test
+    void masksACopyWithStuckPunctuationOrAMisreadDigit() {
+        OcrPage p = rows(row(0, 20, "2345", "6789", "0124"), row(1, 200, "2345", "6789", "0124."));
+        BufferedImage out = AadhaarMasker.mask(white(), p, Optional.empty()).orElseThrow();
+        assertThat(black(out, 90, 215)).isTrue();
+
+        OcrPage q = rows(row(0, 20, "2345", "6789", "0124"), row(1, 200, "Z345", "6l89", "O124"));
+        BufferedImage out2 = AadhaarMasker.mask(white(), q, Optional.empty()).orElseThrow();
+        assertThat(black(out2, 90, 215)).isTrue();
+    }
+
+    @Test
+    void punctuatedValidCopyCountsAsValid() {
+        OcrPage p = new OcrPage(row(0, 20, "2345", "6789", "0124."));
+        assertThat(AadhaarMasker.mask(white(), p, Optional.empty())).isPresent();
+    }
+
+    @Test
+    void aMisreadCopyAloneDoesNotQualify() {
+        assertThat(AadhaarMasker.mask(white(), new OcrPage(row(0, 20, "2345", "6789", "0125")),
+                Optional.empty())).isEmpty();
+    }
 }
