@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidAadhaar } from '../idnumbers';
 
 /**
  * Validation for the onboard-rider form (screen 09).
@@ -20,7 +21,9 @@ export const onboardRiderSchema = z.object({
   aadhaarNumber: z
     .string()
     .trim()
-    .regex(/^\d{12}$/, 'Aadhaar must be exactly 12 digits'),
+    .regex(/^\d{12}$/, 'Aadhaar must be exactly 12 digits')
+    // Only once it is 12 digits: a half-typed number is "too short", not "wrong".
+    .refine((v) => !/^\d{12}$/.test(v) || isValidAadhaar(v), "This Aadhaar number isn't valid — check the digits"),
   name: z
     .string()
     .trim()

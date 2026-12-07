@@ -55,7 +55,7 @@ const createdRider: Rider = {
 
 /** Fill every required field so the submit reaches the API. */
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByPlaceholderText('12 digit Aadhaar number'), '123456789012');
+  await user.type(screen.getByPlaceholderText('12 digit Aadhaar number'), '234567890124');
   await user.type(screen.getByPlaceholderText('As on Aadhaar'), 'Ravi Kumar');
   await user.type(screen.getByPlaceholderText('Address as per Aadhaar'), '12 Main Road, Bengaluru');
   await user.type(screen.getByPlaceholderText('10 digit mobile number'), '9876543210');

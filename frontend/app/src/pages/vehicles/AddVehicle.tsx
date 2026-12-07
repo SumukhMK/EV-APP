@@ -3,6 +3,7 @@ import AddIcon from '@mui/icons-material/AddCircleOutlineOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import TextField from '@mui/material/TextField';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,6 +17,7 @@ import { DateField } from '../../components/form/DateField';
 import { MandatoryLabel } from '../../components/form/MandatoryLabel';
 import { createVehicle } from '../../lib/api/vehicles';
 import { ApiError } from '../../lib/api/client';
+import { CHASSIS_PROBLEM_TEXT, checkChassis } from '../../lib/idnumbers';
 import { ADD_VEHICLE_DEFAULTS, addVehicleSchema, type AddVehicleValues } from '../../lib/schemas/vehicle';
 import { useFormOptions } from '../../lib/useFormOptions';
 import { layout } from '../../theme/tokens';
@@ -43,6 +45,11 @@ export function AddVehicle() {
   // the form holds even before the reference lists arrive.
   const hubValue = useWatch({ control: form.control, name: 'hub' });
   const modelValue = useWatch({ control: form.control, name: 'model' });
+  const chassisValue = useWatch({ control: form.control, name: 'chassisNumber' });
+  // A warning, never an error: I, O and Q are almost always a misread, but the
+  // operator may know better, and submit is never blocked on it.
+  const chassis = checkChassis(chassisValue ?? '');
+  const chassisProblems = chassis.problems.filter((p) => p !== 'LENGTH');
 
   const save = useMutation({
     mutationFn: (values: AddVehicleValues) =>
@@ -148,7 +155,30 @@ export function AddVehicle() {
         <Panel label="Identity">
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 5 }}>
             <TextField label={<>Vehicle id <MandatoryLabel /></>} placeholder="BLRSS0451" {...field('id')} />
-            <TextField label={<>Chassis number <MandatoryLabel /></>} placeholder="17 characters" {...field('chassisNumber')} />
+            <TextField
+              label={<>Chassis number <MandatoryLabel /></>}
+              placeholder="17 characters"
+              {...field('chassisNumber')}
+              helperText={
+                form.formState.errors.chassisNumber?.message ??
+                (chassisProblems.length > 0 ? (
+                  <>
+                    {chassis.problems.includes('FIXED_LETTERS') && <span>{`Did you mean ${chassis.value}?`}</span>}{' '}
+                    <span>{chassisProblems.map((p) => CHASSIS_PROBLEM_TEXT[p]).join('. ')}.</span>{' '}
+                    {chassis.problems.includes('FIXED_LETTERS') && (
+                      <Link
+                        component="button"
+                        type="button"
+                        variant="inherit"
+                        onClick={() => form.setValue('chassisNumber', chassis.value, { shouldValidate: true })}
+                      >
+                        Use it
+                      </Link>
+                    )}
+                  </>
+                ) : undefined)
+              }
+            />
             <SelectField
               control={form.control}
               name="hub"
