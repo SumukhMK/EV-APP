@@ -1,5 +1,5 @@
 import type { Capabilities, Confidence, ConfirmScanBody, ScanResult } from '../../types';
-import { CHASSIS_PROBLEM_TEXT, checkChassis } from '../idnumbers';
+import { checkChassis } from '../idnumbers';
 import { ApiError, delay } from './client';
 
 /** Mock half of the scan module — scans.ts picks between this and scans.live. */
@@ -30,14 +30,13 @@ function aadhaarFixture(): ScanResult {
 
 function chassisFixture(value: string, source: ScanResult['source'], confidence: Confidence): ScanResult {
   const check = checkChassis(value);
-  const problems = check.problems.map((p) => CHASSIS_PROBLEM_TEXT[p]);
   return {
     scanId: crypto.randomUUID(),
     kind: 'CHASSIS',
     source,
     signature: null,
     fields: { chassisNumber: { value: check.value, confidence, source } },
-    chassisCandidates: [{ value: check.value, confidence, problems }],
+    chassisCandidates: [{ value: check.value, confidence, problems: check.problems }],
     warnings: [],
   };
 }

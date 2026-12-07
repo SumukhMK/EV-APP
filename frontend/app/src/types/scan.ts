@@ -1,3 +1,5 @@
+import type { ChassisProblem } from '../lib/idnumbers';
+
 /** Mirrors backend ScanResult and its parts; the JSON is the type. */
 export type ScanSource = 'SECURE_QR' | 'OLD_QR' | 'PDF_TEXT' | 'OCR' | 'DEVICE_QR' | 'DEVICE_OCR' | 'NONE';
 export type Confidence = 'HIGH' | 'MEDIUM' | 'LOW';
@@ -31,7 +33,8 @@ export interface ScanWarning {
 export interface ChassisCandidate {
   value: string;
   confidence: Confidence;
-  problems: string[];
+  /** Codes, as the server sends them; the UI words them with CHASSIS_PROBLEM_TEXT. */
+  problems: ChassisProblem[];
 }
 
 export interface ScanResult {
