@@ -107,6 +107,21 @@ services:
       # caps the JVM heap at 60% of memory. Deliberately not declared as a key
       # here: an unset value must stay `none`.
       #
+      # SCAN_STORAGE_ENABLED: unset means `false`, no masked Aadhaar copies are
+      # kept and the "keep a copy" option is hidden. Set it to `true` to keep
+      # them in a private bucket, and then also set (boot fails without them):
+      #
+      #   SCAN_STORAGE_ENDPOINT    blank for AWS S3; the store's URL for MinIO or R2
+      #   SCAN_STORAGE_REGION      e.g. ap-south-1 (R2: auto)
+      #   SCAN_STORAGE_BUCKET      a private bucket, never public
+      #   SCAN_STORAGE_ACCESS_KEY  sync: false (set in the dashboard)
+      #   SCAN_STORAGE_SECRET_KEY  sync: false (set in the dashboard)
+      #
+      # Every object is put with SSE-AES256. AWS S3 and R2 accept that as is; a
+      # self-hosted MinIO rejects the put unless it has a KMS, so set
+      # MINIO_KMS_SECRET_KEY on the MinIO server (not on this service).
+      # Deliberately not declared as keys here, like SCAN_OCR_ENGINE.
+      #
       # Neon runs a newer Postgres than the tests do — Testcontainers and
       # docker-compose both pin 16, and a Neon project is 17 or 18. Flyway 12
       # handles all three and the migrations are plain DDL, but CI cannot

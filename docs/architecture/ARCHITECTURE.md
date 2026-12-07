@@ -126,14 +126,27 @@ five-minute signed link to the stored masked copy; each link issued is logged.
 
 Flow for an Aadhaar file: secure QR (signature checked), then old QR, then the
 e-Aadhaar PDF's text layer, then OCR as the fallback. Chassis photos go
-straight to OCR. Each field carries a confidence: `HIGH` (signed QR or checked
-PDF text), `MEDIUM` (unsigned QR), `LOW` (OCR).
+straight to OCR; the chassis endpoint takes photos only (a PDF is refused with
+`PHOTO_ONLY`). Each field carries a confidence: `HIGH` (signed QR or checked
+PDF text), `MEDIUM` (unsigned QR), `LOW` (any OCR, the server's or the
+device's).
+
+Uploads: a photo may be 8 MB (`IMAGE_TOO_LARGE` above that), an e-Aadhaar PDF
+3 MB (`PDF_TOO_LARGE`), both under the 10 MB multipart limit (413 above it).
+At most two file scans run at once; a third waits 5 seconds and then gets 503.
+The file is read only once a slot is held, and multipart parts stay in memory
+(`file-size-threshold` = the file limit), so a rider's document never touches
+disk.
 
 Masking comes before storage: a copy is stored only when the client sets
 `keepCopy=true`, and only after the first 8 Aadhaar digits are blacked out
-(every printed copy of the number). If the number cannot be located, nothing is
-stored. `ScanCopySweeper` runs nightly and deletes copies whose scan was not
-confirmed within 24 hours.
+(every printed copy of the number, including words OCR was unsure of) and the
+QR is covered. Nothing is stored when no QR was found on the photo (an
+old-format QR holds the whole number), when no valid number ending in the last
+4 digits the scan read can be located, or for a PDF. `ScanCopySweeper` runs
+nightly and deletes copies whose scan was not confirmed within 24 hours; it
+clears the key first and deletes only what it claimed, so a scan confirmed
+meanwhile keeps its copy.
 
 File uploads are skipped by `TenantFilter` so a slow parse holds no pooled
 connection; `ScanLog` opens its own short transaction under the caller's tenant.
