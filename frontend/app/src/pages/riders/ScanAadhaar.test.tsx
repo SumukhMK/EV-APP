@@ -197,6 +197,22 @@ describe('scan Aadhaar on the onboarding form', () => {
     expect(screen.getByPlaceholderText('As on Aadhaar')).toHaveValue('Ravi Kumar');
   }, 20000);
 
+  it('offers the camera and a file picker separately, so a phone can still pick a PDF', async () => {
+    show();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Scan Aadhaar' }));
+    const photo = await screen.findByLabelText('Aadhaar photo');
+    const file = screen.getByLabelText('Aadhaar file');
+    expect(photo).toHaveAttribute('capture', 'environment');
+    expect(photo).toHaveAttribute('accept', 'image/*');
+    expect(file).not.toHaveAttribute('capture');
+    expect(file).toHaveAttribute('accept', 'image/jpeg,image/png,application/pdf');
+
+    // A photo goes through the same path as a file.
+    await user.upload(photo, new File(['x'], 'card.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByRole('button', { name: 'Use these details' })).toBeInTheDocument();
+  }, 20000);
+
   it('keeps the dialog out of the onboarding chunk: only a lazy import reaches it', () => {
     expect(stepSource).toMatch(/lazy\(\(\) => import\('\.\/ScanAadhaarDialog'\)\)/);
     // No static import of the dialog anywhere on the eager path.

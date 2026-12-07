@@ -146,20 +146,38 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
             <Typography sx={{ fontSize: 13, color: 'grey.500', mt: 2, mb: 4 }}>
               The QR on the card is read first; a photo works if the QR is sharp.
             </Typography>
-            <Button variant="contained" component="label">
-              Choose file or take photo
-              <input
-                hidden
-                type="file"
-                accept={ACCEPT}
-                capture="environment"
-                aria-label="Aadhaar file"
-                onChange={(e) => {
-                  pick(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </Button>
+            {/* Two inputs, because `capture` sends a phone straight to the
+                camera — with it on the only input, a downloaded e-Aadhaar PDF
+                could not be picked at all. */}
+            <Box sx={{ display: 'flex', gap: 3, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Button variant="contained" component="label">
+                Take photo
+                <input
+                  hidden
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  aria-label="Aadhaar photo"
+                  onChange={(e) => {
+                    pick(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </Button>
+              <Button variant="outlined" component="label">
+                Choose file
+                <input
+                  hidden
+                  type="file"
+                  accept={ACCEPT}
+                  aria-label="Aadhaar file"
+                  onChange={(e) => {
+                    pick(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </Button>
+            </Box>
           </Box>
         )}
 
