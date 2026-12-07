@@ -23,7 +23,7 @@ class RiderOnboardDetailsTest extends RiderTestBase {
 
     private static final String BODY = """
             {
-              "aadhaarNumber": "123456789012",
+              "aadhaarNumber": "234567890124",
               "name": "Sunil Kamat",
               "permanentAddress": "12 Old Madras Road, Bengaluru",
               "phone": "9845090001",
@@ -86,7 +86,7 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("9845090001", "9845090011")
-                                     .replace("123456789012", "123456789013")))
+                                     .replace("234567890124", "498765432102")))
                 .andExpect(status().isCreated())
                 .andReturn();
         String id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
@@ -105,7 +105,7 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("9845090001", "9845090021")
-                                     .replace("123456789012", "123456789014")
+                                     .replace("234567890124", "987654321096")
                                      .replace("\"ABCDE1234F\"", "\"   \"")))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -124,7 +124,7 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("9845090001", "9845090031")
-                                     .replace("123456789012", "123456789015")
+                                     .replace("234567890124", "876543210988")
                                      .replace("\"depositPaid\": 150000,", "")))
                 .andExpect(status().isCreated())
                 .andReturn();

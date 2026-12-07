@@ -29,6 +29,7 @@ public record OnboardRiderRequest(
         // Identity — step 1. Validated, never stored.
         @NotBlank(message = "Aadhaar number is required")
         @Pattern(regexp = "^\\d{12}$", message = "Aadhaar must be exactly 12 digits")
+        @AadhaarChecksum
         String aadhaarNumber,
         @NotBlank(message = "Rider name is required")
         @Size(min = 3, max = 60, message = "Name must be 3 to 60 characters")
