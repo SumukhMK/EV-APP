@@ -58,15 +58,19 @@ public class ScanLog {
                 .stream().findFirst();
     }
 
-    /** The vehicle with this registry id, as its internal id; empty when not this tenant's (RLS). */
+    /**
+     * The vehicle with this registry id, as its internal id; empty when not this tenant's (RLS).
+     * Case-insensitive, like VehicleRepository, so the lower(registry_id) unique index serves it.
+     */
     public Optional<UUID> vehicleIdByCode(String registryId) {
-        return jdbc.queryForList("SELECT id FROM vehicles WHERE registry_id = ?", UUID.class, registryId)
+        return jdbc.queryForList("SELECT id FROM vehicles WHERE lower(registry_id) = lower(?)",
+                        UUID.class, registryId)
                 .stream().findFirst();
     }
 
-    /** The rider with this code and their stored (encrypted) Aadhaar number; empty when not this tenant's. */
+    /** The rider with this code (any case) and their stored (encrypted) Aadhaar; empty when not this tenant's. */
     public Optional<RiderRef> riderByCode(String riderCode) {
-        return jdbc.query("SELECT id, aadhaar_encrypted FROM riders WHERE rider_code = ?",
+        return jdbc.query("SELECT id, aadhaar_encrypted FROM riders WHERE lower(rider_code) = lower(?)",
                         (rs, n) -> new RiderRef(rs.getObject("id", UUID.class), rs.getString("aadhaar_encrypted")),
                         riderCode)
                 .stream().findFirst();

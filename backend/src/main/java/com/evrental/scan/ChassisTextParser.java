@@ -93,6 +93,9 @@ public final class ChassisTextParser {
         List<Found> ranked = found.stream()
                 .sorted(Comparator.comparing((Found f) -> !f.labelled())
                         .thenComparing(Found::window)
+                        // A VIN opens with its region letter (ISO 3779; India is M), so of
+                        // two windows the one starting with a letter is the likelier number.
+                        .thenComparing(f -> f.window() && !Character.isLetter(f.check().value().charAt(0)))
                         .thenComparing(f -> !f.check().problems().isEmpty())
                         .thenComparingInt(Found::fixes))
                 .toList();

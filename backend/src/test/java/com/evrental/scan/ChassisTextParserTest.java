@@ -72,8 +72,7 @@ class ChassisTextParserTest {
     void aMarkGluedBeforeTheNumberStillFindsIt() {
         List<ChassisCandidate> c = ChassisTextParser.candidates(List.of("1MD2A11CZ5PWC12345"));
 
-        assertThat(c).extracting(ChassisCandidate::value).contains("MD2A11CZ5PWC12345");
-        assertThat(c).hasSizeLessThanOrEqualTo(ChassisTextParser.MAX_CANDIDATES);
+        assertThat(c).extracting(ChassisCandidate::value).first().isEqualTo("MD2A11CZ5PWC12345");
     }
 
     @Test

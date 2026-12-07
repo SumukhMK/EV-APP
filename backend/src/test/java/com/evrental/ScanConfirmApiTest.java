@@ -209,4 +209,26 @@ class ScanConfirmApiTest extends ScanTestBase {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.field").value("vehicleId"));
     }
+
+    @Test
+    void anotherTenantsVehicleCodeIsNotFound() throws Exception {
+        UUID scan = scan(TENANT, "CHASSIS", null);
+        superAdmin(jdbc -> jdbc.update(
+                "INSERT INTO vehicles (tenant_id, registry_id, chassis_number, make, model, battery_type, "
+                        + "battery_vendor, hub, state, inducted_on) VALUES (?, 'SCN901', 'MD2A11CZ50WC12346', "
+                        + "'Ather', 'Ather 450X', 'Yuma', 'Yuma', 'Koramangala', 'DEPLOYED', CURRENT_DATE)",
+                OTHER_TENANT));
+
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"vehicleId\":\"SCN901\",\"editedFields\":[]}")
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aCodeInOtherCaseStillConfirms() throws Exception {
+        UUID scan = scan(TENANT, "AADHAAR", "0124");
+        UUID rider = rider(TENANT, "234567890124");
+
+        confirm(tokenFor(STAFF_EMAIL), scan, "{\"riderId\":\"" + code(rider).toLowerCase() + "\",\"editedFields\":[]}")
+                .andExpect(status().isNoContent());
+    }
 }
