@@ -78,10 +78,73 @@ final class PdfFixtures {
         }
     }
 
-    /** A blank one-page PDF with the given MediaBox in points. */
-    static byte[] pdfWithMediaBox(float wPt, float hPt) {
+    /** A real small JPEG whose SOF0 header is patched to claim {@code w x h}; the dictionary says 10x10. */
+    static byte[] pdfWithLyingJpeg(int w, int h) {
+        byte[] jpeg = QrImages.jpeg(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB));
+        for (int i = 0; i < jpeg.length - 9; i++) {
+            if ((jpeg[i] & 0xFF) == 0xFF && (jpeg[i + 1] & 0xFF) == 0xC0) {
+                jpeg[i + 5] = (byte) (h >> 8);
+                jpeg[i + 6] = (byte) h;
+                jpeg[i + 7] = (byte) (w >> 8);
+                jpeg[i + 8] = (byte) w;
+                break;
+            }
+        }
         try (PDDocument doc = new PDDocument()) {
-            doc.addPage(new PDPage(new PDRectangle(wPt, hPt)));
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            PDImageXObject x = org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory.createFromByteArray(doc,
+                    QrImages.jpeg(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB)));
+            // Replace the stream bytes with the patched header, keep the small dictionary.
+            try (java.io.OutputStream o = x.getCOSObject().createRawOutputStream()) {
+                o.write(jpeg);
+            }
+            x.getCOSObject().setInt(org.apache.pdfbox.cos.COSName.WIDTH, 10);
+            x.getCOSObject().setInt(org.apache.pdfbox.cos.COSName.HEIGHT, 10);
+            page.setResources(new org.apache.pdfbox.pdmodel.PDResources());
+            page.getResources().add(x);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** A small image whose SMask declares {@code w x h}. */
+    static byte[] pdfWithHugeSoftMask(int w, int h) {
+        try (PDDocument doc = new PDDocument()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            BufferedImage small = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+            PDImageXObject x = LosslessFactory.createFromImage(doc, small);
+            PDImageXObject mask = LosslessFactory.createFromImage(doc, small);
+            mask.getCOSObject().setInt(org.apache.pdfbox.cos.COSName.WIDTH, w);
+            mask.getCOSObject().setInt(org.apache.pdfbox.cos.COSName.HEIGHT, h);
+            x.getCOSObject().setItem(org.apache.pdfbox.cos.COSName.SMASK, mask);
+            page.setResources(new org.apache.pdfbox.pdmodel.PDResources());
+            page.getResources().add(x);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            doc.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** One image declaring {@code w x h} on each of {@code pages} pages. */
+    static byte[] pdfWithDeclaredImagesOnPages(int w, int h, int pages) {
+        try (PDDocument doc = new PDDocument()) {
+            for (int i = 0; i < pages; i++) {
+                PDPage page = new PDPage(PDRectangle.A4);
+                doc.addPage(page);
+                PDImageXObject x = LosslessFactory.createFromImage(doc,
+                        new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB));
+                x.getCOSObject().setInt(org.apache.pdfbox.cos.COSName.WIDTH, w);
+                x.getCOSObject().setInt(org.apache.pdfbox.cos.COSName.HEIGHT, h);
+                page.setResources(new org.apache.pdfbox.pdmodel.PDResources());
+                page.getResources().add(x);
+            }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             doc.save(out);
             return out.toByteArray();

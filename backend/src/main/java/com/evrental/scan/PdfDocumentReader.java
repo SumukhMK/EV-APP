@@ -2,22 +2,25 @@ package com.evrental.scan;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import javax.imageio.ImageIO;
+import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDResources;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.pdmodel.graphics.PDXObject;
 import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
-import org.apache.pdfbox.rendering.ImageType;
-import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 
 /**
@@ -25,20 +28,20 @@ import org.apache.pdfbox.text.PDFTextStripper;
  *
  * <p>Everything stays in memory (no temp files: a rider's card must not touch
  * disk). Failures carry a code only; the password is never put in a message.
+ *
+ * <p>Pages are deliberately not rendered: rendering decodes images no pre-check
+ * can reach (annotation appearances, patterns, Type3 glyphs), an unbounded
+ * memory surface. An e-Aadhaar's QR is an embedded image and its number is in
+ * the text layer, so the embedded images are all the scan needs.
  */
 public final class PdfDocumentReader {
 
     /** An e-Aadhaar is one page, sometimes two; more is not an Aadhaar letter. */
     public static final int MAX_PAGES = 2;
-    /** High enough for a dense Secure QR to survive rasterising. */
-    public static final float RENDER_DPI = 300f;
-
     private static final int MAX_FORM_DEPTH = 3;
 
-    /** Total pixels allowed across every embedded image of one PDF (two full-size images). */
-    private static final long MAX_TOTAL_PIXELS = 2 * ImageLoader.MAX_PIXELS;
-    /** Never render below this; a page too large for it is skipped. */
-    private static final float MIN_RENDER_DPI = 72f;
+    /** Total pixels allowed across every embedded image of one PDF (one full-size image, however it is split). */
+    private static final long MAX_TOTAL_PIXELS = ImageLoader.MAX_PIXELS;
 
     static {
         // ImageIO's disk cache would spool a JPEG inside the PDF to the temp dir.
@@ -56,11 +59,11 @@ public final class PdfDocumentReader {
             PDFTextStripper stripper = new PDFTextStripper();
             String text = stripper.getText(doc);
             List<BufferedImage> images = new ArrayList<>();
+            long[] total = new long[1];
             for (PDPage page : doc.getPages()) {
-                collectImages(page.getResources(), images, 0, new long[1]);
+                collectImages(page.getResources(), images, 0, total);
             }
-            String pw = password;
-            return new PdfContent(text, List.copyOf(images), () -> render(bytes, pw));
+            return new PdfContent(text, List.copyOf(images));
         } catch (IOException | RuntimeException e) {
             throw new UnsupportedDocumentException(UnsupportedDocumentException.UNSUPPORTED_FILE);
         }
@@ -88,13 +91,10 @@ public final class PdfDocumentReader {
         for (var name : res.getXObjectNames()) {
             PDXObject x = res.getXObject(name);
             if (x instanceof PDImageXObject img) {
-                // Declared size first: a few bytes can claim 30000x30000 and exhaust the heap on decode.
-                long px = (long) img.getWidth() * img.getHeight();
-                total[0] += px;
-                if (img.getWidth() <= 0 || img.getHeight() <= 0
-                        || px > ImageLoader.MAX_PIXELS || total[0] > MAX_TOTAL_PIXELS) {
-                    throw new UnsupportedDocumentException(UnsupportedDocumentException.IMAGE_TOO_LARGE);
-                }
+                // Size first, mask included: a few bytes can claim 30000x30000 and exhaust the heap on decode.
+                check(img, total);
+                check(img.getSoftMask(), total);
+                check(img.getMask(), total);
                 out.add(img.getImage());
             } else if (x instanceof PDFormXObject form && depth < MAX_FORM_DEPTH) {
                 collectImages(form.getResources(), out, depth + 1, total);
@@ -102,28 +102,53 @@ public final class PdfDocumentReader {
         }
     }
 
-    private static List<BufferedImage> render(byte[] bytes, String password) {
-        try (PDDocument doc = open(bytes, password)) {
-            PDFRenderer renderer = new PDFRenderer(doc);
-            List<BufferedImage> pages = new ArrayList<>();
-            for (int i = 0; i < doc.getNumberOfPages(); i++) {
-                PDRectangle box = doc.getPage(i).getMediaBox();
-                double areaPt = (double) box.getWidth() * box.getHeight();
-                if (areaPt <= 0) {
-                    continue;
-                }
-                // A crafted MediaBox at 300 DPI can be tens of thousands of pixels a side:
-                // lower the DPI until the page fits the pixel cap, skip it if that is too coarse.
-                double fit = Math.sqrt(ImageLoader.MAX_PIXELS / areaPt) * 72.0;
-                float dpi = (float) Math.min(RENDER_DPI, fit);
-                if (dpi < MIN_RENDER_DPI) {
-                    continue;
-                }
-                pages.add(renderer.renderImageWithDPI(i, dpi, ImageType.RGB));
+    /** Refuses an image whose declared or real size would not fit; counts it towards the document total. */
+    private static void check(PDImageXObject img, long[] total) throws IOException, UnsupportedDocumentException {
+        if (img == null) {
+            return;
+        }
+        long w = img.getWidth();
+        long h = img.getHeight();
+        if (endsWithImageCodec(img)) {
+            // JPEG and JPEG 2000 decode at the size in the stream header, whatever the dictionary says.
+            int[] real = headerSize(img);
+            w = Math.max(w, real[0]);
+            h = Math.max(h, real[1]);
+        }
+        long px = w * h;
+        total[0] += px;
+        if (w <= 0 || h <= 0 || px > ImageLoader.MAX_PIXELS || total[0] > MAX_TOTAL_PIXELS) {
+            throw new UnsupportedDocumentException(UnsupportedDocumentException.IMAGE_TOO_LARGE);
+        }
+    }
+
+    private static boolean endsWithImageCodec(PDImageXObject img) {
+        List<COSName> filters = img.getStream().getFilters();
+        if (filters == null || filters.isEmpty()) {
+            return false;
+        }
+        COSName last = filters.get(filters.size() - 1);
+        return COSName.DCT_DECODE.equals(last) || COSName.JPX_DECODE.equals(last);
+    }
+
+    /** Width and height from the still-encoded stream header; no pixels are allocated. */
+    private static int[] headerSize(PDImageXObject img) throws UnsupportedDocumentException {
+        try (InputStream raw = img.getStream().createInputStream(
+                        List.of(COSName.DCT_DECODE.getName(), COSName.JPX_DECODE.getName()));
+                ImageInputStream in = new MemoryCacheImageInputStream(raw)) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) {
+                throw new UnsupportedDocumentException(UnsupportedDocumentException.UNSUPPORTED_FILE);
             }
-            return pages;
-        } catch (IOException | RuntimeException | PdfPasswordException | UnsupportedDocumentException e) {
-            return List.of();
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in, true, true);
+                return new int[] {reader.getWidth(0), reader.getHeight(0)};
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | RuntimeException e) {
+            throw new UnsupportedDocumentException(UnsupportedDocumentException.UNSUPPORTED_FILE);
         }
     }
 }

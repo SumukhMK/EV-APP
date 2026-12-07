@@ -28,16 +28,6 @@ class PdfDocumentReaderTest {
     }
 
     @Test
-    void rendersPagesOnlyWhenAsked() throws Exception {
-        byte[] pdf = PdfFixtures.pdf(LINES, null, null, 1);
-        PdfContent c = PdfDocumentReader.read(pdf, null);
-        assertThat(c.embeddedImages()).isEmpty();
-        List<BufferedImage> pages = c.renderedPages().get();
-        assertThat(pages).hasSize(1);
-        assertThat(pages.get(0).getWidth()).isGreaterThan(2000);
-    }
-
-    @Test
     void lockedWithoutPasswordAsksForOne() {
         byte[] pdf = PdfFixtures.pdf(LINES, null, "RAVI1994", 1);
         assertThatThrownBy(() -> PdfDocumentReader.read(pdf, null))
@@ -84,17 +74,26 @@ class PdfDocumentReaderTest {
     }
 
     @Test
-    void aHugeMediaBoxIsRenderedAtALowerDpi() throws Exception {
-        byte[] pdf = PdfFixtures.pdfWithMediaBox(5000, 5000);
-        List<BufferedImage> pages = PdfDocumentReader.read(pdf, null).renderedPages().get();
-        assertThat(pages).hasSize(1);
-        assertThat((long) pages.get(0).getWidth() * pages.get(0).getHeight())
-                .isLessThanOrEqualTo(ImageLoader.MAX_PIXELS);
+    void aJpegWhoseHeaderIsHugeButDictionarySmallIsRefused() {
+        byte[] pdf = PdfFixtures.pdfWithLyingJpeg(30000, 30000);
+        assertThatThrownBy(() -> PdfDocumentReader.read(pdf, null))
+                .isInstanceOf(UnsupportedDocumentException.class)
+                .hasMessage("IMAGE_TOO_LARGE");
     }
 
     @Test
-    void aMediaBoxTooLargeEvenForTheLowestDpiIsSkipped() throws Exception {
-        byte[] pdf = PdfFixtures.pdfWithMediaBox(14000, 14000);
-        assertThat(PdfDocumentReader.read(pdf, null).renderedPages().get()).isEmpty();
+    void aHugeSoftMaskIsRefused() {
+        byte[] pdf = PdfFixtures.pdfWithHugeSoftMask(30000, 30000);
+        assertThatThrownBy(() -> PdfDocumentReader.read(pdf, null))
+                .isInstanceOf(UnsupportedDocumentException.class)
+                .hasMessage("IMAGE_TOO_LARGE");
+    }
+
+    @Test
+    void imagesOnDifferentPagesShareOneBudget() {
+        byte[] pdf = PdfFixtures.pdfWithDeclaredImagesOnPages(6000, 6000, 2);
+        assertThatThrownBy(() -> PdfDocumentReader.read(pdf, null))
+                .isInstanceOf(UnsupportedDocumentException.class)
+                .hasMessage("IMAGE_TOO_LARGE");
     }
 }
