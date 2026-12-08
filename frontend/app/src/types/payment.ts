@@ -16,6 +16,7 @@ export type DunningStage = 'REMINDER_DUE' | 'WARNING_1' | 'WARNING_2' | 'REPOSSE
 export type PaymentMethod = 'UPI' | 'CASH' | 'BANK_TRANSFER';
 
 export interface LastPayment {
+  id: string;
   amount: Paise;
   method: PaymentMethod;
   at: Iso8601;
@@ -85,7 +86,8 @@ export interface Payment {
   reversed: boolean;
 }
 
-export type AccountLineKind = 'RENT' | 'CHARGE' | 'PAYMENT' | 'REVERSAL';
+/** DEPOSIT and COMPANY: repairs paid from the deposit or by the company — shown, never owed. */
+export type AccountLineKind = 'RENT' | 'CHARGE' | 'PAYMENT' | 'REVERSAL' | 'DEPOSIT' | 'COMPANY';
 
 export interface AccountLine {
   kind: AccountLineKind;
@@ -131,6 +133,8 @@ export interface RiderAccount {
   /** One day of the plan, to the paisa — the rate a part week is charged at. */
   perDayAmount: Paise;
   depositHeld: Paise;
+  /** What a rider still on the bike must top the deposit back up by after repairs were taken from it. */
+  depositShort: Paise;
   usualMethod: PaymentMethod;
   owes: Paise;
   daysLate: number;

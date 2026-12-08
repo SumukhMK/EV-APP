@@ -48,6 +48,10 @@ public class UserService {
         User user = users.findById(id)
                 .orElseThrow(() -> NotFoundException.of("User", id));
 
+        if (actorRole != UserRole.SUPER_ADMIN && user.getRole() == UserRole.SUPER_ADMIN) {
+            throw new AccessDeniedException("Only a super admin can edit a super admin account");
+        }
+
         // SUPER_ADMIN grant: checked before the self-edit rules, so a tenant
         // admin promoting themselves gets the privilege denial (403), not the
         // self-edit one (422).

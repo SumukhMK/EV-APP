@@ -114,7 +114,8 @@ export function EditUserDialog({
           </Field>
           <Box sx={{ display: 'flex', gap: 2.5 }}>
             <Field label="Role" required>
-              <TextField select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
+              <TextField select value={role} onChange={(e) => setRole(e.target.value as UserRole)}
+                disabled={target?.role === 'SUPER_ADMIN' && user.roleKey !== 'SUPER_ADMIN'}>
                 {/* Only a super admin can grant super admin; a target who already holds it keeps it visible. */}
                 {USER_ROLES.filter((r) => r !== 'SUPER_ADMIN' || user.roleKey === 'SUPER_ADMIN' || r === target?.role).map((r) => (
                   <MenuItem key={r} value={r}>{USER_ROLE_LABEL[r]}</MenuItem>

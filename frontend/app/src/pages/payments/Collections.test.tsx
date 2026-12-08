@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { SessionContext, type SessionValue } from '../../app/sessionContext';
-import { getCollections, recordPayment, reversePayment } from '../../lib/api/payments';
+import { getCollections, getPayment, markReceiptIssued, recordPayment, reversePayment } from '../../lib/api/payments';
 import type { CollectionRow, Payment, UserRole } from '../../types';
 import { ApiError } from '../../lib/api/client';
 import { Collections } from './Collections';
@@ -13,6 +13,8 @@ vi.mock('../../lib/api/payments', () => ({
   getCollections: vi.fn(),
   recordPayment: vi.fn(),
   reversePayment: vi.fn(),
+  getPayment: vi.fn(),
+  markReceiptIssued: vi.fn(),
 }));
 
 const collections = vi.mocked(getCollections);
@@ -40,7 +42,7 @@ function row(over: Partial<CollectionRow>): CollectionRow {
 const ROWS: CollectionRow[] = [
   row({ riderId: 'R23', riderName: 'Harish Babu', owes: 500_000, daysLate: 12, stage: 'WARNING_1', usualMethod: 'CASH' }),
   row({ riderId: 'R13', riderName: 'Vikram Jadhav', owes: 140_000, vehicleId: 'FBLSS0144',
-    lastPayment: { amount: 1_000_000, method: 'UPI', at: '2026-11-22T11:05:31Z', by: 'Meenakshi Iyer' } }),
+    lastPayment: { id: 'p1', amount: 1_000_000, method: 'UPI', at: '2026-11-22T11:05:31Z', by: 'Meenakshi Iyer' } }),
   row({ riderId: 'R02', riderName: 'Raju Debnath', owes: -50_000 }),
 ];
 
@@ -77,6 +79,36 @@ beforeEach(() => {
 });
 
 describe('Collections', () => {
+  it('shows only the owed total and rider count in the Owes summaries', async () => {
+    show();
+    await screen.findByText('Harish Babu');
+    const owesTile = screen.getByRole('link', { name: /Owes.*6,400/ });
+    expect(owesTile).not.toHaveTextContent(/late/i);
+    const owesFilter = screen.getByRole('button', { name: /^Owes/ });
+    expect(owesFilter).toHaveTextContent('Owes');
+    expect(owesFilter).not.toHaveTextContent(/late/i);
+  });
+
+  it('opens and prints the latest receipt directly from the Paid tab', async () => {
+    collections.mockResolvedValue({ today: '2026-11-22', collectedToday: 100_000, paymentsToday: 1,
+      rows: [row({ riderId: 'R13', riderName: 'Vikram Jadhav', owes: 0,
+        lastPayment: { id: 'p1', amount: 100_000, method: 'UPI', at: '2026-11-22T11:05:31Z', by: 'Meenakshi Iyer' } })] });
+    vi.mocked(getPayment).mockResolvedValue(payment({ owedAfter: 0 }));
+    let finishIssuing!: () => void;
+    vi.mocked(markReceiptIssued).mockImplementation(() => new Promise<void>((resolve) => { finishIssuing = resolve; }));
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    show('FLEET_ADMIN', '/payments/collections?filter=paid');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Print receipt' }));
+    expect(getPayment).toHaveBeenCalledWith('p1');
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('RCPT-2026-000200');
+    await user.click(within(dialog).getByRole('button', { name: /^Print$/ }));
+    await waitFor(() => expect(markReceiptIssued).toHaveBeenCalledWith('p1'));
+    expect(print).not.toHaveBeenCalled();
+    finishIssuing();
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+  });
   it('shows one number per rider: owes, old credit or PAID, with the full last payment', async () => {
     show();
     expect(await screen.findByText('Harish Babu')).toBeInTheDocument();

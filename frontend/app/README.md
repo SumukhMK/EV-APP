@@ -10,6 +10,12 @@ npm run build    # typecheck + production build
 npm run lint
 ```
 
+## Full-stack browser test
+
+Playwright covers real sign-in, rider onboarding, vehicle assignment and reload
+persistence. See [e2e/README.md](e2e/README.md) for database/API setup, test
+credentials and commands you can run from the repository root.
+
 ## How a screen is put together
 
 ```
