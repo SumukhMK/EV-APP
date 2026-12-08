@@ -176,6 +176,22 @@ describe('scan Aadhaar on the onboarding form', () => {
     expect(screen.getByPlaceholderText('Address as per Aadhaar')).toHaveValue('');
     expect(screen.getByRole('combobox', { name: /Gender/ })).not.toHaveTextContent('Male');
     expect(screen.getByLabelText(/Date of birth/)).toHaveValue('1994-03-16');
+    // The state, city and PIN came from the first card's address, so they go too.
+    expect(screen.getByRole('combobox', { name: /State/ })).toHaveValue('');
+    expect(screen.getByLabelText(/PIN code/)).toHaveValue('');
+  }, 20000);
+
+  it('fills the state, city and PIN on the address step from the scanned address', async () => {
+    show();
+    const user = userEvent.setup({ delay: null });
+    await scanCard(user);
+    await acceptScan(user);
+
+    expect(screen.getByRole('combobox', { name: /State/ })).toHaveValue('Karnataka');
+    expect(screen.getByRole('combobox', { name: /City/ })).toHaveValue('Bengaluru');
+    const pin = screen.getByLabelText(/PIN code/);
+    expect(pin).toHaveValue('560027');
+    expect(document.querySelector(`label[for="${pin.id}"]`)).toHaveAttribute('data-shrink', 'true');
   }, 20000);
 
   it('flags a typed number whose last 4 differ from the QR, and clears it once it matches', async () => {
@@ -303,6 +319,39 @@ describe('scan Aadhaar on the onboarding form', () => {
       expect(source).not.toMatch(/^import[^\n]*ScanAadhaarDialog/m);
     }
   });
+});
+
+describe('same as permanent address', () => {
+  it('copies the permanent address, follows it while ticked, and empties the box when unticked', async () => {
+    show();
+    const user = userEvent.setup({ delay: null });
+    const permanent = screen.getByPlaceholderText('Address as per Aadhaar');
+    const local = screen.getByPlaceholderText('House, street, area');
+    await user.type(permanent, '12 MG Road, Bengaluru');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Same as permanent address' }));
+    expect(local).toHaveValue('12 MG Road, Bengaluru');
+    expect(local).toHaveAttribute('readonly');
+    expect(document.querySelector(`label[for="${local.id}"]`)).toHaveAttribute('data-shrink', 'true');
+
+    await user.type(permanent, ', Karnataka');
+    expect(local).toHaveValue('12 MG Road, Bengaluru, Karnataka');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Same as permanent address' }));
+    expect(local).toHaveValue('');
+    expect(local).not.toHaveAttribute('readonly');
+  }, 20000);
+
+  it('copies an address the scan filled', async () => {
+    show();
+    const user = userEvent.setup({ delay: null });
+    await scanCard(user);
+    await acceptScan(user);
+    await user.click(screen.getByRole('checkbox', { name: 'Same as permanent address' }));
+    expect(screen.getByPlaceholderText('House, street, area')).toHaveValue(
+      '12 MG Road, Shanthinagar, Bengaluru, Karnataka 560027',
+    );
+  }, 20000);
 });
 
 describe('keep a copy', () => {

@@ -1,11 +1,26 @@
 import { useCallback, useState, type RefObject } from 'react';
 import type { FieldValues, Path, PathValue, Resolver, UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { aadhaarLast4 } from '../../../lib/idnumbers';
+import { placeFromAddress } from '../../../lib/indiaPlaces';
 import type { ScanField, ScanFieldKey, ScanResult } from '../../../types/scan';
 
 /** Scan keys that are also fields on the onboarding form. */
 const FORM_FIELDS = ['name', 'dateOfBirth', 'gender', 'permanentAddress', 'aadhaarNumber'] as const;
 type PrefillField = (typeof FORM_FIELDS)[number];
+/** Address-step fields worked out from the scanned address, not read as fields of their own. */
+const PLACE_FIELDS = ['state', 'city', 'pinCode'] as const;
+type PlaceField = (typeof PLACE_FIELDS)[number];
+
+/** What a scan puts in each form field: its own fields, plus the state, city and PIN its address names. */
+function formValues(r: ScanResult | null): Partial<Record<PrefillField | PlaceField, string>> {
+  if (!r) return {};
+  const out: Partial<Record<PrefillField | PlaceField, string>> = {};
+  for (const key of FORM_FIELDS) {
+    const v = r.fields[key]?.value;
+    if (v) out[key] = v;
+  }
+  return { ...out, ...placeFromAddress(r.fields.permanentAddress?.value) };
+}
 
 export const QR_LAST4_MISMATCH = "The number doesn't match the QR's last 4 digits.";
 
@@ -55,7 +70,8 @@ export function useScanPrefill<T extends FieldValues>(
   const [copyKept, setCopyKept] = useState(false);
 
   /**
-   * Puts a scan into the form. A second scan replaces the first: a field the
+   * Puts a scan into the form, with the state, city and PIN its address
+   * names on the address step. A second scan replaces the first: a field the
    * first one filled and this one does not is emptied — while it still holds
    * what the first scan put there — so the form never mixes two people's
    * cards. A field staff changed since is left alone.
@@ -63,23 +79,26 @@ export function useScanPrefill<T extends FieldValues>(
    * @returns the form fields this scan set or emptied
    */
   const apply = useCallback(
-    (next: ScanResult, kept = false): PrefillField[] => {
+    (next: ScanResult, kept = false): Array<PrefillField | PlaceField> => {
       if (qrLast4Ref) qrLast4Ref.current = next.fields.aadhaarLast4?.value ?? null;
-      const touched: PrefillField[] = [];
-      for (const key of FORM_FIELDS) {
-        const before = result?.fields[key];
-        if (next.fields[key] || !before) continue;
-        if (String(getValues(key as Path<T>) ?? '').trim() === before.value.trim()) {
+      const before = formValues(result);
+      const after = formValues(next);
+      const keys = [...FORM_FIELDS, ...PLACE_FIELDS];
+      const touched: Array<PrefillField | PlaceField> = [];
+      for (const key of keys) {
+        const old = before[key];
+        if (after[key] || !old) continue;
+        if (String(getValues(key as Path<T>) ?? '').trim() === old.trim()) {
           setValue(key as Path<T>, '' as PathValue<T, Path<T>>, { shouldDirty: true });
           touched.push(key);
         }
       }
       setResult(next);
       setCopyKept(kept);
-      for (const key of FORM_FIELDS) {
-        const field = next.fields[key];
-        if (field) {
-          setValue(key as Path<T>, field.value as PathValue<T, Path<T>>, { shouldDirty: true, shouldValidate: true });
+      for (const key of keys) {
+        const value = after[key];
+        if (value) {
+          setValue(key as Path<T>, value as PathValue<T, Path<T>>, { shouldDirty: true, shouldValidate: true });
           touched.push(key);
         }
       }
