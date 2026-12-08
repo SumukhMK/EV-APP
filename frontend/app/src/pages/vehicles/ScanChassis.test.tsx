@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { getFormOptions } from '../../lib/api/reference';
 import { createVehicle } from '../../lib/api/vehicles';
 import { confirmScan, getScanCapabilities, scanChassisFile } from '../../lib/api/scans';
+import { DEMO_SAMPLE_MESSAGE } from '../../lib/api/scans.mock';
 import type { Vehicle } from '../../types';
 import { AddVehicle } from './AddVehicle';
 import addSource from './AddVehicle.tsx?raw';
@@ -71,6 +72,13 @@ describe('scan chassis', () => {
 
     expect(screen.getByLabelText(/Chassis number/)).toHaveValue('MD2A11CZ0NWA12346');
     expect(screen.getByText('Check this')).toBeInTheDocument();
+  });
+
+  it('tells a demo user the readings are sample data, not read from their photo', async () => {
+    show();
+    const user = userEvent.setup();
+    await scanPhoto(user, photo('my-own-plate.jpg'));
+    expect(screen.getByText(DEMO_SAMPLE_MESSAGE)).toBeInTheDocument();
   });
 
   it('fills the registration from an RC', async () => {

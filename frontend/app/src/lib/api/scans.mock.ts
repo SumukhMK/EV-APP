@@ -6,6 +6,14 @@ import { ApiError, delay } from './client';
 
 const LOCKED_PASSWORD = 'RAVI1994';
 
+/**
+ * The fixtures below never look inside the file, so every upload "reads" the
+ * same card or plate. Said on every file scan, so nobody trying the demo with
+ * their own document mistakes the sample for what the scanner found.
+ */
+export const DEMO_SAMPLE_MESSAGE = 'Demo mode: these are sample details, not read from your file.';
+const DEMO_SAMPLE = { code: 'DEMO_SAMPLE', field: null, message: DEMO_SAMPLE_MESSAGE };
+
 const LOCKED_MESSAGE =
   'This PDF is locked. Enter its password: first 4 letters of the name in capitals and the year of birth, e.g. RAVI1994.';
 
@@ -26,6 +34,7 @@ function aadhaarFixture(): ScanResult {
     chassisCandidates: [],
     // The server adds this whenever the QR carries only the last 4 digits.
     warnings: [
+      DEMO_SAMPLE,
       {
         code: 'AADHAAR_NUMBER_NOT_IN_QR',
         field: 'aadhaarNumber',
@@ -111,7 +120,10 @@ export function scanChassisFile(file: File, _model?: string): Promise<ScanResult
       { value: 'MD2A11CZ0NWA12346', confidence: 'LOW', problems: [] },
       { value: 'MD2A11CZ0NWA1234B', confidence: 'LOW', problems: [] },
     ],
-    warnings: [{ code: 'READ_FROM_PHOTO', field: null, message: 'Read from the photo \u2014 compare it with the plate.' }],
+    warnings: [
+      DEMO_SAMPLE,
+      { code: 'READ_FROM_PHOTO', field: null, message: 'Read from the photo \u2014 compare it with the plate.' },
+    ],
   });
 }
 
