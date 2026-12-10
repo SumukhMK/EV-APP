@@ -15,7 +15,7 @@ import { base, layout, mix, neutral, radius } from '../theme/tokens';
 import { railCollapse, railLabel } from '../theme/motion';
 import { useSession } from '../app/sessionContext';
 
-/** Initials for the collapsed persona button — two words at most. */
+/** Initials for the collapsed person button — two words at most. */
 function initials(name: string) {
   return name
     .split(' ')
@@ -31,7 +31,7 @@ function initials(name: string) {
  * table rules that are the product's actual signature.
  *
  * The rail is filtered to the current role, so a service manager and a fleet
- * hand see only the screens their job touches.
+ * hand see only the screens their job touches. The foot says who is signed in.
  *
  * Collapsed, it keeps the icons rather than disappearing: a rail that closes to
  * nothing has to be reopened from a button that is no longer on screen, and the
@@ -228,6 +228,8 @@ export function FleetNav({
       >
         {collapsed ? (
           <>
+            {/* The collapsed rail shows the person's initials; a click opens
+                the rail, where their name and role are spelled out. */}
             <Tooltip
               title={`${user.name} · ${USER_ROLE_LABEL[user.roleKey]}`}
               placement="right"

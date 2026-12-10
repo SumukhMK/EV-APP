@@ -4,6 +4,13 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useSession } from './sessionContext';
 
+/**
+ * The route gate. A rail drawn around screens whose every request is a 401
+ * helps nobody, so an unauthenticated visitor is sent to the login screen.
+ *
+ * This is convenience, not security. The API enforces access; this only keeps
+ * the client from asking questions it already knows the answer to.
+ */
 export function RequireSession({ children }: { children: ReactNode }) {
   const { signedIn, restoring } = useSession();
   const location = useLocation();

@@ -1,12 +1,10 @@
-import { DEMO_MOBILITY, verifyDemoCredentials } from '../../app/demoAccounts';
 import type { User } from '../../types';
-import { ApiError, IS_LIVE, request } from './client';
+import { request } from './client';
 import { clearTokens, setTokens } from './tokens';
 
 /**
- * The real auth calls (S0). Unlike every other module here there is no mock
- * twin: a fake login has nothing to authenticate against, and the mock build
- * signs in without asking the server anything at all.
+ * The real auth calls (S0). Unlike every other module here there is no test
+ * double: a fake login has nothing to authenticate against.
  */
 
 /**
@@ -34,10 +32,7 @@ export type LoginAccount = { accountType: 'RIDER' } | { accountType: 'STAFF'; mo
 export interface Mobility { id: string; name: string }
 
 export async function resolveStaffMobility(email: string, password: string): Promise<Mobility> {
-  if (IS_LIVE) return request('/auth/mobilities', { method: 'POST', anonymous: true, body: { email, password } });
-  const user = verifyDemoCredentials(email, password);
-  if (user.roleKey === 'RIDER') throw new ApiError('Invalid account type, email or password', 401);
-  return DEMO_MOBILITY;
+  return request('/auth/mobilities', { method: 'POST', anonymous: true, body: { email, password } });
 }
 
 export async function login(email: string, password: string, account: LoginAccount): Promise<AuthUser> {

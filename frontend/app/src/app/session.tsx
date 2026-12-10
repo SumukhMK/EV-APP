@@ -1,24 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { IS_LIVE, setSessionExpiredHandler } from '../lib/api/client';
-import { login as apiLogin, logout as apiLogout, me, type LoginAccount, type AuthUser } from '../lib/api/auth';
+import { setSessionExpiredHandler } from '../lib/api/client';
+import { login as apiLogin, logout as apiLogout, me, type AuthUser, type LoginAccount } from '../lib/api/auth';
 import { clearTokens, getRefreshToken, hasSession } from '../lib/api/tokens';
-import { SessionContext, type DemoUser, type SessionValue } from './sessionContext';
+import { SessionContext, type SessionUser, type SessionValue } from './sessionContext';
 
-import { DEMO_ACCOUNTS, DEMO_MOBILITY, verifyDemoCredentials } from './demoAccounts';
-import { ApiError } from '../lib/api/client';
+/**
+ * The session. Sign-in hits the API, the role comes off a signed token, and a
+ * reload restores the session from the stored token.
+ */
 
-const STORAGE_KEY = 'fleetech.demo.account';
+/**
+ * Who the screens see before anyone has signed in. Routes are gated on
+ * `signedIn`, so nothing renders against it; it holds the narrowest role so
+ * that a slip shows less, never more.
+ */
+const SIGNED_OUT: SessionUser = { name: '', roleKey: 'FLEET_STAFF', email: '' };
 
-
-function toDemoUser(user: AuthUser): DemoUser {
+function toSessionUser(user: AuthUser): SessionUser {
   return { name: user.name, roleKey: user.role, email: user.email };
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  return IS_LIVE ? <LiveSession>{children}</LiveSession> : <MockSession>{children}</MockSession>;
-}
-
-function LiveSession({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   // A stored token is only a claim to a session. It stays a claim until
   // /auth/me agrees, so first load starts as restoring, not as signed in.
@@ -70,7 +72,7 @@ function LiveSession({ children }: { children: ReactNode }) {
 
   const value = useMemo<SessionValue>(
     () => ({
-      user: user ? toDemoUser(user) : DEMO_ACCOUNTS[0],
+      user: user ? toSessionUser(user) : SIGNED_OUT,
       tenant: user?.tenantName ?? '',
       signedIn: user !== null,
       restoring,
@@ -79,38 +81,6 @@ function LiveSession({ children }: { children: ReactNode }) {
     }),
     [user, restoring, signIn, signOut],
   );
-
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
-}
-
-function MockSession({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<DemoUser | null>(() => {
-    try {
-      const email = sessionStorage.getItem(STORAGE_KEY);
-      return DEMO_ACCOUNTS.find((candidate) => candidate.email === email) ?? null;
-    } catch {
-      return null;
-    }
-  });
-
-  const value = useMemo<SessionValue>(() => ({
-    user: account ?? DEMO_ACCOUNTS[0],
-    tenant: DEMO_MOBILITY.name,
-    signedIn: account !== null,
-    restoring: false,
-    signIn: async (email, password, selection) => {
-      const match = verifyDemoCredentials(email, password);
-      const validSelection = selection.accountType === 'RIDER' ? match.roleKey === 'RIDER'
-        : match.roleKey !== 'RIDER' && selection.mobilityId === DEMO_MOBILITY.id;
-      if (!validSelection) throw new ApiError('Invalid account type, email or password', 401);
-      try { sessionStorage.setItem(STORAGE_KEY, match.email); } catch { /* In-memory session. */ }
-      setAccount(match);
-    },
-    signOut: () => {
-      try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* In-memory session. */ }
-      setAccount(null);
-    },
-  }), [account]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

@@ -8,7 +8,7 @@ import type { UserRole } from '../types';
  * remounts the whole tree on every edit to this file.
  */
 
-export interface DemoUser {
+export interface SessionUser {
   name: string;
   /** Drives which nav sections the rail shows. Not a security boundary. */
   roleKey: UserRole;
@@ -16,7 +16,7 @@ export interface DemoUser {
 }
 
 export interface SessionValue {
-  user: DemoUser;
+  user: SessionUser;
   tenant: string;
   signedIn: boolean;
   /** True while a stored token is being exchanged for its user on first load.

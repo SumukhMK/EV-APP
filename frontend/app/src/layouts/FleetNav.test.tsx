@@ -9,12 +9,10 @@ function renderNav(signOut: SessionValue['signOut'], collapsed = false) {
   const session: SessionValue = {
     user: { name: 'Meenakshi Iyer', roleKey: 'FLEET_ADMIN', email: 'meenakshi@g1mobility.in' },
     tenant: 'G1 Mobility Rentals',
-
     signedIn: true,
     restoring: false,
     signIn: vi.fn(),
     signOut,
-
   };
   return render(
     <MemoryRouter initialEntries={['/dashboard']}>

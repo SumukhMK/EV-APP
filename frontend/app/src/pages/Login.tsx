@@ -15,11 +15,11 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Mono } from '../components/Mono';
 import { useSession } from '../app/sessionContext';
-import { ApiError, IS_LIVE } from '../lib/api/client';
+import { ApiError } from '../lib/api/client';
 import { base, neutral } from '../theme/tokens';
 
 /**
- * The account determines the role after authentication. Demo mode uses local accounts.
+ * The account determines the role after authentication.
  *
  * Every failure the API can answer with gets its own line, so the user knows
  * which of the four it was: a field the server rejected (422, attached to the
@@ -213,9 +213,7 @@ export function Login() {
         </Paper>
 
         <Typography sx={{ fontSize: 12, color: neutral[600], textAlign: 'center' }}>
-          {IS_LIVE
-            ? 'Accounts are created by your administrator.'
-            : 'Enter the email and password for your demo account.'}
+          Accounts are created by your administrator.
         </Typography>
       </Box>
     </Box>

@@ -7,16 +7,21 @@ import { Login } from './Login';
 import { SessionContext, type SessionValue } from '../app/sessionContext';
 import { ApiError } from '../lib/api/client';
 
+vi.mock('../lib/api/auth', () => ({
+  resolveStaffMobility: vi.fn(async (email: string, password: string) => {
+    if (email === 'meenakshi@g1mobility.in' && password === 'staff-pass') return { id: 'g1', name: 'G1 Mobility Rentals' };
+    throw new ApiError('Invalid account type, email or password', 401);
+  }),
+}));
+
 function renderLogin(signIn: SessionValue['signIn']) {
   const session: SessionValue = {
     user: { name: 'Meenakshi Iyer', roleKey: 'FLEET_ADMIN', email: 'meenakshi@g1mobility.in' },
     tenant: 'G1 Mobility Rentals',
-
     signedIn: false,
     restoring: false,
     signIn,
     signOut: vi.fn(),
-
   };
   return render(
     <QueryClientProvider client={new QueryClient()}><MemoryRouter>
@@ -49,7 +54,7 @@ describe('Login', () => {
     renderLogin(signIn);
     await userEvent.click(screen.getByRole('tab', { name: 'Staff' }));
     await userEvent.type(screen.getByLabelText(/email/i), 'meenakshi@g1mobility.in');
-    await userEvent.type(screen.getByLabelText(/^Password/), 'demo-build');
+    await userEvent.type(screen.getByLabelText(/^Password/), 'staff-pass');
     const picker = screen.getByRole('combobox', { name: /mobility/i });
     await waitFor(() => expect(picker).toHaveTextContent('G1 Mobility Rentals'), { timeout: 3000 });
     expect(signIn).not.toHaveBeenCalled();
@@ -57,7 +62,7 @@ describe('Login', () => {
     expect(screen.getAllByRole('option')).toHaveLength(1);
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
-    expect(signIn).toHaveBeenCalledWith('meenakshi@g1mobility.in', 'demo-build', { accountType: 'STAFF', mobilityId: 'demo-g1' });
+    expect(signIn).toHaveBeenCalledWith('meenakshi@g1mobility.in', 'staff-pass', { accountType: 'STAFF', mobilityId: 'g1' });
   });
 
   it('passes what was typed to the session, not a hardcoded account', async () => {

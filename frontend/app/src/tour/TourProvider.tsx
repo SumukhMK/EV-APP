@@ -38,6 +38,13 @@ export function TourProvider({ children }: { children: ReactNode }) {
    */
   const [progress, setProgress] = useState(() => readProgress(email));
 
+  /**
+   * Signing out and in as someone else on the same machine changes who is
+   * signed in, and the new user has their own progress — they may be owed a tour the last one had
+   * seen. Adjusted during render rather than in an effect: React re-runs this
+   * component before touching the DOM, so the new user never gets one frame of
+   * the old user's tour, which an effect would have let through.
+   */
   const [lastEmail, setLastEmail] = useState(email);
   if (lastEmail !== email) {
     setLastEmail(email);

@@ -2,6 +2,7 @@ import type { StatusTone } from '../theme/tokens';
 import type {
   DeboardReason,
   DunningStage,
+  Gender,
   ExchangeReason,
   KycStatus,
   BillingDay,
@@ -241,6 +242,13 @@ export const PAYMENT_DAY_LABEL: Record<PaymentDay, string> = {
 
 /** The same seven days, for the billing day a rider's week ends on. */
 export const BILLING_DAY_LABEL: Record<BillingDay, string> = PAYMENT_DAY_LABEL;
+
+/** The form's words for a gender code; the scan dialog and the rider record show the same. */
+export const GENDER_LABEL: Record<Gender, string> = {
+  MALE: 'Male',
+  FEMALE: 'Female',
+  TRANSGENDER: 'Transgender',
+};
 
 /**
  * Today's price list, in paise, offered as suggestions in a combobox that

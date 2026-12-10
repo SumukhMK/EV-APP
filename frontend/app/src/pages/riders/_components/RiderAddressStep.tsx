@@ -1,6 +1,8 @@
 import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import TextField from '@mui/material/TextField';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { SelectField } from '../../../components/form/SelectField';
 import { MandatoryLabel } from '../../../components/form/MandatoryLabel';
@@ -18,7 +20,7 @@ import { digitsOnly, licenceMask, panMask } from '../../../lib/inputFormat';
  * parent stays readable at six steps.
  */
 export function RiderAddressStep({ step }: { step: number }) {
-  const { register, formState, control, setValue } = useFormContext();
+  const { register, formState, control, setValue, getValues } = useFormContext();
 
   // State first, then the cities of that state. A city picked for another
   // state is cleared, so the pair can never disagree.
@@ -30,6 +32,32 @@ export function RiderAddressStep({ step }: { step: number }) {
       setValue('city', '', { shouldValidate: Boolean(state) });
     }
   }, [state, city, cities, setValue]);
+
+  // Most riders live at the address on their Aadhaar, so the local address
+  // can follow the permanent one. While ticked it is a copy, kept in step
+  // with every change to the permanent address, and cannot be typed into.
+  const permanent = (useWatch({ control, name: 'permanentAddress' }) as string | undefined) ?? '';
+  const local = (useWatch({ control, name: 'localAddress' }) as string | undefined) ?? '';
+  const pinCode = (useWatch({ control, name: 'pinCode' }) as string | undefined) ?? '';
+  const [sameAsPermanent, setSameAsPermanent] = useState(
+    () => permanent.trim() !== '' && permanent === getValues('localAddress'),
+  );
+  useEffect(() => {
+    if (sameAsPermanent && getValues('localAddress') !== permanent) {
+      setValue('localAddress', permanent, { shouldDirty: true, shouldValidate: formState.isSubmitted });
+    }
+  }, [sameAsPermanent, permanent, getValues, setValue, formState.isSubmitted]);
+  const toggleSameAsPermanent = (checked: boolean) => {
+    setSameAsPermanent(checked);
+    setValue('localAddress', checked ? permanent : '', { shouldDirty: true, shouldValidate: formState.isSubmitted });
+  };
+
+  /**
+   * Keeps the label above a box filled from code (the copied address, the
+   * scanned PIN). The fields are uncontrolled, so MUI never hears of those
+   * values and would leave the label on top of the text.
+   */
+  const shrinkWhen = (value: string) => ({ inputLabel: { shrink: value !== '' ? true : undefined } });
 
   const fieldError = (name: string) => {
     const err = formState.errors[name] as { message?: string } | undefined;
@@ -52,8 +80,23 @@ export function RiderAddressStep({ step }: { step: number }) {
           multiline
           minRows={2}
           {...register('localAddress')}
+          slotProps={{
+            ...shrinkWhen(local),
+            htmlInput: { readOnly: sameAsPermanent },
+          }}
           error={fieldError('localAddress').error}
           helperText={fieldError('localAddress').helperText}
+        />
+        <FormControlLabel
+          sx={{ mt: -3 }}
+          control={
+            <Checkbox
+              size="small"
+              checked={sameAsPermanent}
+              onChange={(e) => toggleSameAsPermanent(e.target.checked)}
+            />
+          }
+          label="Same as permanent address"
         />
 
         <Box
@@ -82,7 +125,7 @@ export function RiderAddressStep({ step }: { step: number }) {
           <TextField
             label={<>PIN code <MandatoryLabel /></>}
             inputMode="numeric"
-            slotProps={{ htmlInput: { maxLength: 6 } }}
+            slotProps={{ ...shrinkWhen(pinCode), htmlInput: { maxLength: 6 } }}
             {...register('pinCode', {
               onChange: (e) => {
                 e.target.value = digitsOnly(e.target.value, 6);

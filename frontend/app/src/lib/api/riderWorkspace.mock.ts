@@ -3,11 +3,11 @@ import { getVehicle } from './vehicles.mock';
 import { getRiderAccount, getCollections, getPayment, markReceiptIssued } from './payments.mock';
 import { ApiError } from './client';
 import { listServiceJobs, createServiceJob } from './serviceJobs.mock';
-import type { RiderWorkspaceData, TicketRequest } from './riderWorkspace';
+import type { RiderWorkspaceData, TicketRequest } from './riderWorkspace.live';
 
 const DEMO_RIDER_ID = 'R03';
 
-export async function getDemoWorkspace(): Promise<RiderWorkspaceData> {
+export async function getWorkspace(): Promise<RiderWorkspaceData> {
   const [rider, account, collections, allJobs] = await Promise.all([
     getRider(DEMO_RIDER_ID), getRiderAccount(DEMO_RIDER_ID), getCollections(), listServiceJobs(),
   ]);
@@ -28,7 +28,7 @@ export async function getDemoWorkspace(): Promise<RiderWorkspaceData> {
   };
 }
 
-export async function submitDemoTicket(request: TicketRequest) {
+export async function submitTicket(request: TicketRequest) {
   const rider = await getRider(DEMO_RIDER_ID);
   if (!rider.currentVehicleId) throw new Error('You need an assigned vehicle to request service');
   await createServiceJob({
@@ -38,7 +38,7 @@ export async function submitDemoTicket(request: TicketRequest) {
   });
 }
 
-export async function downloadDemoReceipt(paymentId: string) {
+export async function downloadRiderReceipt(paymentId: string) {
   const payment = await getPayment(paymentId);
   if (payment.riderId !== DEMO_RIDER_ID) throw new ApiError('Payment not found', 404);
   if (payment.reversed || payment.reversesId) throw new ApiError('Payment reversed', 409);

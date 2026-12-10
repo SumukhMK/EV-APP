@@ -55,7 +55,7 @@ const createdRider: Rider = {
 
 /** Fill every required field so the submit reaches the API. */
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByPlaceholderText('12 digit Aadhaar number'), '123456789012');
+  await user.type(screen.getByPlaceholderText('12 digit Aadhaar number'), '234567890124');
   await user.type(screen.getByPlaceholderText('As on Aadhaar'), 'Ravi Kumar');
   await user.type(screen.getByPlaceholderText('Address as per Aadhaar'), '12 Main Road, Bengaluru');
   await user.type(screen.getByPlaceholderText('10 digit mobile number'), '9876543210');
@@ -123,6 +123,35 @@ describe('onboard rider — the form answers a refused submit', () => {
       expect(screen.getByText(label, { selector: 'label' }).textContent).not.toContain('*');
     }
   });
+});
+
+describe('onboard rider — date of birth and gender', () => {
+  /** Both come off the Aadhaar card; both optional, so neither is starred. */
+  it('sends the date of birth and gender when filled, and marks neither mandatory', async () => {
+    vi.mocked(onboardRider).mockResolvedValue(createdRider);
+    showWithRoutes();
+    const user = userEvent.setup({ delay: null });
+    await fillForm(user);
+    for (const label of [/Date of birth/, /Gender/]) {
+      expect(screen.getByText(label, { selector: 'label, .MuiInputLabel-root' }).textContent).not.toContain('*');
+    }
+    await user.type(screen.getByLabelText(/Date of birth/), '19940315');
+    await user.click(screen.getByRole('combobox', { name: /Gender/ }));
+    await user.click(await screen.findByRole('option', { name: 'Male' }));
+    await user.click(screen.getByRole('button', { name: 'Onboard rider' }));
+    await waitFor(() => expect(onboardRider).toHaveBeenCalled());
+    expect(vi.mocked(onboardRider).mock.calls[0][0]).toMatchObject({ dateOfBirth: '1994-03-15', gender: 'MALE' });
+  }, 20000);
+
+  it('sends nulls when they are left empty', async () => {
+    vi.mocked(onboardRider).mockResolvedValue(createdRider);
+    showWithRoutes();
+    const user = userEvent.setup({ delay: null });
+    await fillForm(user);
+    await user.click(screen.getByRole('button', { name: 'Onboard rider' }));
+    await waitFor(() => expect(onboardRider).toHaveBeenCalled());
+    expect(vi.mocked(onboardRider).mock.calls[0][0]).toMatchObject({ dateOfBirth: null, gender: null });
+  }, 20000);
 });
 
 describe('onboard rider — the confirmation lands before the route', () => {

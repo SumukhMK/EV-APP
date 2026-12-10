@@ -55,6 +55,8 @@ public record RiderDetailResponse(
         String drivingLicence,
         String platformRiderId,
         Long depositPaid,
+        java.time.LocalDate dateOfBirth,
+        Gender gender,
         boolean hasLoginAccount) {
 
     public static RiderDetailResponse from(RiderResponse r, Rider rider,
@@ -67,6 +69,7 @@ public record RiderDetailResponse(
                 rider.getPermanentAddress(), rider.getWhatsappNumber(), rider.getAlternateNumber1(),
                 rider.getLocalAddress(), rider.getCity(), rider.getStateName(), rider.getPinCode(),
                 rider.getLocationCoordinates(), rider.getPanNumber(), rider.getDrivingLicence(),
-                rider.getPlatformRiderId(), rider.getDepositPaidPaise(), rider.hasLoginAccount());
+                rider.getPlatformRiderId(), rider.getDepositPaidPaise(),
+                rider.getDateOfBirth(), rider.getGender(), rider.hasLoginAccount());
     }
 }

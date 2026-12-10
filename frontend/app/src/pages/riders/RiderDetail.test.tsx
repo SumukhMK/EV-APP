@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SessionContext, type SessionValue } from '../../app/sessionContext';
 import { decideKyc, getRider } from '../../lib/api/riders';
+import { getAadhaarCopyUrl } from '../../lib/api/scans';
+import { ApiError } from '../../lib/api/client';
 import { getRiderAccount } from '../../lib/api/payments';
 import type { RiderDetail as RiderDetailRecord } from '../../types';
 import { RiderDetail } from './RiderDetail';
@@ -14,6 +16,7 @@ vi.mock('../../lib/api/riders', () => ({
   decideKyc: vi.fn(),
 }));
 vi.mock('../../lib/api/payments', () => ({ getRiderAccount: vi.fn() }));
+vi.mock('../../lib/api/scans', () => ({ getAadhaarCopyUrl: vi.fn() }));
 vi.mock('../../lib/api/vehicles', () => ({
   getVehicle: vi.fn(),
 }));
@@ -43,19 +46,17 @@ const pending: RiderDetailRecord = {
 const session = {
   user: { name: 'Meenakshi Iyer', roleKey: 'FLEET_ADMIN', email: 'meenakshi@g1mobility.in' },
   tenant: 'G1 Mobility',
-
   signedIn: true,
   restoring: false,
   signIn: async () => {},
   signOut: () => {},
-
 } satisfies SessionValue;
 
-function show() {
+function show(roleKey: SessionValue['user']['roleKey'] = 'FLEET_ADMIN') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SessionContext.Provider value={session}>
+      <SessionContext.Provider value={{ ...session, user: { ...session.user, roleKey } }}>
         <MemoryRouter initialEntries={['/riders/R11']}>
           <Routes>
             <Route path="/riders/:riderId" element={<RiderDetail />} />
@@ -188,5 +189,36 @@ describe('Payment history panel', () => {
       await screen.findByText('No open plan. Rent is billed for as long as a bike is assigned.'),
     ).toBeInTheDocument();
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('Aadhaar copy', () => {
+  it('is offered to admins, opens the link in a new tab, and says when none is kept', async () => {
+    rider.mockResolvedValue(pending);
+    const copy = vi.mocked(getAadhaarCopyUrl);
+    const tab = { opener: 'x', location: { href: '' }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    copy.mockResolvedValueOnce({ url: 'https://files.example/copy', expiresInSeconds: 300 });
+    show();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'View Aadhaar copy' }));
+    await vi.waitFor(() => expect(tab.location.href).toBe('https://files.example/copy'));
+    expect(copy).toHaveBeenCalledWith('R11');
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(tab.opener).toBeNull();
+
+    copy.mockRejectedValueOnce(new ApiError('Not found', 404));
+    await user.click(screen.getByRole('button', { name: 'View Aadhaar copy' }));
+    expect(await screen.findByText('No copy is kept for this rider.')).toBeInTheDocument();
+    expect(tab.close).toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('is not offered to staff', async () => {
+    rider.mockResolvedValue(pending);
+    show('FLEET_STAFF');
+    await screen.findByText('QA Rider One');
+    expect(screen.queryByRole('button', { name: 'View Aadhaar copy' })).not.toBeInTheDocument();
   });
 });

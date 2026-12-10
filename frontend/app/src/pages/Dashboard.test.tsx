@@ -30,12 +30,10 @@ function renderDashboard(roleKey: SessionValue['user']['roleKey']) {
   const session: SessionValue = {
     user: { name: 'Test User', email: 'test@example.com', roleKey },
     tenant: 'Test Tenant',
-
     signedIn: true,
     restoring: false,
     signIn: vi.fn(),
     signOut: vi.fn(),
-
   };
 
   return render(

@@ -28,7 +28,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * join it (REQUIRED) and therefore run under the tenant. Unauthenticated
  * requests set an empty tenant, which RLS treats as "see nothing" — the safe
  * default. The auth endpoints override it with the {@code '*'} sentinel in
- * their own REQUIRES_NEW transactions.
+ * their own REQUIRES_NEW transactions. File-scan uploads are skipped too and
+ * set the tenant on their own short write transaction (see shouldNotFilter).
  *
  * <p>Two deliberate swallows:
  * <ul>
@@ -55,6 +56,22 @@ public class TenantFilter extends OncePerRequestFilter {
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout");
 
+    /**
+     * File scans (POST only). Their requests are slow by nature: the upload,
+     * a wait of up to 5 s for a parse slot, then the parse. Under this filter
+     * each would hold a pooled connection the whole time, so a burst of phone
+     * uploads could take the pool from every other request. They do no
+     * tenant-scoped reads; the one insert sets the tenant itself in its own
+     * transaction ({@code ScanLog}). Authentication and roles still apply:
+     * this filter runs after the JWT filter and only skips the transaction.
+     * The chassis-text parse and confirm endpoints are small JSON that read
+     * tenant data, so they stay under this filter; the chassis photo's one
+     * tenant read (the maker prefix) opens its own transaction.
+     */
+    private static final Set<String> FILE_SCAN_PATHS = Set.of(
+            "/api/v1/scans/aadhaar",
+            "/api/v1/scans/chassis");
+
     private final TransactionTemplate tx;
     private final JdbcTemplate jdbc;
 
@@ -80,11 +97,15 @@ public class TenantFilter extends OncePerRequestFilter {
      * data, and all three set the {@code '*'} sentinel on their own
      * transaction. {@code /api/v1/auth/me} is deliberately not in this list —
      * it reads the caller's own row under their tenant and needs this filter.
+     *
+     * <p>File scans are skipped for the same capacity reason; see
+     * {@link #FILE_SCAN_PATHS}.
      */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return AUTH_PATHS_WITHOUT_TENANT.contains(path);
+        return AUTH_PATHS_WITHOUT_TENANT.contains(path)
+                || ("POST".equals(request.getMethod()) && FILE_SCAN_PATHS.contains(path));
     }
 
     @Override

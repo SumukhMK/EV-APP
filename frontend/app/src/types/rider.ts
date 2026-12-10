@@ -48,6 +48,8 @@ export type PaymentDay =
  */
 export type PaymentMode = PaymentMethod;
 
+export type Gender = 'MALE' | 'FEMALE' | 'TRANSGENDER';
+
 /**
  * How this rider settles their rent — the standing arrangement, not a receipt.
  *
@@ -128,6 +130,9 @@ export interface OnboardRiderRequest {
   aadhaarNumber: string;
   name: string;
   permanentAddress: string;
+  /** Read off the Aadhaar card; both optional. ISO date. */
+  dateOfBirth?: string | null;
+  gender?: Gender | null;
 
   // Contact — step 2. One spare number beside the rider's own: the counter
   // asks for a single alternate, and a second slot only ever came back empty.
@@ -203,6 +208,8 @@ export interface RiderDetail extends Rider {
    * No Aadhaar here. It is stored encrypted and never returned, not masked.
    */
   permanentAddress?: string | null;
+  dateOfBirth?: string | null;
+  gender?: Gender | null;
   whatsappNumber?: string | null;
   alternateNumber1?: string | null;
   localAddress?: string | null;

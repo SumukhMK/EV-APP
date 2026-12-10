@@ -155,32 +155,20 @@ VITE_API_BASE = https://evrental-api.onrender.com/api/v1
 It is not a secret. It is a public URL, and Vite bakes it into the bundle at
 build time where anyone can read it.
 
-Leave it unset and the deploy stays the fixtures-only demo it has always been —
-which is the right state until the API is actually up.
+It is required. The build fails without it (`vite.config.ts`): there is no
+fixtures-only demo build any more, so an unset variable would otherwise ship a
+site whose every request goes nowhere.
 
-## What is live, and what is not
+## What the deployed site does
 
-Setting `VITE_API_BASE` does **not** wire the whole app. Only the modules with
-a backend switch over:
-
-| Module | Source |
-|---|---|
-| Auth | **API** (S0) |
-| Vehicles | **API** (S1) |
-| Riders, service jobs, assignments, payments, users, audit | fixtures, until S2–S6 land |
-
-That coexistence is the steady state, not a workaround — see
-`docs/backend/WORK_SPLIT.md` for what is left. Each module becomes live by
-adding a `.live.ts` twin beside its `.mock.ts` and two lines in its facade;
-`src/lib/api/vehicles.ts` is the worked example.
-
-Two consequences worth knowing before a demo:
+Every module talks to the API. The fixtures in `src/lib/api/*.mock.ts` are
+test doubles only: `vitest.config.ts` swaps them in for the test run, and the
+shipped bundle never imports them.
 
 - **Login is real.** Accounts come from the database; there is no sign-up
   screen, by design. The first admin is the bootstrap account above.
-- **The persona switch disappears.** The role comes off a signed token and
-  cannot be changed client-side. A control that appears to change your role
-  without changing it is worse than no control.
+- **There is no persona switch.** The role comes off a signed token and
+  cannot be changed client-side.
 
 ## Running the whole thing locally
 

@@ -112,3 +112,20 @@ describe('add vehicle validation guidance', () => {
     expect(create).not.toHaveBeenCalled();
   });
 });
+
+describe('add vehicle chassis warnings', () => {
+  it('offers the corrected number and never blocks saving', async () => {
+    formOptions.mockResolvedValue({ hubs: [], models: [] });
+    show();
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText(/Chassis number/), 'MD2A11CZ5OWC12345');
+
+    expect(await screen.findByText('Did you mean MD2A11CZ50WC12345?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save vehicle' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Use it' }));
+    expect(screen.getByLabelText(/Chassis number/)).toHaveValue('MD2A11CZ50WC12345');
+    expect(screen.queryByText(/Did you mean/)).not.toBeInTheDocument();
+  });
+});
