@@ -13,6 +13,9 @@ WORKDIR /build
 # code edit reuses the downloaded dependencies instead of fetching them again.
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
+# Windows checkouts may carry CRLF or lose the executable bit. The wrapper
+# must have a Unix shebang and be executable inside the Linux build image.
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 RUN ./mvnw -B -ntp dependency:go-offline
 
 COPY src/ src/

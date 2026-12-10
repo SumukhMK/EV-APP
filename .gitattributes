@@ -1,2 +1,7 @@
 # Windows batch files misparse labels and blocks with LF endings.
 *.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Shell scripts run in Linux containers or on macOS, including Windows checkouts.
+*.sh text eol=lf
+backend/mvnw text eol=lf
