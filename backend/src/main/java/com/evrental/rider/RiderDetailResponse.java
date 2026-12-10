@@ -56,7 +56,8 @@ public record RiderDetailResponse(
         String platformRiderId,
         Long depositPaid,
         java.time.LocalDate dateOfBirth,
-        Gender gender) {
+        Gender gender,
+        boolean hasLoginAccount) {
 
     public static RiderDetailResponse from(RiderResponse r, Rider rider,
                                            List<RiderAssignmentRow> assignments) {
@@ -69,6 +70,6 @@ public record RiderDetailResponse(
                 rider.getLocalAddress(), rider.getCity(), rider.getStateName(), rider.getPinCode(),
                 rider.getLocationCoordinates(), rider.getPanNumber(), rider.getDrivingLicence(),
                 rider.getPlatformRiderId(), rider.getDepositPaidPaise(),
-                rider.getDateOfBirth(), rider.getGender());
+                rider.getDateOfBirth(), rider.getGender(), rider.hasLoginAccount());
     }
 }

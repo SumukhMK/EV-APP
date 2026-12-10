@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useSession } from './app/sessionContext';
 import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,7 +8,7 @@ import { router } from './app/router';
 import { SessionProvider } from './app/session';
 import { theme } from './theme/theme';
 
-const queryClient = new QueryClient({
+const makeClient = () => new QueryClient({
   defaultOptions: {
     queries: {
       // A live desk has other people, other tabs and the API itself changing
@@ -22,15 +24,23 @@ const queryClient = new QueryClient({
   },
 });
 
+function AccountRoutes() {
+  const { user, signedIn } = useSession();
+  return <CachedRoutes key={signedIn ? user.email : 'anonymous'} />;
+}
+
+function CachedRoutes() {
+  const [client] = useState(makeClient);
+  return <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>;
+}
+
 export default function App() {
   return (
     <ThemeProvider theme={theme} defaultMode="dark" modeStorageKey="fleetech-mode">
       <CssBaseline />
-      <QueryClientProvider client={queryClient}>
-        <SessionProvider>
-          <RouterProvider router={router} />
-        </SessionProvider>
-      </QueryClientProvider>
+      <SessionProvider>
+        <AccountRoutes />
+      </SessionProvider>
     </ThemeProvider>
   );
 }

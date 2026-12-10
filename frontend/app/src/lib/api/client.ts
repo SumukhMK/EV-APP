@@ -6,7 +6,7 @@
  * the app itself never resolves from fixtures.
  */
 
-import { clearTokens, getAccessToken, getRefreshToken, setTokens } from './tokens';
+import { clearTokens, currentSessionVersion, getAccessToken, getRefreshToken, setTokens } from './tokens';
 
 /**
  * Trimmed, and a trailing slash removed.
@@ -74,6 +74,7 @@ export function setSessionExpiredHandler(handler: ExpiryListener | null) {
 }
 
 export interface RequestOptions {
+  responseType?: 'blob';
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   /** Sent as multipart. Used by the CSV import, which posts a file, not JSON. */
@@ -157,6 +158,7 @@ function refreshSession(): Promise<boolean> {
       });
       if (!response.ok) return false;
       const body = await response.json();
+      if (getRefreshToken() !== token) return false;
       setTokens(body.accessToken, body.refreshToken);
       return true;
     } catch {
@@ -199,6 +201,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs ?? (file ? 30_000 : 15_000));
 
+  const version = currentSessionVersion();
   const send = async (): Promise<Response> => {
     const headers: Record<string, string> = {};
     const token = getAccessToken();
@@ -226,7 +229,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     let response = await send();
 
     if (response.status === 401 && !anonymous) {
+      if (version !== currentSessionVersion()) throw await toApiError(response);
       const refreshed = await refreshSession();
+      if (version !== currentSessionVersion()) throw await toApiError(response);
       if (refreshed) {
         response = await send();
       } else {
@@ -237,6 +242,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
 
     if (!response.ok) throw await toApiError(response);
+
+    if (options.responseType === 'blob') return await response.blob() as T;
 
     // 204, and any other body-less success.
     if (response.status === 204 || response.headers.get('content-length') === '0') {

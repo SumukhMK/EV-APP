@@ -17,6 +17,8 @@ import type * as reference from '../lib/api/reference';
 import * as referenceDouble from '../lib/api/reference.mock';
 import type * as riders from '../lib/api/riders';
 import * as ridersDouble from '../lib/api/riders.mock';
+import type * as riderWorkspace from '../lib/api/riderWorkspace';
+import * as riderWorkspaceDouble from '../lib/api/riderWorkspace.mock';
 import type * as scans from '../lib/api/scans';
 import * as scansDouble from '../lib/api/scans.mock';
 import type * as serviceJobs from '../lib/api/serviceJobs';
@@ -36,6 +38,7 @@ export const apiDoubles = {
   payments: paymentsDouble satisfies Fns<typeof payments>,
   reference: referenceDouble satisfies Fns<typeof reference>,
   riders: ridersDouble satisfies Fns<typeof riders>,
+  riderWorkspace: riderWorkspaceDouble satisfies Fns<typeof riderWorkspace>,
   scans: scansDouble satisfies Fns<typeof scans>,
   serviceJobs: serviceJobsDouble satisfies Fns<typeof serviceJobs>,
   users: usersDouble satisfies Fns<typeof users>,

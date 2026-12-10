@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { LoginAccount } from '../lib/api/auth';
 import type { UserRole } from '../types';
 
 /**
@@ -21,7 +22,7 @@ export interface SessionValue {
   /** True while a stored token is being exchanged for its user on first load.
    * Routing must wait on it, or a reload bounces a signed-in user to /login. */
   restoring: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string, account: LoginAccount) => Promise<void>;
   signOut: () => void;
 }
 

@@ -19,6 +19,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { getAadhaarCopyUrl } from '../../lib/api/scans';
 import { ApiError } from '../../lib/api/client';
+import { RiderLoginSetup } from './_components/RiderLoginSetup';
 import { decideKyc, getRider } from '../../lib/api/riders';
 import { getRiderAccount } from '../../lib/api/payments';
 import { canCollectPayments } from '../../lib/roles';
@@ -216,7 +217,9 @@ export function RiderDetail() {
           alignItems: 'start',
         }}
       >
-        <Panel label="Profile">
+        <Panel label="Profile" action={(user.roleKey === 'SUPER_ADMIN' || user.roleKey === 'FLEET_ADMIN') && (
+          r.hasLoginAccount ? <StateChip label="Rider login enabled" tone="good" /> : <RiderLoginSetup rider={r} />
+        )}>
           <DefinitionList
             columns={2}
             items={[

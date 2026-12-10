@@ -119,3 +119,7 @@ from the configured API. It cannot pass using the app's mock fixtures.
 For CI, start an isolated Postgres/API stack, supply credentials as CI secrets,
 run `npm ci` and `npx playwright install --with-deps chromium` from `frontend/app`,
 then run `npm run test:e2e`. Do not run this mutating test against production.
+
+### Rider workspace
+
+Run `npm.cmd --prefix frontend/app run test:e2e -- rider-workspace.spec.ts` from the repository root with the live local backend running. The local fleet seed links `rider@g1mobility.in` (password `demo-build`) to Dulan Hajong. The test signs in as Rider, visits all five pages, reloads Profile and checks that the staff Users page is blocked. Set `E2E_RIDER_EMAIL` and `E2E_RIDER_PASSWORD` for another linked development account. For the staff assignment test, set `E2E_MOBILITY` to the fleet name shown in the Staff mobility picker.

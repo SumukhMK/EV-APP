@@ -1,0 +1,36 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [3 0 R] >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 550] /Resources << /XObject << /Receipt 4 0 R >> /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /XObject /Subtype /Image /Width 1200 /Height 1650 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length @length@ >>
+stream
+@image@>
+endstream
+endobj
+5 0 obj
+<< /Length @contentLength@ >>
+stream
+q 400 0 0 550 0 0 cm /Receipt Do Q
+@text@
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+@1@ 00000 n 
+@2@ 00000 n 
+@3@ 00000 n 
+@4@ 00000 n 
+@5@ 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+@xref@
+%%EOF

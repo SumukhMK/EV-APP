@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setSessionExpiredHandler } from '../lib/api/client';
-import { login as apiLogin, logout as apiLogout, me, type AuthUser } from '../lib/api/auth';
+import { login as apiLogin, logout as apiLogout, me, type AuthUser, type LoginAccount } from '../lib/api/auth';
 import { clearTokens, getRefreshToken, hasSession } from '../lib/api/tokens';
 import { SessionContext, type SessionUser, type SessionValue } from './sessionContext';
 
@@ -58,8 +58,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => setSessionExpiredHandler(null);
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    setUser(await apiLogin(email, password));
+  const signIn = useCallback(async (email: string, password: string, account: LoginAccount) => {
+    setUser(await apiLogin(email, password, account));
   }, []);
 
   const signOut = useCallback(() => {

@@ -26,15 +26,15 @@ export function RequireRole({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
 
   const allowed = rolesForPath(pathname);
-  if (!allowed || allowed.includes(user.roleKey)) return children;
+  if (allowed.includes(user.roleKey)) return children;
 
   return (
     <EmptyState
       title="Not available for your role"
       description={`This screen is not part of what a ${USER_ROLE_LABEL[user.roleKey].toLowerCase()} does. If you need it, ask an administrator to change your role.`}
       action={
-        <Button component={Link} to="/dashboard" variant="outlined">
-          Back to dashboard
+        <Button component={Link} to={user.roleKey === 'RIDER' ? '/rider/home' : '/dashboard'} variant="outlined">
+          {user.roleKey === 'RIDER' ? 'Back to rider home' : 'Back to dashboard'}
         </Button>
       }
     />

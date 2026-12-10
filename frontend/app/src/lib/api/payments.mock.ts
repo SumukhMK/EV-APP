@@ -22,13 +22,14 @@ export async function reversePayment(paymentId: string, reason: string): Promise
   return delay(ledger.reversePayment(paymentId, reason));
 }
 
-export async function markReceiptIssued(_paymentId: string): Promise<void> {
+export async function markReceiptIssued(paymentId: string): Promise<void> {
+  ledger.markReceiptIssued(paymentId);
   return delay(undefined);
 }
 
 export async function getPayment(paymentId: string): Promise<Payment> {
   const payment = ledger.paymentById(paymentId);
-  if (!payment) throw new Error('No such payment');
+  if (!payment) throw new ApiError('Payment not found', 404);
   return delay(payment);
 }
 

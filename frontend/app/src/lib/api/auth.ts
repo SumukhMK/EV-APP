@@ -3,9 +3,8 @@ import { request } from './client';
 import { clearTokens, setTokens } from './tokens';
 
 /**
- * The real auth calls (S0). Unlike every other module here there is no mock
- * twin: a fake login has nothing to authenticate against, and the mock build
- * signs in without asking the server anything at all.
+ * The real auth calls (S0). Unlike every other module here there is no test
+ * double: a fake login has nothing to authenticate against.
  */
 
 /**
@@ -29,12 +28,20 @@ interface AuthResponse {
  * `anonymous` because there is no session yet to refresh — without it a wrong
  * password would trigger a refresh attempt on the way to reporting itself.
  */
-export async function login(email: string, password: string): Promise<AuthUser> {
+export type LoginAccount = { accountType: 'RIDER' } | { accountType: 'STAFF'; mobilityId: string };
+export interface Mobility { id: string; name: string }
+
+export async function resolveStaffMobility(email: string, password: string): Promise<Mobility> {
+  return request('/auth/mobilities', { method: 'POST', anonymous: true, body: { email, password } });
+}
+
+export async function login(email: string, password: string, account: LoginAccount): Promise<AuthUser> {
   const body = await request<AuthResponse>('/auth/login', {
     method: 'POST',
-    body: { email, password },
+    body: { email, password, ...account },
     anonymous: true,
   });
+  clearTokens();
   setTokens(body.accessToken, body.refreshToken);
   return body.user;
 }
@@ -47,15 +54,15 @@ export async function login(email: string, password: string): Promise<AuthUser> 
  * must not have.
  */
 export async function logout(refreshToken: string | null): Promise<void> {
+  clearTokens();
   try {
     await request<void>('/auth/logout', {
       method: 'POST',
       body: { refreshToken },
+      anonymous: true,
     });
   } catch {
     // Already expired, or unreachable. Either way the session ends here.
-  } finally {
-    clearTokens();
   }
 }
 

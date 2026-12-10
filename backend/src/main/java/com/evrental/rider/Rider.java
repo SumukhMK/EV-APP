@@ -48,6 +48,13 @@ public class Rider {
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
 
+    @Column(name = "login_user_id", insertable = false, updatable = false)
+    private UUID loginUserId;
+
+    public boolean hasLoginAccount() {
+        return loginUserId != null;
+    }
+
     /**
      * The human-facing id ("R01"), unique per tenant. The database primary
      * key above stays the UUID every join uses; this is what every screen,

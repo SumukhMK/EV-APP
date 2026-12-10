@@ -38,8 +38,10 @@ test('sign in, onboard a rider, assign a ready vehicle and verify persistence', 
 
   await test.step('sign in through the frontend and verify the login API', async () => {
     await page.goto('/login');
+    await page.getByRole('tab', { name: 'Staff' }).click();
     await page.getByLabel(/^Email/).fill(email);
     await page.getByLabel(/^Password/).fill(password);
+    await expect(page.getByRole('combobox', { name: /Mobility/ })).toHaveText(process.env.E2E_MOBILITY || 'G1 Mobility');
     const loginResponse = page.waitForResponse((response) => matches(response, '/auth/login', 'POST'));
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const response = await loginResponse;
