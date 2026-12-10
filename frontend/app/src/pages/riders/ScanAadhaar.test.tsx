@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { onboardRider } from '../../lib/api/riders';
 import { confirmScan, getScanCapabilities, scanAadhaarFile } from '../../lib/api/scans';
-import { DEMO_SAMPLE_MESSAGE } from '../../lib/api/scans.mock';
 import type { Rider, ScanResult } from '../../types';
 import { OnboardRider } from './OnboardRider';
 import { COPY_NOT_LINKED } from './_components/useScanPrefill';
@@ -115,13 +114,6 @@ describe('scan Aadhaar on the onboarding form', () => {
     expect(screen.getAllByText('Verified')).toHaveLength(4);
     expect(screen.getByText(/The QR only holds the last 4 digits/)).toBeInTheDocument();
   }, 20000);
-
-  it('tells a demo user the details are sample data, not read from their file', async () => {
-    show();
-    const user = userEvent.setup();
-    await scanCard(user, pdf('my-own-card.pdf'));
-    expect(await screen.findByText(DEMO_SAMPLE_MESSAGE)).toBeInTheDocument();
-  });
 
   it('lifts the name and address labels clear of the values a scan filled', async () => {
     show();

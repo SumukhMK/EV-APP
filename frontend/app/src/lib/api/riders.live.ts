@@ -2,12 +2,23 @@ import type {
   Facet,
   OnboardRiderRequest,
   Page,
+  Platform,
   Rider,
   RiderStatus,
   RiderDetail,
+  VehicleState,
 } from '../../types';
 import { request } from './client';
-import type { RiderQuery } from './riders.mock';
+
+/** Filters and paging for the rider list and its facets. */
+export interface RiderQuery {
+  page?: number;
+  size?: number;
+  q?: string;
+  status?: RiderStatus | 'ALL';
+  platform?: Platform | 'ALL';
+  vehicleState?: VehicleState | 'ALL';
+}
 
 /**
  * The riders module against the real API (S2).

@@ -12,7 +12,7 @@ import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { Mono } from '../components/Mono';
 import { useSession } from '../app/sessionContext';
-import { ApiError, IS_LIVE } from '../lib/api/client';
+import { ApiError } from '../lib/api/client';
 import { base, neutral } from '../theme/tokens';
 
 /**
@@ -33,9 +33,9 @@ import { base, neutral } from '../theme/tokens';
  */
 export function Login() {
   const navigate = useNavigate();
-  const { signIn, user, tenant } = useSession();
-  const [email, setEmail] = useState(IS_LIVE ? '' : user.email);
-  const [password, setPassword] = useState(IS_LIVE ? '' : 'demo-build');
+  const { signIn, tenant } = useSession();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [pending, setPending] = useState(false);
@@ -164,9 +164,7 @@ export function Login() {
         </Paper>
 
         <Typography sx={{ fontSize: 12, color: neutral[600], textAlign: 'center' }}>
-          {IS_LIVE
-            ? 'Accounts are created by your administrator.'
-            : 'Demo build — no authentication yet. Any credentials sign in.'}
+          Accounts are created by your administrator.
         </Typography>
       </Box>
     </Box>

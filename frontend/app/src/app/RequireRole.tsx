@@ -16,12 +16,6 @@ import { useSession } from './sessionContext';
  * rail and this gate now read the same table in `nav.ts`, so a section that is
  * hidden is also shut.
  *
- * Unlike `RequireSession` this applies in the demo build too. A walkthrough
- * that switches to the service manager to show "the workshop never sees the
- * money screens" should not be contradicted by the address bar; and the demo
- * keeps its own escape hatch, because switching back to the admin persona is
- * one click in the rail.
- *
  * Still not security. The API is the gate that counts — every screen behind
  * this one asks the server for its data, and the server answers to the token,
  * not to the route. This stops the client asking questions it already knows

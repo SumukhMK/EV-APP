@@ -5,7 +5,6 @@ import type {
   Platform,
   Rider,
   RiderStatus,
-  VehicleState,
   RiderDetail,
   RiderAssignmentRow,
 } from '../../types';
@@ -13,23 +12,15 @@ import { riders } from '../../mocks/riders';
 import { assignmentsByVehicle, vehicles } from '../../mocks/vehicles';
 import { ApiError, delay, paginate } from './client';
 import { RIDER_STATUS_LABEL } from '../labels';
+import type { RiderQuery } from './riders.live';
 
 /**
  * OWNER: SMK (contract + mock). Abhiram's rider screens consume this and do
  * not reach into src/mocks. If a rider screen needs a field that isn't here,
  * raise it — the field is added to the type first, then the mock.
  *
- * Mock half of the S2 module — riders.ts picks between this and riders.live.
+ * Test double for the S2 module (see vitest.config.ts).
  */
-
-export interface RiderQuery {
-  page?: number;
-  size?: number;
-  q?: string;
-  status?: RiderStatus | 'ALL';
-  platform?: Platform | 'ALL';
-  vehicleState?: VehicleState | 'ALL';
-}
 
 function match(r: Rider, query: RiderQuery) {
   if (query.status && query.status !== 'ALL' && r.status !== query.status) return false;

@@ -16,8 +16,7 @@ import { RETURN_DESTINATIONS } from '../serviceWorkflow';
 /**
  * OWNER: SMK (contract + mock). The three assignment events, screens 10–12.
  *
- * Mock half of the S5 module — assignments.ts picks between this and
- * assignments.live.
+ * Test double for the S5 module (see vitest.config.ts).
  *
  * Each one moves both sides — the rider's `currentVehicleId` and the bike's
  * state and rider — in a single call, because that is the invariant the

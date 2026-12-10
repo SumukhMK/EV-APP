@@ -51,22 +51,6 @@ describe('scans mock', () => {
     expect(r.chassisCandidates[0].problems).toContain('LENGTH');
   });
 
-  // The fixtures ignore the file, so a demo user uploading their own card
-  // must be told the result is not theirs.
-  it('labels an Aadhaar scan as sample data, not read from the file', async () => {
-    const r = await scans.scanAadhaarFile(pdf('anyone.pdf'));
-    expect(r.warnings).toContainEqual({ code: 'DEMO_SAMPLE', field: null, message: scans.DEMO_SAMPLE_MESSAGE });
-  });
-
-  it('labels a chassis photo scan as sample data, not read from the file', async () => {
-    const r = await scans.scanChassisFile(new File(['x'], 'plate.jpg', { type: 'image/jpeg' }));
-    expect(r.warnings).toContainEqual({ code: 'DEMO_SAMPLE', field: null, message: scans.DEMO_SAMPLE_MESSAGE });
-  });
-
-  it('does not label typed chassis text, which is echoed back as typed', async () => {
-    const r = await scans.parseChassis(['MD2A11CZ0NWA12345']);
-    expect(r.warnings.map((w) => w.code)).not.toContain('DEMO_SAMPLE');
-  });
 
   it('reports capabilities and confirms with no value', async () => {
     expect(await scans.getScanCapabilities()).toEqual({ ocr: true, storage: true });

@@ -20,21 +20,8 @@ import {
 import { ApiError, delay, paginate } from './client';
 import { VEHICLE_STATE_LABEL } from '../labels';
 import { riders } from '../../mocks/riders';
-
-/** Derive the make from the model name. */
-export function deriveMake(model: string): string {
-  return model.startsWith('Eagle') ? 'e-Connects' : 'e-Sprinto';
-}
-
-export interface VehicleQuery {
-  page?: number;
-  size?: number;
-  q?: string;
-  state?: VehicleState | 'ALL';
-  hub?: string | 'ALL';
-  make?: string | 'ALL';
-  batteryType?: BatteryType | 'ALL';
-}
+import { deriveMake } from '../vehicleMake';
+import type { VehicleQuery } from './vehicles.live';
 
 function match(v: Vehicle, query: VehicleQuery) {
   if (query.state && query.state !== 'ALL' && v.state !== query.state) return false;
