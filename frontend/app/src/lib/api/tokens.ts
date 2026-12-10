@@ -51,7 +51,12 @@ export function setTokens(access: string, refresh: string) {
   write(REFRESH_KEY, refresh);
 }
 
+// An in-flight call from a signed-out account must never refresh or retry as the next account.
+let sessionVersion = 0;
+export const currentSessionVersion = () => sessionVersion;
+
 export function clearTokens() {
+  sessionVersion++;
   accessToken = null;
   refreshToken = null;
   write(ACCESS_KEY, null);

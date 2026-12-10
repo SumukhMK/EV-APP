@@ -58,12 +58,12 @@ function renderTour(path = '/dashboard', role: UserRole = 'FLEET_ADMIN') {
   const session: SessionValue = {
     user: { name: 'Meenakshi Iyer', roleKey: role, email: EMAIL },
     tenant: 'G1 Mobility Rentals',
-    personas: [],
+
     signedIn: true,
     restoring: false,
     signIn: vi.fn(),
     signOut: vi.fn(),
-    switchPersona: vi.fn(),
+
   };
   return render(
     <MemoryRouter initialEntries={[path]}>

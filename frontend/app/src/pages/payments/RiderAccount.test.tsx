@@ -24,8 +24,8 @@ it('keeps payment history and reversal available without a receipt action', asyn
   vi.mocked(getRiderAccount).mockResolvedValue(account);
   const session: SessionValue = {
     user: { name: 'Admin', email: 'admin@example.com', roleKey: 'FLEET_ADMIN' },
-    tenant: 'Test', personas: [], signedIn: true, restoring: false,
-    signIn: vi.fn(), signOut: vi.fn(), switchPersona: vi.fn(),
+    tenant: 'Test', signedIn: true, restoring: false,
+    signIn: vi.fn(), signOut: vi.fn(),
   };
   render(
     <QueryClientProvider client={new QueryClient()}>

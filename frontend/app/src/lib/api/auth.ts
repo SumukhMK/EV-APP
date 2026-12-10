@@ -1,5 +1,6 @@
+import { DEMO_MOBILITY, verifyDemoCredentials } from '../../app/demoAccounts';
 import type { User } from '../../types';
-import { request } from './client';
+import { ApiError, IS_LIVE, request } from './client';
 import { clearTokens, setTokens } from './tokens';
 
 /**
@@ -29,12 +30,23 @@ interface AuthResponse {
  * `anonymous` because there is no session yet to refresh — without it a wrong
  * password would trigger a refresh attempt on the way to reporting itself.
  */
-export async function login(email: string, password: string): Promise<AuthUser> {
+export type LoginAccount = { accountType: 'RIDER' } | { accountType: 'STAFF'; mobilityId: string };
+export interface Mobility { id: string; name: string }
+
+export async function resolveStaffMobility(email: string, password: string): Promise<Mobility> {
+  if (IS_LIVE) return request('/auth/mobilities', { method: 'POST', anonymous: true, body: { email, password } });
+  const user = verifyDemoCredentials(email, password);
+  if (user.roleKey === 'RIDER') throw new ApiError('Invalid account type, email or password', 401);
+  return DEMO_MOBILITY;
+}
+
+export async function login(email: string, password: string, account: LoginAccount): Promise<AuthUser> {
   const body = await request<AuthResponse>('/auth/login', {
     method: 'POST',
-    body: { email, password },
+    body: { email, password, ...account },
     anonymous: true,
   });
+  clearTokens();
   setTokens(body.accessToken, body.refreshToken);
   return body.user;
 }
@@ -47,15 +59,15 @@ export async function login(email: string, password: string): Promise<AuthUser> 
  * must not have.
  */
 export async function logout(refreshToken: string | null): Promise<void> {
+  clearTokens();
   try {
     await request<void>('/auth/logout', {
       method: 'POST',
       body: { refreshToken },
+      anonymous: true,
     });
   } catch {
     // Already expired, or unreachable. Either way the session ends here.
-  } finally {
-    clearTokens();
   }
 }
 

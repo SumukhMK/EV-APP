@@ -43,6 +43,9 @@ RUN java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destina
 FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
 
+# The receipt renderer uses the system font fallback for Indian rider names.
+RUN apk add --no-cache font-noto font-noto-devanagari font-noto-kannada
+
 # Not root. A container process that is compromised should not also own the
 # filesystem it is standing on.
 RUN addgroup -S app && adduser -S app -G app

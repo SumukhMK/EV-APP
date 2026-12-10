@@ -136,15 +136,37 @@ public class DevFleetSeeder implements ApplicationRunner {
                     "SELECT count(*) FROM vehicles WHERE tenant_id = ?", Integer.class, tenantId);
             if (existing != null && existing > 0) {
                 log.info("Fleet seed: tenant '{}' already has {} vehicles — skipping", tenantSlug, existing);
-                return;
+            } else {
+                new Load(tenantId).all();
             }
-            new Load(tenantId).all();
+            linkDemoRider(tenantId);
         });
     }
 
     // -----------------------------------------------------------------------
     // Reset
     // -----------------------------------------------------------------------
+
+    /** Attach the local login only to the known seeded rider, including on existing demo databases. */
+    private void linkDemoRider(UUID tenantId) {
+        if (demoPassword == null || demoPassword.isBlank()) return;
+        var ids = jdbc.queryForList("""
+                SELECT id FROM riders WHERE tenant_id = ? AND name = 'Dulan Hajong'
+                AND phone = '8453679575' AND login_user_id IS NULL
+                """, UUID.class, tenantId);
+        if (ids.isEmpty()) return;
+        jdbc.update("""
+                INSERT INTO users (tenant_id, name, email, password_hash, role, status)
+                VALUES (?, 'Dulan Hajong', 'rider@g1mobility.in', ?, 'RIDER', 'ACTIVE')
+                ON CONFLICT DO NOTHING
+                """, tenantId, passwordEncoder.encode(demoPassword));
+        jdbc.update("""
+                UPDATE riders SET login_user_id = u.id FROM users u
+                WHERE riders.id = ? AND u.tenant_id = riders.tenant_id AND u.role = 'RIDER'
+                AND lower(u.email) = 'rider@g1mobility.in'
+                AND NOT EXISTS (SELECT 1 FROM riders existing WHERE existing.login_user_id = u.id)
+                """, ids.get(0));
+    }
 
     /** Children first, in foreign-key order. Users and tenants stay. */
     private void wipe(UUID tenantId) {

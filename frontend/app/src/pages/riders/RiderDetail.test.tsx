@@ -43,12 +43,12 @@ const pending: RiderDetailRecord = {
 const session = {
   user: { name: 'Meenakshi Iyer', roleKey: 'FLEET_ADMIN', email: 'meenakshi@g1mobility.in' },
   tenant: 'G1 Mobility',
-  personas: [],
+
   signedIn: true,
   restoring: false,
   signIn: async () => {},
   signOut: () => {},
-  switchPersona: () => {},
+
 } satisfies SessionValue;
 
 function show() {

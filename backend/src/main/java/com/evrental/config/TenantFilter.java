@@ -50,6 +50,7 @@ public class TenantFilter extends OncePerRequestFilter {
 
     /** Kept in step with the permitAll list in {@link SecurityConfig}. */
     private static final Set<String> AUTH_PATHS_WITHOUT_TENANT = Set.of(
+            "/api/v1/auth/mobilities",
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",
             "/api/v1/auth/logout");

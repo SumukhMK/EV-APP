@@ -190,6 +190,7 @@ export interface RiderAssignmentRow {
 
 /** A rider plus the bikes they have held (`GET /riders/{id}`). */
 export interface RiderDetail extends Rider {
+  hasLoginAccount?: boolean;
   assignments: RiderAssignmentRow[];
 
   /**

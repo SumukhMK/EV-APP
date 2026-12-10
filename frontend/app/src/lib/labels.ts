@@ -165,6 +165,7 @@ export const EXCHANGE_REASON_LABEL: Record<ExchangeReason, string> = {
 };
 
 export const USER_ROLE_LABEL: Record<UserRole, string> = {
+  RIDER: 'Rider',
   SUPER_ADMIN: 'Super admin',
   FLEET_ADMIN: 'Fleet admin',
   FLEET_STAFF: 'Fleet staff',
@@ -172,6 +173,7 @@ export const USER_ROLE_LABEL: Record<UserRole, string> = {
 };
 
 export const USER_ROLE_TONE: Record<UserRole, StatusTone> = {
+  RIDER: 'neutral',
   SUPER_ADMIN: 'accent',
   FLEET_ADMIN: 'good',
   FLEET_STAFF: 'neutral',
@@ -184,6 +186,7 @@ export const USER_ROLE_TONE: Record<UserRole, StatusTone> = {
  * the reader already knows them.
  */
 export const USER_ROLE_SCOPE: Record<UserRole, string> = {
+  RIDER: 'Access to your own rental, service requests and payments.',
   SUPER_ADMIN: 'The platform owner. Every tenant, every bike, plans and the shared blacklist.',
   FLEET_ADMIN: 'Runs one fleet end to end — bikes, riders, rent, service, dashboards.',
   FLEET_STAFF: 'Day-to-day bike work: adding bikes, checking them, recording returns.',

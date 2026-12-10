@@ -17,6 +17,7 @@ import { SessionContext, type SessionValue } from './sessionContext';
  */
 
 const NAMES: Record<UserRole, string> = {
+  RIDER: 'Dulan',
   SUPER_ADMIN: 'Priya Menon',
   FLEET_ADMIN: 'Meenakshi Iyer',
   FLEET_STAFF: 'Dhananjay',
@@ -27,12 +28,12 @@ function renderAt(path: string, role: UserRole) {
   const session: SessionValue = {
     user: { name: NAMES[role], roleKey: role, email: 'demo@g1mobility.in' },
     tenant: 'G1 Mobility',
-    personas: [],
+
     signedIn: true,
     restoring: false,
     signIn: vi.fn(),
     signOut: vi.fn(),
-    switchPersona: vi.fn(),
+
   };
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -52,6 +53,7 @@ function renderAt(path: string, role: UserRole) {
   );
 }
 
+const RIDER: UserRole = 'RIDER';
 const SA: UserRole = 'SUPER_ADMIN';
 const FA: UserRole = 'FLEET_ADMIN';
 const FS: UserRole = 'FLEET_STAFF';
@@ -97,20 +99,23 @@ describe('rolesForPath', () => {
     '/service/assistance/new',
     '/service/assistance/J12',
   ])('leaves %s open to every role', (path) => {
-    expect(rolesForPath(path)).toBeNull();
+    expect(rolesForPath(path)).toEqual([SA, FA, FS, SM]);
   });
 
 
   it('matches the detail route, not the edit route, for a bare vehicle id', () => {
     // `/vehicles/:id` is open to all four; `/vehicles/:id/edit` is not. A table
     // that matched on prefix alone would hand SM the edit screen.
-    expect(rolesForPath('/vehicles/BLRSS0407')).toBeNull();
+    expect(rolesForPath('/vehicles/BLRSS0407')).toEqual([SA, FA, FS, SM]);
     expect(rolesForPath('/vehicles/BLRSS0407/edit')).toEqual([SA, FA]);
   });
 });
 
 describe('RequireRole', () => {
   it.each([
+    ['/vehicles', RIDER],
+    ['/payments/today', RIDER],
+    ['/rider/home', FS],
     ['/users', FS],
     ['/users', SM],
     ['/audit', FS],

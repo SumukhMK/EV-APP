@@ -49,8 +49,8 @@ const ROWS: CollectionRow[] = [
 function show(role: UserRole = 'FLEET_ADMIN', path = '/payments/collections') {
   const session: SessionValue = {
     user: { name: 'Meenakshi Iyer', roleKey: role, email: 'meenakshi@g1mobility.in' },
-    tenant: 'G1 Mobility', personas: [], signedIn: true, restoring: false,
-    signIn: async () => {}, signOut: () => {}, switchPersona: () => {},
+    tenant: 'G1 Mobility', signedIn: true, restoring: false,
+    signIn: async () => {}, signOut: () => {},
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(

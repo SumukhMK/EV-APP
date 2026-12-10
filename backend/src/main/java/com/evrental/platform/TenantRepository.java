@@ -2,11 +2,20 @@ package com.evrental.platform;
 
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
+    interface MobilityOption {
+        UUID getId();
+        String getName();
+    }
+
+    Slice<MobilityOption> findByStatusOrderByNameAscIdAsc(
+            String status, Pageable pageable);
 
     /**
      * Written out rather than derived, for the same reason as
