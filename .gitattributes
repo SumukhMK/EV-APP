@@ -1,0 +1,2 @@
+# Windows batch files misparse labels and blocks with LF endings.
+*.bat text eol=crlf
