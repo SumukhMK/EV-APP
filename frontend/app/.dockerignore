@@ -1,0 +1,11 @@
+# node_modules is installed inside the image; dist is built there.
+node_modules/
+dist/
+# A developer's .env.local must not leak into the image: the API address
+# comes from the VITE_API_BASE build argument instead.
+.env.local
+.env.*.local
+coverage/
+.git/
+Dockerfile
+.dockerignore
