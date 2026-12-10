@@ -49,6 +49,13 @@ export const addVehicleSchema = z.object({
   model: z.string().min(1, 'Model is required'),
   batteryType: z.enum(['Sun Mobility', 'Battery Smart', 'Yuma', 'Honda Swap']),
   batteryVendor: z.string().trim().optional(),
+  // Same rule as the API's REGISTRATION_PATTERN, so a refusal shows on the field.
+  registrationNumber: z
+    .string()
+    .trim()
+    .max(20, 'Registration number must be at most 20 characters')
+    .regex(/^[A-Za-z0-9 -]*$/, 'Registration number must be letters, digits, spaces or hyphens')
+    .optional(),
   motorNumber: z.string().trim().optional(),
   controllerNumber: z.string().trim().optional(),
   rfidTag: z.string().trim().optional(),
@@ -66,6 +73,7 @@ export const ADD_VEHICLE_DEFAULTS: AddVehicleValues = {
   model: '',
   batteryType: 'Sun Mobility',
   batteryVendor: '',
+  registrationNumber: '',
   motorNumber: '',
   controllerNumber: '',
   rfidTag: '',

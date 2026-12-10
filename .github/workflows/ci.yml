@@ -80,11 +80,11 @@ jobs:
       # `npm run build` is `tsc -b && vite build` — the type check and the
       # bundle in one step.
       #
-      # VITE_API_BASE is what decides whether the shipped bundle talks to the
-      # API or to fixtures (see IS_LIVE in src/lib/api/client.ts). It is a
+      # VITE_API_BASE is the API the shipped bundle talks to. It is a
       # repository *variable*, not a secret: it is a public URL, and it is
-      # baked into the bundle at build time where anyone can read it. Leave it
-      # unset and the deploy stays the fixtures-only demo it has been.
+      # baked into the bundle at build time where anyone can read it. The
+      # build fails without it (vite.config.ts) rather than ship an app with
+      # nowhere to send its requests.
       - name: Typecheck and build
         env:
           VITE_API_BASE: ${{ vars.VITE_API_BASE }}
@@ -127,8 +127,19 @@ jobs:
       # because the schema's row-level security and partial unique indexes do
       # not exist in an in-memory database, so a green run on H2 would prove
       # nothing about the database this actually deploys against.
+      # The Tesseract test only runs where the binary exists, so install it:
+      # otherwise the OCR engine would go untested in CI.
+      - name: Install Tesseract
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+
       - name: Build and test
         run: ./mvnw -B -ntp verify
+
+      # CI builds the jar, never the image, so a broken Dockerfile (a missing
+      # apk package, a bad ENTRYPOINT) would otherwise surface only at deploy.
+      # Running tesseract inside the image proves the OCR package installed.
+      - name: Build the API image and check Tesseract
+        run: docker build -t api-check . && docker run --rm --entrypoint tesseract api-check --version
 
       - name: Upload the jar
         uses: actions/upload-artifact@v4

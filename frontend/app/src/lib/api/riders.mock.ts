@@ -5,7 +5,6 @@ import type {
   Platform,
   Rider,
   RiderStatus,
-  VehicleState,
   RiderDetail,
   RiderAssignmentRow,
 } from '../../types';
@@ -13,23 +12,15 @@ import { riders } from '../../mocks/riders';
 import { assignmentsByVehicle, vehicles } from '../../mocks/vehicles';
 import { ApiError, delay, paginate } from './client';
 import { RIDER_STATUS_LABEL } from '../labels';
+import type { RiderQuery } from './riders.live';
 
 /**
  * OWNER: SMK (contract + mock). Abhiram's rider screens consume this and do
  * not reach into src/mocks. If a rider screen needs a field that isn't here,
  * raise it — the field is added to the type first, then the mock.
  *
- * Mock half of the S2 module — riders.ts picks between this and riders.live.
+ * Test double for the S2 module (see vitest.config.ts).
  */
-
-export interface RiderQuery {
-  page?: number;
-  size?: number;
-  q?: string;
-  status?: RiderStatus | 'ALL';
-  platform?: Platform | 'ALL';
-  vehicleState?: VehicleState | 'ALL';
-}
 
 function match(r: Rider, query: RiderQuery) {
   if (query.status && query.status !== 'ALL' && r.status !== query.status) return false;
@@ -74,6 +65,9 @@ export async function decideKyc(id: string, decision: 'VERIFIED' | 'REJECTED'): 
 }
 
 
+/** Date of birth and gender of riders onboarded this session, shown on the detail page. */
+const idCardExtras = new Map<string, Pick<RiderDetail, 'dateOfBirth' | 'gender'>>();
+
 export async function getRider(id: string): Promise<RiderDetail> {
   const r = riders.find((x) => x.id === id);
   if (!r) throw new ApiError(`No rider with id ${id}`, 404);
@@ -97,7 +91,7 @@ export async function getRider(id: string): Promise<RiderDetail> {
         })),
     )
     .sort((a, b) => b.startedOn.localeCompare(a.startedOn));
-  return delay({ ...r, assignments });
+  return delay({ ...r, ...idCardExtras.get(id), assignments });
 }
 
 /**
@@ -149,6 +143,8 @@ export async function onboardRider(body: OnboardRiderRequest): Promise<Rider> {
     paymentMode: body.paymentMode,
   };
   riders.unshift(created);
+  // The register row has no such columns; the detail view does.
+  idCardExtras.set(created.id, { dateOfBirth: body.dateOfBirth ?? null, gender: body.gender ?? null });
   // `depositPaid` is recorded against the rider's ledger server-side; the
   // register holds the deposit plan, which is what a deboard settles against.
   void body.depositPaid;

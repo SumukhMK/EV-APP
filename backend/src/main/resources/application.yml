@@ -17,6 +17,11 @@ spring:
       # which is what the parser does.
       max-file-size: 10MB
       max-request-size: 12MB
+      # Parts up to this size stay in memory instead of a temp file. The
+      # Aadhaar scan takes photos up to 8 MB (ScanService.MAX_IMAGE_BYTES) and
+      # a rider's document must never land on disk, not even one about to be
+      # refused as too large, so the threshold is the whole file limit.
+      file-size-threshold: 10MB
 
   datasource:
     url: ${DB_URL}
@@ -103,6 +108,22 @@ app:
     admin-name: ${ADMIN_NAME:}
     # When set, also seeds the demo tenant and its users (local development).
     'demo-password': ${DEMO_PASSWORD:}
+  scan:
+    # Reading printed text (OCR) and keeping masked copies. Off by default;
+    # GET /api/v1/scans/capabilities reports them so the screens only offer
+    # what this deployment can do.
+    ocr-engine: ${SCAN_OCR_ENGINE:none}
+    storage-enabled: ${SCAN_STORAGE_ENABLED:false}
+    # The private S3-compatible bucket masked Aadhaar copies go to. Read only
+    # when storage-enabled is true, and then every one but endpoint must be
+    # set (StoreConfig refuses to boot otherwise). Endpoint is blank for AWS
+    # S3 and the store's URL for MinIO or R2.
+    storage:
+      endpoint: ${SCAN_STORAGE_ENDPOINT:}
+      region: ${SCAN_STORAGE_REGION:}
+      bucket: ${SCAN_STORAGE_BUCKET:}
+      access-key: ${SCAN_STORAGE_ACCESS_KEY:}
+      secret-key: ${SCAN_STORAGE_SECRET_KEY:}
 
 logging:
   level:

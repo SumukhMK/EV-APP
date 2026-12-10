@@ -5,8 +5,7 @@
  * not a record: the worst a lost entry can do is show a short tour a second
  * time, which is a mild annoyance and not a correctness problem. Putting it on
  * the server would mean a table, two endpoints and a migration to buy that
- * annoyance away — and would still need this file as the demo-mode fallback,
- * because demo mode has no real user to hang a row off.
+ * annoyance away.
  *
  * Every read and write is wrapped. A private window that refuses storage still
  * gets a working application; it simply gets the tour again next time, which is
@@ -33,7 +32,7 @@ export interface TourProgress {
 
 const NOTHING_SEEN: TourProgress = { platformSeen: false, pagesSeen: [], muted: false };
 
-/** One record per user, so a shared demo machine does not leak one persona's progress into the next. */
+/** One record per user, so a shared counter machine does not leak one person's progress into the next. */
 type Store = Record<string, { version: number } & Partial<TourProgress>>;
 
 function readStore(): Store {

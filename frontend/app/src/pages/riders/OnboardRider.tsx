@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -13,6 +13,7 @@ import { Mono } from '../../components/Mono';
 import { DefinitionList } from '../../components/DefinitionList';
 import { InfoTip } from '../../components/InfoTip';
 import { onboardRider } from '../../lib/api/riders';
+import { confirmScan } from '../../lib/api/scans';
 import { ApiError } from '../../lib/api/client';
 import { invalidateRiders } from '../../lib/invalidate';
 import {
@@ -24,6 +25,8 @@ import { rupeesWithSymbol } from '../../lib/format';
 import { BILLING_DAY_LABEL, PAYMENT_METHOD_LABEL } from '../../lib/labels';
 import { useRiderVerification } from './_components/useRiderVerification';
 import { RiderIdentityStep } from './_components/RiderIdentityStep';
+import { COPY_NOT_LINKED, useScanPrefill, withQrLast4Check } from './_components/useScanPrefill';
+import type { ScanResult } from '../../types/scan';
 import { RiderContactStep } from './_components/RiderContactStep';
 import { RiderAddressStep } from './_components/RiderAddressStep';
 import { RiderCommercialStep } from './_components/RiderCommercialStep';
@@ -40,7 +43,7 @@ import { shakeStyles } from '../../hooks/useShakeValidation';
  */
 /** Which section each field lives in, in the order the sections appear. */
 const FIELD_STEP: Record<keyof OnboardRiderValues, number> = {
-  aadhaarNumber: 1, name: 1, permanentAddress: 1,
+  aadhaarNumber: 1, name: 1, permanentAddress: 1, dateOfBirth: 1, gender: 1,
   phone: 2, whatsappNumber: 2, alternateNumber1: 2,
   localAddress: 3, state: 3, city: 3, pinCode: 3, panNumber: 3, drivingLicence: 3,
   workingPlatform: 4, platformRiderId: 4, planRupees: 4, billingDay: 4, paymentDay: 4,
@@ -58,11 +61,32 @@ export function OnboardRider() {
   const [success, setSuccess] = useState<{ message: string; riderId: string } | null>(null);
   const verification = useRiderVerification();
 
+  // The last 4 digits an Aadhaar QR carried, if one was scanned. A ref, because
+  // the resolver reads it at validation time and is built once.
+  const qrLast4Ref = useRef<string | null>(null);
+  // oxlint-disable-next-line react/refs -- the ref is handed over, not read; the resolver reads it during validation.
+  const [resolver] = useState(() => withQrLast4Check(zodResolver(onboardRiderSchema), qrLast4Ref));
+
   const form = useForm<OnboardRiderValues>({
-    resolver: zodResolver(onboardRiderSchema),
+    resolver,
     defaultValues: ONBOARD_RIDER_DEFAULTS,
     mode: 'onBlur',
   });
+
+  const scan = useScanPrefill(form.setValue, form.getValues, qrLast4Ref);
+  const applyScan = (result: ScanResult, opts?: { copyKept: boolean }) => {
+    const touched = scan.apply(result, opts?.copyKept ?? false);
+    if (touched.includes('aadhaarNumber')) verification.onValueChange('aadhaar');
+  };
+  // Said on the rider's record when the kept Aadhaar copy could not be tied to them.
+  const [copyNotice, setCopyNotice] = useState<string | null>(null);
+
+  // A number typed before the scan is checked against the QR as soon as the
+  // QR's last 4 arrive, rather than at submit.
+  const { trigger, getValues } = form;
+  useEffect(() => {
+    if (scan.qrLast4 && /^\d{12}$/.test(getValues('aadhaarNumber') ?? '')) void trigger('aadhaarNumber');
+  }, [scan.qrLast4, trigger, getValues]);
 
   const save = useMutation({
     mutationFn: (values: OnboardRiderValues) =>
@@ -71,6 +95,8 @@ export function OnboardRider() {
         aadhaarNumber: values.aadhaarNumber,
         name: values.name,
         permanentAddress: values.permanentAddress,
+        dateOfBirth: values.dateOfBirth || null,
+        gender: values.gender || null,
         // Contact — step 2.
         phone: values.phone,
         whatsappNumber: values.whatsappNumber,
@@ -150,6 +176,23 @@ export function OnboardRider() {
       // Errors are shown by the mutation's onError; see AddVehicle for the same shape.
       const created = await save.mutateAsync(values).catch(() => null);
       if (!created) return;
+      // Tell the server which scanned values the operator kept. Best effort,
+      // tried twice: the rider is saved either way, so a failure is logged —
+      // and, when a masked copy was kept, said, because an unconfirmed copy
+      // is not on the rider's record and is removed after a day.
+      const scanId = scan.scanId;
+      if (scanId) {
+        const editedFields = scan.editedFields(values);
+        const copyKept = scan.copyKept;
+        const body = { riderId: created.id, editedFields };
+        Promise.resolve()
+          .then(() => confirmScan(scanId, body))
+          .catch(() => confirmScan(scanId, body))
+          .catch((e) => {
+            console.error('Could not confirm the Aadhaar scan', e);
+            if (copyKept) setCopyNotice(COPY_NOT_LINKED);
+          });
+      }
       // Confirm on this screen first; the Snackbar's close routes to the record.
       setSuccess({ message: `${created.name} onboarded as ${created.id}`, riderId: created.id });
     },
@@ -191,6 +234,11 @@ export function OnboardRider() {
             {banner}
           </Alert>
         )}
+        {copyNotice && (
+          <Alert severity="warning" variant="outlined" sx={{ mt: 5 }}>
+            {copyNotice}
+          </Alert>
+        )}
 
         {/* The confirmation the operator sees before the screen routes to the
             new rider's record. Closing it — by timeout or by hand — is what
@@ -199,7 +247,7 @@ export function OnboardRider() {
           open={Boolean(success)}
           autoHideDuration={1600}
           onClose={() => {
-            if (success) navigate(`/riders/${success.riderId}`);
+            if (success) navigate(`/riders/${success.riderId}`, copyNotice ? { state: { notice: copyNotice } } : undefined);
           }}
           message={success?.message}
           anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
@@ -219,7 +267,7 @@ export function OnboardRider() {
                 number is orientation, not a gate (see StepSection). */}
             <Box sx={{ display: 'grid', gap: 5 }}>
               {/* Step 1: Identity — Aadhaar + name + permanent address */}
-              <RiderIdentityStep step={1} verification={verification} />
+              <RiderIdentityStep step={1} verification={verification} scan={scan} onScanApply={applyScan} />
 
               {/* Step 2: Contact — four verified numbers */}
               <RiderContactStep step={2} verification={verification} />

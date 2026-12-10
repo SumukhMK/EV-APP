@@ -27,12 +27,10 @@ function renderAt(path: string, role: UserRole) {
   const session: SessionValue = {
     user: { name: NAMES[role], roleKey: role, email: 'demo@g1mobility.in' },
     tenant: 'G1 Mobility',
-    personas: [],
     signedIn: true,
     restoring: false,
     signIn: vi.fn(),
     signOut: vi.fn(),
-    switchPersona: vi.fn(),
   };
   return render(
     <MemoryRouter initialEntries={[path]}>

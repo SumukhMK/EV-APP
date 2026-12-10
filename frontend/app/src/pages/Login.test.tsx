@@ -10,12 +10,10 @@ function renderLogin(signIn: SessionValue['signIn']) {
   const session: SessionValue = {
     user: { name: 'Meenakshi Iyer', roleKey: 'FLEET_ADMIN', email: 'meenakshi@g1mobility.in' },
     tenant: 'G1 Mobility Rentals',
-    personas: [],
     signedIn: false,
     restoring: false,
     signIn,
     signOut: vi.fn(),
-    switchPersona: vi.fn(),
   };
   return render(
     <MemoryRouter>

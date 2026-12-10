@@ -1,19 +1,14 @@
-import { IS_LIVE } from './client';
-import * as live from './riders.live';
-import * as mock from './riders.mock';
-
 /**
- * Which riders module the screens get (S2). Same pattern as vehicles.ts —
- * see that file's comment for why the choice is made once, here.
+ * The riders module the screens import. It is the live API client; the
+ * fixtures in riders.mock.ts are test doubles only (see vitest.config.ts).
  */
-const impl: typeof mock = IS_LIVE ? { ...mock, ...live } : mock;
-
-export type { RiderQuery } from './riders.mock';
-
-export const listRiders = impl.listRiders;
-export const riderFacets = impl.riderFacets;
-export const getRider = impl.getRider;
-export const decideKyc = impl.decideKyc;
-export const listAssignableRiders = impl.listAssignableRiders;
-export const listAssignedRiders = impl.listAssignedRiders;
-export const onboardRider = impl.onboardRider;
+export {
+  listRiders,
+  riderFacets,
+  getRider,
+  decideKyc,
+  listAssignableRiders,
+  listAssignedRiders,
+  onboardRider,
+} from './riders.live';
+export type { RiderQuery } from './riders.live';
