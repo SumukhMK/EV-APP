@@ -25,15 +25,26 @@ public final class EAadhaarTextParser {
      */
     private static final Pattern NUMBER =
             Pattern.compile("(?<!\\b\\d{4}[ \\t])\\b(\\d{4})[ \\t](\\d{4})[ \\t](\\d{4})\\b(?![ \\t]\\d{4}\\b)");
-    private static final Pattern MASKED = Pattern.compile("XXXX\\s?XXXX\\s?(\\d{4})");
-    private static final Pattern DOB =
-            Pattern.compile("(DOB|Date of Birth)\\s*[:/]?\\s*(\\d{2}/\\d{2}/\\d{4})");
+    /** Case and spacing vary on photos ("xxxx  xxxx 1234"); only the last four digits are kept. */
+    private static final Pattern MASKED = Pattern.compile("(?i)X{4}\\s*X{4}\\s*(\\d{4})\\b");
+    /**
+     * "DOB" in any case, OCR's "D0B", or "Date of Birth"; the date's parts may be
+     * split by a slash, a hyphen or a dot.
+     */
+    private static final Pattern DOB = Pattern.compile(
+            "(?i)\\b(D[O0]B|Date\\s+of\\s+Birth)\\s*[:/]?\\s*(\\d{2})[/\\-.](\\d{2})[/\\-.](\\d{4})");
     private static final Pattern GENDER =
             Pattern.compile("^\\s*(?:[^\\n]*/\\s*)?(MALE|FEMALE|TRANSGENDER)\\s*$",
                     Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
     private static final Pattern ADDRESS =
             Pattern.compile("Address\\s*:\\s*(.*?\\b\\d{6})\\b", Pattern.DOTALL);
-    private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z .]*");
+    /** Letters, spaces, dots for initials, and the apostrophe and hyphen of names like D'Souza or Mary-Ann. */
+    private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z .'\\-]*");
+    /**
+     * Stray marks OCR leaves at a line's ends. A trailing dot is kept: it
+     * ends an initial ("Ravi K.").
+     */
+    private static final Pattern EDGE_NOISE = Pattern.compile("^[\\s,.;:|_\\-]+|[\\s,;:|_\\-]+$");
     private static final DateTimeFormatter DATE =
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
@@ -68,7 +79,7 @@ public final class EAadhaarTextParser {
         Matcher d = DOB.matcher(t);
         if (d.find()) {
             try {
-                dob = LocalDate.parse(d.group(2), DATE);
+                dob = LocalDate.parse(d.group(2) + "/" + d.group(3) + "/" + d.group(4), DATE);
             } catch (DateTimeParseException ignored) {
                 // an unreadable date is simply not pre-filled
             }
@@ -91,19 +102,22 @@ public final class EAadhaarTextParser {
      * The nearest Latin-only line above the one containing {@code pos}. Bilingual cards
      * print the regional-script name first, so non-Latin lines are skipped; the
      * "Government of India" banner and care-of lines are never a name.
+     *
+     * <p>A printed name starts with a capital. A letters-only line that does not is
+     * what English OCR makes of a Hindi label ("ufaa ar"), so it is passed over.
      */
     static String lineBefore(String t, int pos) {
         int end = t.lastIndexOf('\n', pos - 1);
         int guard = 0;
         while (end > 0 && guard++ < 6) {
             int start = t.lastIndexOf('\n', end - 1);
-            String line = t.substring(start + 1, end).trim();
-            if (!line.isEmpty()) {
-                if (NAME.matcher(line).matches() && !NOT_A_NAME.matcher(line).matches()) {
-                    return line;
-                }
-                if (NAME.matcher(line).matches()) {
+            String line = EDGE_NOISE.matcher(t.substring(start + 1, end)).replaceAll("");
+            if (!line.isEmpty() && NAME.matcher(line).matches()) {
+                if (NOT_A_NAME.matcher(line).matches()) {
                     return null;
+                }
+                if (Character.isUpperCase(line.charAt(0))) {
+                    return line;
                 }
             }
             end = start;
