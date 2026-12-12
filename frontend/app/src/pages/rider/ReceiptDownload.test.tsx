@@ -1,0 +1,38 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { downloadRiderReceipt, type RiderWorkspaceData } from '../../lib/api/riderWorkspace';
+import { ReceiptDownload } from './ReceiptDownload';
+
+vi.mock('../../lib/api/riderWorkspace', () => ({ downloadRiderReceipt: vi.fn() }));
+type Row = RiderWorkspaceData['payments'][number];
+const paid: Row = { paymentId: 'id', receipt: 'RCPT-2026-000125', amount: 75000, date: '2026-12-09',
+  kind: 'PAYMENT', reversed: false };
+
+function show(row: Row) {
+  return render(<QueryClientProvider client={new QueryClient()}><ReceiptDownload payment={row} /></QueryClientProvider>);
+}
+
+describe('rider receipt download', () => {
+  it.each([
+    [{ ...paid, receipt: null }, 'Receipt unavailable'],
+    [{ ...paid, paymentId: undefined }, 'Receipt unavailable'],
+    [{ ...paid, kind: 'REVERSAL' }, 'Payment reversed'],
+    [{ ...paid, reversed: true }, 'Payment reversed'],
+  ] as const)('explains unavailable receipts', (row, reason) => {
+    show(row);
+    expect(screen.getByText(reason)).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('reports a failed download inline and retries the same payment', async () => {
+    vi.mocked(downloadRiderReceipt).mockRejectedValueOnce(new Error('Offline')).mockRejectedValueOnce(new Error('Still offline'));
+    show(paid);
+    const button = screen.getByRole('button', { name: 'Download receipt RCPT-2026-000125 as PDF' });
+    fireEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline');
+    fireEvent.click(button);
+    expect(await screen.findByText(/Still offline/)).toBeVisible();
+    expect(vi.mocked(downloadRiderReceipt).mock.calls.map(([id]) => id)).toEqual(['id', 'id']);
+  });
+});

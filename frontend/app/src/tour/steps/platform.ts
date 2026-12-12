@@ -49,6 +49,7 @@ export interface TourStep {
 
 /** One step per nav section, in rail order, so a new section gets a step for free. */
 const SECTION_BODIES: Record<string, string> = {
+  'My rental': 'Your vehicle, payments, service tickets and profile.',
   Operations: 'What needs doing today.',
   Fleet: 'Your bikes. Add them, find one, check its record.',
   'Service management': 'Bikes off the road. Repairs, QC, help desk.',

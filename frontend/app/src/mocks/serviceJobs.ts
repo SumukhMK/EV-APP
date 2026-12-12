@@ -4,7 +4,7 @@ import type {
 } from '../types';
 import { ApiError } from '../lib/api/client';
 import { categoryOf, hasServiceNote, isServiceQueue, QUEUE_STATE, RETURN_DESTINATIONS, queueForCondition, queueForDisposition, releaseState, walkInRiderCharge } from '../lib/serviceWorkflow';
-import { addRiderCharge } from './riderCharges';
+import { addRiderCharge, riderCharges } from './riderCharges';
 import { riders } from './riders';
 import { lifecycleByVehicle, vehicles } from './vehicles';
 
@@ -274,6 +274,43 @@ function buildSeedJobs(): ServiceJob[] {
 
 export const serviceJobs: ServiceJob[] = buildSeedJobs();
 
+// Keep demo work in this tab across reloads. Persist only edited cards so
+// untouched fixture jobs still use the current demo dates.
+const storageKey = 'fleetech.demo.serviceJobs.v1';
+interface SavedCard {
+  job: ServiceJob;
+  vehicle: Pick<Vehicle, 'state' | 'currentRiderId' | 'currentRiderName'>;
+  history: (typeof lifecycleByVehicle)[string];
+  charge?: (typeof riderCharges)[number];
+}
+const savedCards: SavedCard[] = typeof sessionStorage === 'undefined' ? []
+  : JSON.parse(sessionStorage.getItem(storageKey) ?? '[]');
+for (const { job, vehicle, history, charge } of savedCards) {
+  const existing = serviceJobs.find((card) => card.id === job.id);
+  if (existing) Object.assign(existing, job);
+  else serviceJobs.push(job);
+  nextId = Math.max(nextId, Number(job.id.slice(1)) + 1);
+  const bike = vehicles.find((v) => v.id === job.vehicleId);
+  if (bike) Object.assign(bike, vehicle);
+  lifecycleByVehicle[job.vehicleId] = history;
+  if (charge && !riderCharges.some((c) => c.serviceJobId === job.id)) {
+    riderCharges.push(charge);
+    const rider = riders.find((r) => r.id === charge.riderId);
+    if (charge.liability === 'DEPOSIT' && rider) rider.depositHeld -= charge.amount;
+  }
+}
+
+function saveCard(job: ServiceJob, bike: Vehicle) {
+  const index = savedCards.findIndex((card) => card.job.id === job.id);
+  if (index >= 0) savedCards.splice(index, 1);
+  savedCards.push({
+    job, vehicle: { state: bike.state, currentRiderId: bike.currentRiderId, currentRiderName: bike.currentRiderName },
+    history: lifecycleByVehicle[bike.id] ?? [], charge: riderCharges.find((c) => c.serviceJobId === job.id),
+  });
+  sessionStorage.setItem(storageKey, JSON.stringify(savedCards));
+  return job;
+}
+
 export function activeJobForVehicle(vehicleId: string) {
   return serviceJobs.find((job) => job.vehicleId === vehicleId && job.status !== 'CLOSED');
 }
@@ -321,7 +358,7 @@ export function createServiceJob(req: CreateServiceJobRequest): ServiceJob {
   const note = req.damageNotes?.trim() || 'Service intake';
   recordVehicleMovement(vehicle, target, note, req.actor ?? 'Fleet desk', job.createdOn);
   recordEvent(job, vehicle, note, req.actor ?? 'Fleet desk', job.createdOn);
-  return job;
+  return saveCard(job, vehicle);
 }
 
 /** Validate first, then detach and route in one synchronous mutation. */
@@ -357,7 +394,7 @@ export function recordServiceReturn(vehicle: Vehicle, req: {
   vehicle.currentRiderName = null;
   recordVehicleMovement(vehicle, req.nextState, req.note, 'Fleet desk', req.date);
   recordEvent(job, vehicle, `${req.source}: ${req.note}`, 'Fleet desk', req.date);
-  return job;
+  return saveCard(job, vehicle);
 }
 
 export function validateServiceItems(items: ServiceJobItem[]) {
@@ -440,7 +477,7 @@ export function updateServiceJobRecord(req: UpdateServiceJobRequest): ServiceJob
     vehicle.currentRiderId = null;
     vehicle.currentRiderName = null;
   }
-  return job;
+  return saveCard(job, vehicle);
 }
 
 export function closeServiceJobRecord(req: CloseServiceJobRequest): ServiceJob {

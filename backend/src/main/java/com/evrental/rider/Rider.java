@@ -48,6 +48,13 @@ public class Rider {
     @Column(name = "tenant_id", nullable = false)
     private UUID tenantId;
 
+    @Column(name = "login_user_id", insertable = false, updatable = false)
+    private UUID loginUserId;
+
+    public boolean hasLoginAccount() {
+        return loginUserId != null;
+    }
+
     /**
      * The human-facing id ("R01"), unique per tenant. The database primary
      * key above stays the UUID every join uses; this is what every screen,
@@ -127,6 +134,13 @@ public class Rider {
 
     @Column(name = "permanent_address")
     private String permanentAddress;
+
+    @Column(name = "date_of_birth")
+    private java.time.LocalDate dateOfBirth;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gender", length = 12)
+    private Gender gender;
 
     @Column(name = "whatsapp_number")
     private String whatsappNumber;
@@ -325,6 +339,22 @@ public class Rider {
 
     public void setPermanentAddress(String permanentAddress) {
         this.permanentAddress = permanentAddress;
+    }
+
+    public java.time.LocalDate getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public void setDateOfBirth(java.time.LocalDate dateOfBirth) {
+        this.dateOfBirth = dateOfBirth;
+    }
+
+    public Gender getGender() {
+        return gender;
+    }
+
+    public void setGender(Gender gender) {
+        this.gender = gender;
     }
 
     public String getWhatsappNumber() {

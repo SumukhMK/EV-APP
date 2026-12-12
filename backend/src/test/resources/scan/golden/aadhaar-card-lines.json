@@ -1,0 +1,253 @@
+[
+  {
+    "id": "front-bilingual",
+    "status": "pass",
+    "note": "A clean front: regional-script lines dropped, number with its VID beside it.",
+    "lines": ["भारत सरकार", "Government of India", "रवि कुमार", "Ravi Kumar", "जन्म तिथि / DOB: 15/03/1994", "पुरुष / Male", "2345 6789 0124", "VID : 9134 5678 9012 3456"],
+    "expect": {"name": "Ravi Kumar", "dateOfBirth": "1994-03-15", "gender": "MALE", "aadhaarFull": "234567890124", "aadhaarLast4": "0124"}
+  },
+  {
+    "id": "year-of-birth",
+    "status": "pass",
+    "note": "Older cards print only the year; January 1st stands in.",
+    "lines": ["Ravi Kumar", "Year of Birth : 1985", "MALE"],
+    "expect": {"name": "Ravi Kumar", "dateOfBirth": "1985-01-01", "dobYearOnly": true}
+  },
+  {
+    "id": "back-address",
+    "status": "pass",
+    "lines": ["पता:", "Address:", "S/O Ramesh, 12 MG Road,", "Shanthinagar, Bengaluru,", "Karnataka - 560027", "2345 6789 0124"],
+    "expect": {"address": "S/O Ramesh, 12 MG Road, Shanthinagar, Bengaluru, Karnataka - 560027"}
+  },
+  {
+    "id": "regional-junk-above-name",
+    "status": "pass",
+    "note": "English-only OCR turns the Hindi name into Latin noise; the noise is above the real name.",
+    "lines": ["TT HAT", "Ravi Kumar", "DOB: 15/03/1994", "2345 6789 0124"],
+    "expect": {"name": "Ravi Kumar"}
+  },
+  {
+    "id": "vid-same-line",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "2345 6789 0124 VID: 9134 5678 9012 3456"],
+    "expect": {"aadhaarFull": "234567890124"}
+  },
+  {
+    "id": "number-no-spaces",
+    "status": "pass",
+    "note": "OCR dropped the gaps between the groups of four.",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "MALE", "234567890124"],
+    "expect": {"aadhaarFull": "234567890124", "aadhaarLast4": "0124"}
+  },
+  {
+    "id": "number-wide-spaces",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "MALE", "2345  6789  0124"],
+    "expect": {"aadhaarFull": "234567890124"}
+  },
+  {
+    "id": "number-letter-o-for-zero",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "MALE", "2345 6789 O124"],
+    "expect": {"aadhaarFull": "234567890124"}
+  },
+  {
+    "id": "number-letters-l-and-s",
+    "status": "pass",
+    "note": "l for 1 and S for 5 are common misreads of a printed number.",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "MALE", "234S 6789 0l24"],
+    "expect": {"aadhaarFull": "234567890124"}
+  },
+  {
+    "id": "number-trailing-punctuation",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "2345 6789 0124."],
+    "expect": {"aadhaarFull": "234567890124"}
+  },
+  {
+    "id": "guard-misread-with-bad-checksum",
+    "status": "pass",
+    "note": "Fixing letters must never make a number the check digit rejects.",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "2345 6789 O125"],
+    "expect": {"aadhaarFull": null}
+  },
+  {
+    "id": "guard-bad-checksum",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "2345 6789 0125"],
+    "expect": {"aadhaarFull": null}
+  },
+  {
+    "id": "guard-vid-alone",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "VID : 9134 5678 9012 3456"],
+    "expect": {"aadhaarFull": null}
+  },
+  {
+    "id": "guard-vid-glued",
+    "status": "pass",
+    "note": "Sixteen glued digits are a VID, never an Aadhaar number with four extra.",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "9134567890123456"],
+    "expect": {"aadhaarFull": null}
+  },
+  {
+    "id": "guard-vid-glued-no-label-starts-with-number",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "2345678901241234"],
+    "expect": {"aadhaarFull": null}
+  },
+  {
+    "id": "guard-phone-number",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "Mobile: 9876543210"],
+    "expect": {"aadhaarFull": null}
+  },
+  {
+    "id": "dob-dashes",
+    "status": "pass",
+    "note": "Losing the date also lost the name, which is found as the line above it.",
+    "lines": ["Ravi Kumar", "DOB: 15-03-1994", "MALE", "2345 6789 0124"],
+    "expect": {"name": "Ravi Kumar", "dateOfBirth": "1994-03-15"}
+  },
+  {
+    "id": "dob-dots",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15.03.1994", "MALE"],
+    "expect": {"name": "Ravi Kumar", "dateOfBirth": "1994-03-15"}
+  },
+  {
+    "id": "dob-zero-for-o",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "D0B: 15/03/1994", "MALE"],
+    "expect": {"name": "Ravi Kumar", "dateOfBirth": "1994-03-15"}
+  },
+  {
+    "id": "dob-mixed-case",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "Dob: 15/03/1994", "MALE"],
+    "expect": {"name": "Ravi Kumar", "dateOfBirth": "1994-03-15"}
+  },
+  {
+    "id": "guard-dob-impossible-date",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 31/02/1994", "MALE"],
+    "expect": {"dateOfBirth": null}
+  },
+  {
+    "id": "yob-short-label",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "YoB: 1985", "MALE"],
+    "expect": {"name": "Ravi Kumar", "dateOfBirth": "1985-01-01", "dobYearOnly": true}
+  },
+  {
+    "id": "guard-yob-implausible",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "Year of Birth : 1066", "MALE"],
+    "expect": {"dateOfBirth": null}
+  },
+  {
+    "id": "name-trailing-punctuation",
+    "status": "pass",
+    "lines": ["Ravi Kumar ,", "DOB: 15/03/1994", "MALE"],
+    "expect": {"name": "Ravi Kumar"}
+  },
+  {
+    "id": "name-leading-bar",
+    "status": "pass",
+    "lines": ["| Ravi Kumar", "DOB: 15/03/1994", "MALE"],
+    "expect": {"name": "Ravi Kumar"}
+  },
+  {
+    "id": "name-apostrophe",
+    "status": "pass",
+    "lines": ["Government of India", "Anil D'Souza", "DOB: 15/03/1994", "MALE"],
+    "expect": {"name": "Anil D'Souza"}
+  },
+  {
+    "id": "name-hyphen",
+    "status": "pass",
+    "lines": ["Government of India", "Mary-Ann Thomas", "DOB: 15/03/1994", "FEMALE"],
+    "expect": {"name": "Mary-Ann Thomas"}
+  },
+  {
+    "id": "regional-junk-lowercase-between",
+    "status": "pass",
+    "note": "Noise from the Hindi DOB label sits between the name and the date.",
+    "lines": ["Ravi Kumar", "ufaa ar", "DOB: 15/03/1994", "2345 6789 0124"],
+    "expect": {"name": "Ravi Kumar"}
+  },
+  {
+    "id": "regional-junk-capitalised-between",
+    "status": "known_gap",
+    "note": "Looks exactly like a name; only reading Devanagari as Devanagari (Tesseract eng+hin) fixes it.",
+    "lines": ["Ravi Kumar", "Ufaa Ar", "DOB: 15/03/1994", "2345 6789 0124"],
+    "expect": {"name": "Ravi Kumar"}
+  },
+  {
+    "id": "guard-banner-is-not-a-name",
+    "status": "pass",
+    "lines": ["Government of India", "DOB: 15/03/1994"],
+    "expect": {"name": null}
+  },
+  {
+    "id": "gender-on-dob-line",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994 MALE", "2345 6789 0124"],
+    "expect": {"gender": "MALE", "dateOfBirth": "1994-03-15"}
+  },
+  {
+    "id": "gender-female-on-dob-line",
+    "status": "pass",
+    "lines": ["Priya Rao", "DOB: 15/03/1994 / Female", "2345 6789 0124"],
+    "expect": {"gender": "FEMALE"}
+  },
+  {
+    "id": "guard-gender-word-in-address",
+    "status": "pass",
+    "lines": ["Address:", "12 Male Road, Pune 411001"],
+    "expect": {"gender": null}
+  },
+  {
+    "id": "masked-clean",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "XXXX XXXX 0124"],
+    "expect": {"aadhaarFull": null, "aadhaarLast4": "0124", "masked": true}
+  },
+  {
+    "id": "masked-lowercase",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "xxxx xxxx 0124"],
+    "expect": {"aadhaarFull": null, "aadhaarLast4": "0124", "masked": true}
+  },
+  {
+    "id": "masked-wide-spaces",
+    "status": "pass",
+    "lines": ["Ravi Kumar", "DOB: 15/03/1994", "XXXX  XXXX  0124"],
+    "expect": {"aadhaarLast4": "0124", "masked": true}
+  },
+  {
+    "id": "address-no-colon",
+    "status": "pass",
+    "lines": ["Address", "S/O Ram, 12 MG Road", "Bengaluru Karnataka 560001"],
+    "expect": {"address": "S/O Ram, 12 MG Road Bengaluru Karnataka 560001"}
+  },
+  {
+    "id": "address-split-pincode",
+    "status": "pass",
+    "lines": ["Address: S/O Ram, 12 MG Road", "Bengaluru 560 001"],
+    "expect": {"address": "S/O Ram, 12 MG Road Bengaluru 560001"}
+  },
+  {
+    "id": "guard-address-without-pincode",
+    "status": "pass",
+    "note": "The Aadhaar number's digits must never pass for a PIN.",
+    "lines": ["Address:", "S/O Ram, 12 MG Road", "2345 6789 0124"],
+    "expect": {"address": null}
+  },
+  {
+    "id": "empty",
+    "status": "pass",
+    "lines": [],
+    "expect": {"name": null, "dateOfBirth": null, "gender": null, "aadhaarFull": null, "aadhaarLast4": null, "address": null}
+  }
+]

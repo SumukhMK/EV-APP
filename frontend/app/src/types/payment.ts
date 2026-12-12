@@ -16,6 +16,7 @@ export type DunningStage = 'REMINDER_DUE' | 'WARNING_1' | 'WARNING_2' | 'REPOSSE
 export type PaymentMethod = 'UPI' | 'CASH' | 'BANK_TRANSFER';
 
 export interface LastPayment {
+  id: string;
   amount: Paise;
   method: PaymentMethod;
   at: Iso8601;

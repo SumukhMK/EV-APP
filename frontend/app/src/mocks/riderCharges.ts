@@ -28,6 +28,8 @@ export function addRiderCharge(input: {
 }): RiderCharge {
   const periodStart = input.period === 'PREVIOUS' ? PREVIOUS_PERIOD_START : CURRENT_PERIOD_START;
 
+  // A restored service card can already own the next fixture charge ID.
+  while (riderCharges.some((charge) => charge.id === `CHG-${String(nextId).padStart(4, '0')}`)) nextId++;
   const charge: RiderCharge = {
     id: `CHG-${String(nextId++).padStart(4, '0')}`,
     riderId: input.riderId,

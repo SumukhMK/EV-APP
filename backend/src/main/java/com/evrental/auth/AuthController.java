@@ -1,6 +1,9 @@
 package com.evrental.auth;
 
+import com.evrental.platform.TenantRepository.MobilityOption;
 import com.evrental.user.UserResponse;
+import java.util.List;
+import org.springframework.web.bind.annotation.RequestParam;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -26,7 +29,21 @@ public class AuthController {
 
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request.email(), request.password());
+        return authService.login(request.email(), request.password(), request.role(), request.accountType(), request.mobilityId());
+    }
+
+    public record MobilityPage(List<MobilityOption> content, boolean last) {}
+
+    @GetMapping("/mobilities")
+    public MobilityPage mobilities(
+            @RequestParam(defaultValue = "0") int page) {
+        var slice = authService.mobilities(page);
+        return new MobilityPage(slice.getContent(), slice.isLast());
+    }
+
+    @PostMapping("/mobilities")
+    public AuthService.StaffMobility resolveStaffMobility(@Valid @RequestBody LoginRequest request) {
+        return authService.resolveStaffMobility(request.email(), request.password());
     }
 
     @PostMapping("/refresh")

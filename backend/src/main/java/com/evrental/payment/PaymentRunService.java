@@ -142,7 +142,7 @@ public class PaymentRunService {
                 a.owed() > 0 && a.daysOverdue() > 0 ? DunningStage.forDays(a.daysOverdue()) : null,
                 a.since() == null ? null : a.period().start().plusDays(6), a.weekRent(),
                 usualMethod(rider),
-                last == null ? null : new LastPayment(last.getAmountPaise(), last.getMethod(),
+                last == null ? null : new LastPayment(last.getId(), last.getAmountPaise(), last.getMethod(),
                         last.getCollectedOn(), names.get(last.getCollectedByUserId())));
     }
 
@@ -280,11 +280,11 @@ public class PaymentRunService {
      */
     @Transactional
     public Payment reverse(UUID userId, com.evrental.user.UserRole role, UUID paymentId, ReversePaymentRequest request) {
+        lock(riderIdOf(paymentId));
         PaymentCollection payment = collections.findById(paymentId)
                 .orElseThrow(() -> NotFoundException.of("Payment", paymentId));
         Rider rider = riders.findById(payment.getRiderId())
                 .orElseThrow(() -> NotFoundException.of("Rider", payment.getRiderId()));
-        lock(rider.getId());
         ReversalPolicy.Verdict verdict = ReversalPolicy.check(payment,
                 collections.findByReversesId(paymentId).isPresent(), userId, role, clock.now(), clock.today());
         if (!verdict.allowed()) {
@@ -305,9 +305,28 @@ public class PaymentRunService {
     /** The receipt was printed. The first print is kept; a reprint changes nothing. */
     @Transactional
     public void markReceiptIssued(UUID paymentId) {
+        lock(riderIdOf(paymentId));
         PaymentCollection p = collections.findById(paymentId)
                 .orElseThrow(() -> NotFoundException.of("Payment", paymentId));
         p.markReceiptIssued(clock.now());
+    }
+
+    private UUID riderIdOf(UUID paymentId) {
+        return collections.riderIdOf(paymentId).orElseThrow(() -> NotFoundException.of("Payment", paymentId));
+    }
+
+    @Transactional
+    public ReceiptPdf issueRiderReceipt(Rider rider, UUID paymentId) {
+        lock(rider.getId());
+        PaymentCollection row = collections.findById(paymentId)
+                .filter(p -> rider.getId().equals(p.getRiderId()))
+                .orElseThrow(() -> NotFoundException.of("Payment", paymentId));
+        Payment payment = paymentOf(row, rider);
+        if (row.isReversal() || payment.reversed()) throw new ConflictException("Payment reversed");
+        if (payment.receiptNo() == null) throw new ConflictException("Receipt unavailable");
+        ReceiptPdf receipt = ReceiptPdf.render(payment);
+        row.markReceiptIssued(clock.now());
+        return receipt;
     }
 
     /** One payment or reversal: the receipt. */

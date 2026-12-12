@@ -233,6 +233,12 @@ export const mix = (color: string, percent: number, into = 'transparent') =>
 
 export const radius = { sm: 4, md: 8, lg: 14 } as const;
 
+/**
+ * Stacking above MUI's modal layer (1300). The page tour draws its spotlight
+ * at 1300 and its bubble at 1301; a dialog opened while a tour runs sits above.
+ */
+export const layer = { aboveTour: 1302 } as const;
+
 export const fonts = {
   body: '"Inter", system-ui, sans-serif',
   heading: '"Inter", system-ui, sans-serif',

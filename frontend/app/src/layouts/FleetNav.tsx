@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
-import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeftOutlined';
@@ -17,7 +15,7 @@ import { base, layout, mix, neutral, radius } from '../theme/tokens';
 import { railCollapse, railLabel } from '../theme/motion';
 import { useSession } from '../app/sessionContext';
 
-/** Initials for the collapsed persona button — two words at most. */
+/** Initials for the collapsed person button — two words at most. */
 function initials(name: string) {
   return name
     .split(' ')
@@ -33,9 +31,7 @@ function initials(name: string) {
  * table rules that are the product's actual signature.
  *
  * The rail is filtered to the current role, so a service manager and a fleet
- * hand see only the screens their job touches. The persona switch at the foot
- * is a demo affordance — it stands in for logging in as a different person and
- * disappears the day real auth arrives.
+ * hand see only the screens their job touches. The foot says who is signed in.
  *
  * Collapsed, it keeps the icons rather than disappearing: a rail that closes to
  * nothing has to be reopened from a button that is no longer on screen, and the
@@ -52,7 +48,7 @@ export function FleetNav({
   /** Omitted in the mobile drawer, where the rail is never collapsed. */
   onToggleCollapse?: () => void;
 } = {}) {
-  const { user, tenant, personas, switchPersona, signOut } = useSession();
+  const { user, tenant, signOut } = useSession();
   const navigate = useNavigate();
   const sections = navForRole(user.roleKey);
   // A job card opened from a list keeps that list lit, not whichever menu item its URL happens to start with.
@@ -232,17 +228,16 @@ export function FleetNav({
       >
         {collapsed ? (
           <>
-            {/* The select cannot live in 64px, so the collapsed rail offers the
-                person instead of the control: it says who you are, and opens the
-                rail so the switch itself is reachable. */}
+            {/* The collapsed rail shows the person's initials; a click opens
+                the rail, where their name and role are spelled out. */}
             <Tooltip
-              title={`${user.name} · ${USER_ROLE_LABEL[user.roleKey]} — open to switch`}
+              title={`${user.name} · ${USER_ROLE_LABEL[user.roleKey]}`}
               placement="right"
             >
               <IconButton
                 size="small"
                 onClick={onToggleCollapse}
-                aria-label={`Viewing as ${user.name}. Expand navigation to switch persona.`}
+                aria-label={`Signed in as ${user.name}. Expand navigation.`}
                 sx={{
                   width: 30,
                   height: 30,
@@ -275,33 +270,9 @@ export function FleetNav({
         ) : (
           <Box sx={railLabel(collapsed)}>
             <Typography variant="overline" sx={{ color: neutral[600] }}>
-              {personas.length > 1 ? 'Viewing as' : 'Signed in as'}
+              Signed in as
             </Typography>
-            {personas.length > 1 ? (
-              <Select
-                value={user.email}
-                onChange={(e) => switchPersona(e.target.value)}
-                variant="standard"
-                disableUnderline
-                fullWidth
-                sx={{
-                  mt: 0.5,
-                  '& .MuiSelect-select': { p: 0, fontSize: 13, color: base.text },
-                  '& .MuiSvgIcon-root': { color: neutral[500] },
-                }}
-              >
-                {personas.map((p) => (
-                  <MenuItem key={p.email} value={p.email} sx={{ fontSize: 13 }}>
-                    {p.name} · {USER_ROLE_LABEL[p.roleKey]}
-                  </MenuItem>
-                ))}
-              </Select>
-            ) : (
-              // Live mode. The role comes off a signed token, so there is
-              // nothing to switch — a control that looks like it changes your
-              // role but does not is worse than no control.
-              <Typography sx={{ mt: 0.5, fontSize: 13, color: base.text }}>{user.name}</Typography>
-            )}
+            <Typography sx={{ mt: 0.5, fontSize: 13, color: base.text }}>{user.name}</Typography>
             <Typography variant="overline" sx={{ mt: 0.5, display: 'block' }}>
               {USER_ROLE_LABEL[user.roleKey]}
             </Typography>

@@ -1,5 +1,6 @@
 package com.evrental.auth;
 
+import com.evrental.user.UserRole;
 import com.evrental.common.UnauthorizedException;
 import com.evrental.common.ValidationException;
 import com.evrental.platform.Tenant;
@@ -12,6 +13,8 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -90,6 +93,16 @@ public class AuthService {
     }
 
     public AuthResponse login(String email, String password) {
+        return login(email, password, null, null, null);
+    }
+
+    public Slice<TenantRepository.MobilityOption> mobilities(int page) {
+        if (page < 0) throw new ValidationException("page", "Page must be zero or greater");
+        return tenants.findByStatusOrderByNameAscIdAsc("ACTIVE", Pageable.ofSize(100).withPage(page));
+    }
+
+    public AuthResponse login(String email, String password, UserRole selectedRole,
+                              LoginRequest.AccountType accountType, UUID mobilityId) {
         if (email == null || email.isBlank()) {
             throw new ValidationException("email", "Email is required");
         }
@@ -98,19 +111,8 @@ public class AuthService {
         }
         AuthResponse response = bypassTx.execute(status -> {
             setBypass();
-            User user = users.findByEmailIgnoreCase(email.trim())
-                    .filter(u -> u.getStatus() == UserStatus.ACTIVE)
-                    .filter(this::tenantIsActive)
-                    .orElse(null);
-            if (user == null) {
-                // Burn the same BCrypt cost the happy path would have, so the
-                // response time says nothing about whether the address exists.
-                passwordEncoder.matches(password, timingDecoyHash);
-                return null;
-            }
-            if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-                return null;
-            }
+            User user = verifiedUser(email, password);
+            if (!matchesAccount(user, selectedRole, accountType, mobilityId)) return null;
             user.setLastActiveAt(Instant.now());
             users.save(user);
             return issuePair(user);
@@ -119,6 +121,46 @@ public class AuthService {
             throw new UnauthorizedException(BAD_CREDENTIALS);
         }
         return response;
+    }
+
+    private User verifiedUser(String email, String password) {
+        User user = users.findByEmailIgnoreCase(email.trim())
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .filter(this::tenantIsActive)
+                .orElse(null);
+        if (user == null) {
+            // Burn the same BCrypt cost the happy path would have, so the
+            // response time says nothing about whether the address exists.
+            passwordEncoder.matches(password, timingDecoyHash);
+            throw new UnauthorizedException(BAD_CREDENTIALS);
+        }
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw new UnauthorizedException(BAD_CREDENTIALS);
+        }
+        return user;
+    }
+
+    public record StaffMobility(UUID id, String name) {}
+
+    public StaffMobility resolveStaffMobility(String email, String password) {
+        return bypassTx.execute(status -> {
+            setBypass();
+            User user = verifiedUser(email, password);
+            if (user.getRole() == UserRole.RIDER) throw new UnauthorizedException(BAD_CREDENTIALS);
+            Tenant mobility = tenants.findById(user.getTenantId())
+                    .filter(t -> "g1-mobility".equalsIgnoreCase(t.getSlug()))
+                    .orElseThrow(() -> new UnauthorizedException(BAD_CREDENTIALS));
+            return new StaffMobility(mobility.getId(), mobility.getName());
+        });
+    }
+
+    private static boolean matchesAccount(User user, UserRole legacyRole, LoginRequest.AccountType accountType, UUID mobilityId) {
+        boolean rider = user.getRole() == UserRole.RIDER;
+        if (accountType == null) return legacyRole == null ? !rider : legacyRole == user.getRole();
+        return switch (accountType) {
+            case RIDER -> rider;
+            case STAFF -> !rider && user.getTenantId().equals(mobilityId);
+        };
     }
 
     public AuthResponse refresh(String rawToken) {

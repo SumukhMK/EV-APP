@@ -17,7 +17,7 @@ import { request } from './client';
  * however the build was configured.
  *
  * `getServiceQueues` is deliberately absent. It has no backend endpoint and no
- * screen imports it, so the facade's spread leaves it on the mock rather than
+ * screen imports it, so it lives only on the test double rather than
  * this file inventing a shape the API does not serve.
  */
 

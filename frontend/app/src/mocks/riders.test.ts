@@ -10,7 +10,7 @@ const MODES: PaymentMode[] = ['UPI', 'CASH', 'BANK_TRANSFER'];
 /** The defaults with every operator-typed field filled in, so the form validates. */
 const FILLED_FORM = {
   ...ONBOARD_RIDER_DEFAULTS,
-  aadhaarNumber: '123456789012',
+  aadhaarNumber: '234567890124',
   name: 'Test Rider',
   permanentAddress: 'Somewhere in Bengaluru',
   phone: '9000000001',
@@ -71,7 +71,7 @@ describe('rider payment mode', () => {
 
   it('survives onboarding onto the created rider record', async () => {
     const body: OnboardRiderRequest = {
-      aadhaarNumber: '123456789012',
+      aadhaarNumber: '234567890124',
       name: 'Test Rider',
       permanentAddress: 'Somewhere in Bengaluru',
       // A number no fixture rider holds, or onboarding 409s on the duplicate check.

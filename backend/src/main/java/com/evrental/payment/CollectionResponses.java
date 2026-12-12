@@ -27,7 +27,7 @@ public final class CollectionResponses {
                       long owes, long daysLate, DunningStage stage, LocalDate dueBy, long weekRent,
                       PaymentMethod usualMethod, LastPayment lastPayment) {}
 
-    public record LastPayment(long amount, PaymentMethod method, Instant at, String by) {}
+    public record LastPayment(UUID id, long amount, PaymentMethod method, Instant at, String by) {}
 
     /** One payment or reversal — also the receipt. */
     public record Payment(UUID id, String receiptNo, String riderId, String riderName, String vehicleId,

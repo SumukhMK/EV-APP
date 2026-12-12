@@ -38,6 +38,11 @@ interface PageAbout {
 }
 
 const PAGES: Record<string, PageAbout> = {
+  '/rider/home': { title: 'Home', about: 'Check your weekly rent, current balance and latest service ticket. Use the shortcuts to view your assigned vehicle or ask for roadside help.' },
+  '/rider/vehicle': { title: 'My Vehicle', about: 'Find the model, registration and hub for the bike assigned to you. The sample card shows how battery and odometer readings will appear.' },
+  '/rider/service': { title: 'Service', about: 'Describe an issue with your assigned vehicle or request roadside assistance. Open a ticket to see when it was raised and how work is progressing.' },
+  '/rider/payments': { title: 'Payments', about: 'Check your weekly rent, balance and next billing date. Your payment history shows the amounts received for your rental and any reversals.' },
+  '/rider/profile': { title: 'Profile', about: 'Review your registered contact details, verification status and deposit. Rental history lists your handovers and the dates you held each vehicle.' },
 
   '/dashboard': {
     title: "Dashboard",

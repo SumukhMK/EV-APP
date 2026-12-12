@@ -75,6 +75,12 @@ function rentWeeks(rider: Rider): RentWeek[] {
 }
 
 const payments: MockPayment[] = [];
+const issuedReceipts = new Map<string, string>();
+
+export function markReceiptIssued(id: string) {
+  if (!paymentById(id)) throw new ApiError('Payment not found', 404);
+  if (!issuedReceipts.has(id)) issuedReceipts.set(id, new Date().toISOString());
+}
 let seeded = false;
 let nextPayment = 1;
 let nextReceipt = 120;
@@ -176,7 +182,7 @@ function accountOf(rider: Rider): RiderAccount {
         reference: p.reference, by: p.by, reason: p.reason, reversed: reversedIds.has(p.id),
         // The demo signs in as an admin: any payment not yet reversed.
         canReverse: !p.reversesId && !reversedIds.has(p.id), reverseBlock: null,
-        needsDetailedReason: false, receiptIssuedAt: null,
+        needsDetailedReason: false, receiptIssuedAt: issuedReceipts.get(p.id) ?? null,
       },
     })),
   ];
@@ -251,7 +257,7 @@ function rowOf(rider: Rider): CollectionRow {
     dueBy: current ? iso(current.weekEnd) : null,
     weekRent: current && !current.weekEnd.isBefore(today()) ? current.rent : 0,
     usualMethod: rider.paymentMode,
-    lastPayment: last ? { amount: last.amount, method: last.method, at: last.at, by: last.by } : null,
+    lastPayment: last ? { id: last.id, amount: last.amount, method: last.method, at: last.at, by: last.by } : null,
   };
 }
 

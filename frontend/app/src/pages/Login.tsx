@@ -7,21 +7,19 @@ import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Paper from '@mui/material/Paper';
+import MenuItem from '@mui/material/MenuItem';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import { resolveStaffMobility, type LoginAccount, type Mobility } from '../lib/api/auth';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useNavigate } from 'react-router-dom';
 import { Mono } from '../components/Mono';
 import { useSession } from '../app/sessionContext';
-import { ApiError, IS_LIVE } from '../lib/api/client';
+import { ApiError } from '../lib/api/client';
 import { base, neutral } from '../theme/tokens';
 
 /**
- * One form, two meanings.
- *
- * Against the live API the credentials are checked server-side and a wrong
- * password stays on this screen. Without VITE_API_BASE there is no
- * authentication and there must not appear to be one — any credentials sign
- * in, and the note under the button says so out loud, to us and to the client.
+ * The account determines the role after authentication.
  *
  * Every failure the API can answer with gets its own line, so the user knows
  * which of the four it was: a field the server rejected (422, attached to the
@@ -32,10 +30,12 @@ import { base, neutral } from '../theme/tokens';
  * so a stranger cannot tell which one it was.
  */
 export function Login() {
-  const navigate = useNavigate();
-  const { signIn, user, tenant } = useSession();
-  const [email, setEmail] = useState(IS_LIVE ? '' : user.email);
-  const [password, setPassword] = useState(IS_LIVE ? '' : 'demo-build');
+  const { signIn, tenant } = useSession();
+  const [accountType, setAccountType] = useState<LoginAccount['accountType']>('RIDER');
+  const [mobility, setMobility] = useState<Mobility | null>(null);
+  const lookup = useRef<Promise<Mobility> | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [pending, setPending] = useState(false);
@@ -45,6 +45,32 @@ export function Login() {
   const [reveal, setReveal] = useState(false);
   const revealTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(revealTimer.current), []);
+
+  function clearMobility() {
+    lookup.current = null;
+    setMobility(null);
+    setError(null);
+  }
+
+  function checkMobility(emailValue: string, passwordValue: string) {
+    if (lookup.current) return lookup.current;
+    const result = resolveStaffMobility(emailValue, passwordValue);
+    lookup.current = result;
+    void result.then(value => {
+      if (lookup.current === result) setMobility(value);
+    }, () => {
+      if (lookup.current === result) lookup.current = null;
+    });
+    return result;
+  }
+
+  useEffect(() => {
+    if (accountType !== 'STAFF' || !email.trim() || !password) return;
+    const timer = window.setTimeout(() => {
+      void checkMobility(email, password);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [accountType, email, password]);
 
   const toggleReveal = () => {
     window.clearTimeout(revealTimer.current);
@@ -63,8 +89,10 @@ export function Login() {
     setError(null);
     setFieldErrors({});
     try {
-      await signIn(email, password);
-      navigate('/dashboard', { replace: true });
+      const selection = accountType === 'STAFF'
+        ? { accountType, mobilityId: (mobility ?? await checkMobility(email, password)).id }
+        : { accountType };
+      await signIn(email, password, selection);
     } catch (err) {
       if (err instanceof ApiError && err.field) {
         // 422: the server named the field that failed. Attach it there.
@@ -113,16 +141,35 @@ export function Login() {
               {error}
             </Alert>
           )}
+          <Tabs aria-label="Sign in as" variant="fullWidth" value={accountType} onChange={(_, selected: LoginAccount['accountType']) => {
+            setAccountType(selected);
+            clearMobility();
+            setEmail('');
+            setPassword('');
+            setReveal(false);
+            setFieldErrors({});
+          }}>
+            <Tab label="Rider" value="RIDER" disabled={pending} />
+            <Tab label="Staff" value="STAFF" disabled={pending} />
+          </Tabs>
+          {accountType === 'STAFF' && (
+            <TextField select required label="Mobility" value={mobility?.id ?? ''} disabled={!mobility || pending}
+              helperText={mobility ? undefined : 'Your mobility is selected after your credentials are verified.'}>
+              {mobility ? <MenuItem value={mobility.id}>{mobility.name}</MenuItem> : <MenuItem value="" disabled />}
+            </TextField>
+          )}
           <TextField
             required
             label="Email"
             type="email"
             value={email}
             onChange={(e) => {
+              clearMobility();
               setEmail(e.target.value);
               if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
             }}
-            autoComplete="username"
+            disabled={pending}
+            autoComplete="off"
             error={Boolean(fieldErrors.email)}
             helperText={fieldErrors.email}
           />
@@ -132,10 +179,12 @@ export function Login() {
             type={reveal ? 'text' : 'password'}
             value={password}
             onChange={(e) => {
+              clearMobility();
               setPassword(e.target.value);
               if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
             }}
-            autoComplete="current-password"
+            disabled={pending}
+            autoComplete="off"
             error={Boolean(fieldErrors.password)}
             helperText={fieldErrors.password}
             slotProps={{
@@ -164,9 +213,7 @@ export function Login() {
         </Paper>
 
         <Typography sx={{ fontSize: 12, color: neutral[600], textAlign: 'center' }}>
-          {IS_LIVE
-            ? 'Accounts are created by your administrator.'
-            : 'Demo build — no authentication yet. Any credentials sign in.'}
+          Accounts are created by your administrator.
         </Typography>
       </Box>
     </Box>

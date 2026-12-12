@@ -108,11 +108,12 @@ class CollectionsTest extends PaymentRunTestBase {
     void aPaymentCoveringOldWeeksStillShowsInFullOnTheList() throws Exception {
         twoLateWeeks();
         long before = owes(MONDAY_RIDER_CODE);
-        pay(MONDAY_RIDER_CODE, before - 5_000, "UPI", null);
+        JsonNode payment = pay(MONDAY_RIDER_CODE, before - 5_000, "UPI", null);
 
         mvc.perform(get("/api/v1/payments/collections").header("Authorization", "Bearer " + admin))
                 .andExpect(jsonPath("$.rows[?(@.riderId == 'R01')].owes").value(5_000))
                 .andExpect(jsonPath("$.rows[?(@.riderId == 'R01')].lastPayment.amount").value((int) (before - 5_000)))
+                .andExpect(jsonPath("$.rows[?(@.riderId == 'R01')].lastPayment.id").value(payment.get("id").asString()))
                 .andExpect(jsonPath("$.collectedToday").value((int) (before - 5_000)))
                 .andExpect(jsonPath("$.paymentsToday").value(1));
     }

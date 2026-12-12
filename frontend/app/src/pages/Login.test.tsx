@@ -1,32 +1,70 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Login } from './Login';
 import { SessionContext, type SessionValue } from '../app/sessionContext';
 import { ApiError } from '../lib/api/client';
 
+vi.mock('../lib/api/auth', () => ({
+  resolveStaffMobility: vi.fn(async (email: string, password: string) => {
+    if (email === 'meenakshi@g1mobility.in' && password === 'staff-pass') return { id: 'g1', name: 'G1 Mobility Rentals' };
+    throw new ApiError('Invalid account type, email or password', 401);
+  }),
+}));
+
 function renderLogin(signIn: SessionValue['signIn']) {
   const session: SessionValue = {
     user: { name: 'Meenakshi Iyer', roleKey: 'FLEET_ADMIN', email: 'meenakshi@g1mobility.in' },
     tenant: 'G1 Mobility Rentals',
-    personas: [],
     signedIn: false,
     restoring: false,
     signIn,
     signOut: vi.fn(),
-    switchPersona: vi.fn(),
   };
   return render(
-    <MemoryRouter>
+    <QueryClientProvider client={new QueryClient()}><MemoryRouter>
       <SessionContext.Provider value={session}>
         <Login />
       </SessionContext.Provider>
-    </MemoryRouter>,
+    </MemoryRouter></QueryClientProvider>,
   );
 }
 
 describe('Login', () => {
+  it('starts with empty credentials and clears both fields when the role changes', async () => {
+    renderLogin(vi.fn());
+    const email = screen.getByLabelText(/email/i);
+    const password = screen.getByLabelText(/^Password/);
+    expect(email).toHaveValue('');
+    expect(password).toHaveValue('');
+    await userEvent.type(email, 'admin@example.com');
+    await userEvent.type(password, 'typed-password');
+    await userEvent.click(screen.getByRole('tab', { name: 'Staff' }));
+    expect(email).toBeEnabled();
+    expect(password).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: /mobility/i })).toHaveAttribute('aria-disabled', 'true');
+    expect(email).toHaveValue('');
+    expect(password).toHaveValue('');
+  });
+
+  it('selects only the verified staff mobility and waits for Sign in', async () => {
+    const signIn = vi.fn().mockResolvedValue(undefined);
+    renderLogin(signIn);
+    await userEvent.click(screen.getByRole('tab', { name: 'Staff' }));
+    await userEvent.type(screen.getByLabelText(/email/i), 'meenakshi@g1mobility.in');
+    await userEvent.type(screen.getByLabelText(/^Password/), 'staff-pass');
+    const picker = screen.getByRole('combobox', { name: /mobility/i });
+    await waitFor(() => expect(picker).toHaveTextContent('G1 Mobility Rentals'), { timeout: 3000 });
+    expect(signIn).not.toHaveBeenCalled();
+    await userEvent.click(picker);
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    expect(signIn).toHaveBeenCalledWith('meenakshi@g1mobility.in', 'staff-pass', { accountType: 'STAFF', mobilityId: 'g1' });
+  });
+
   it('passes what was typed to the session, not a hardcoded account', async () => {
     const signIn = vi.fn().mockResolvedValue(undefined);
     renderLogin(signIn);
@@ -37,7 +75,7 @@ describe('Login', () => {
     await userEvent.type(screen.getByLabelText(/^Password/), 'hunter2');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
 
-    expect(signIn).toHaveBeenCalledWith('dhananjay@g1mobility.in', 'hunter2');
+    expect(signIn).toHaveBeenCalledWith('dhananjay@g1mobility.in', 'hunter2', { accountType: 'RIDER' });
   });
 
   it('repeats the backend message verbatim when the credentials are rejected', async () => {
