@@ -2,6 +2,17 @@ import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import ButtonBase from '@mui/material/ButtonBase';
+import BuildOutlined from '@mui/icons-material/BuildOutlined';
+import SosOutlined from '@mui/icons-material/SosOutlined';
+import TwoWheelerOutlined from '@mui/icons-material/TwoWheelerOutlined';
+import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
+import PersonOutlined from '@mui/icons-material/PersonOutlined';
+import ArrowForward from '@mui/icons-material/ArrowForward';
+import ChevronRight from '@mui/icons-material/ChevronRight';
+import type { ReactNode } from 'react';
+import { base, mix, neutral, radius, status, type StatusTone } from '../../theme/tokens';
+import { hoverLift } from '../../theme/motion';
 import MenuItem from '@mui/material/MenuItem';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -40,6 +51,57 @@ function VehiclePreview() {
       <Box><Typography variant="overline">Battery</Typography><Typography variant="h5">78%</Typography></Box>
       <Box><Typography variant="overline">Odometer</Typography><Typography variant="h5">18,420 km</Typography></Box>
     </Box>
+  </Panel>;
+}
+
+function QuickAction({ title, description, icon, tone = 'neutral', to, onClick, disabled, badge }: {
+  title: string; description: string; icon: ReactNode; tone?: StatusTone;
+  to?: string; onClick?: () => void; disabled?: boolean; badge?: string;
+}) {
+  const prominent = tone !== 'neutral';
+  return <ButtonBase {...(to ? { component: Link, to } : { onClick, disabled })}
+    sx={[hoverLift, {
+      width: '100%', minWidth: 0, minHeight: prominent ? 76 : 68, p: prominent ? 4 : 3.5, gap: 4, textAlign: 'left',
+      justifyContent: 'flex-start', border: '1px solid',
+      borderColor: prominent ? mix(status[tone].fg, 24) : base.divider,
+      borderRadius: `${radius.lg}px`, bgcolor: prominent ? base.surface : mix(base.raised, 50), color: base.text,
+      '&:hover': { bgcolor: base.raised },
+      '&.Mui-focusVisible': { outline: `2px solid ${base.accent}`, outlineOffset: 2 },
+      '&.Mui-disabled': { opacity: 0.5 },
+    }]}>
+    <Box sx={{ display: 'grid', placeItems: 'center', flexShrink: 0, width: 42, height: 42,
+      borderRadius: `${radius.md}px`, bgcolor: prominent ? mix(status[tone].fg, 12) : base.raised,
+      color: prominent ? status[tone].fg : base.text,
+      border: '1px solid', borderColor: prominent ? mix(status[tone].fg, 24) : 'transparent' }}>{icon}</Box>
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>{title}</Typography>
+        {badge && <Typography variant="caption" sx={{ color: status.caution.fg, bgcolor: status.caution.bg,
+          border: '1px solid', borderColor: mix(status.caution.fg, 30), borderRadius: `${radius.lg}px`, px: 1, lineHeight: 1.4 }}>{badge}</Typography>}
+      </Box>
+      <Typography variant="caption" component="span" sx={{ display: 'block', color: neutral[400], mt: 0.25 }}>{description}</Typography>
+    </Box>
+    {prominent ? <ArrowForward fontSize="small" sx={{ color: neutral[500] }} /> : <ChevronRight fontSize="small" sx={{ color: neutral[500] }} />}
+  </ButtonBase>;
+}
+
+function QuickActions({ canRequest, open }: { canRequest: boolean; open: (type: TicketRequest['type']) => void }) {
+  return <Panel label="Quick actions" sx={{ '& > div:first-of-type .MuiTypography-overline': {
+    typography: 'h5', color: base.text, textTransform: 'none', letterSpacing: 'normal',
+  } }}>
+    <Typography variant="body2" sx={{ color: neutral[400], mt: -2, mb: 3 }}>Get support, manage your vehicle, or update account details</Typography>
+    <Stack spacing={2}>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' } }}>
+        <QuickAction title="Raise service ticket" description="Schedule maintenance or report an issue" icon={<BuildOutlined fontSize="small" />} tone="accent" disabled={!canRequest} onClick={() => open('SERVICE')} />
+        <QuickAction title="Roadside assistance" description="Immediate towing, battery, or tire help" icon={<SosOutlined />} tone="caution" badge="24/7" disabled={!canRequest} onClick={() => open('RSA')} />
+      </Box>
+      {!canRequest && <Typography variant="body2" color="text.secondary">Requests are available when a vehicle is assigned.</Typography>}
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' } }}>
+        <QuickAction title="My Vehicle" description="Health, specs & docs" icon={<TwoWheelerOutlined fontSize="small" />} to="/rider/vehicle" />
+        <QuickAction title="Payments" description="Invoices & billing" icon={<PaymentsOutlined fontSize="small" />} to="/rider/payments" />
+        <QuickAction title="Profile" description="Driver & preferences" icon={<PersonOutlined fontSize="small" />} to="/rider/profile" />
+      </Box>
+    </Stack>
   </Panel>;
 }
 
@@ -206,12 +268,7 @@ export default function RiderWorkspace({ section }: { section: string }) {
         {submitted && <Alert severity="success" onClose={() => setSubmitted(false)}>Your service ticket was created.</Alert>}
         {section === 'home' && <>
           <Box sx={grid}><VehiclePreview /><RentSummary data={data} /></Box>
-          <Panel label="Quick actions"><Stack spacing={2}>
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' } }}>{actions}</Box>
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
-              {['vehicle', 'payments', 'profile'].map((key) => <Button key={key} variant="outlined" component={Link} to={'/rider/' + key}>{titles[key]}</Button>)}
-            </Box>
-          </Stack></Panel>
+          <QuickActions canRequest={Boolean(data.rider.currentVehicleId)} open={open} />
           <Panel label="Latest service" action={<Button component={Link} to="/rider/service" variant="text">View tickets</Button>}>
             {data.tickets[0] ? <Typography>{data.tickets[0].id} · {data.tickets[0].issue || 'Vehicle service'} · {readable(data.tickets[0].status)}</Typography> : 'You have no service tickets.'}
           </Panel>
