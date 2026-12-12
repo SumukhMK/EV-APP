@@ -1,0 +1,103 @@
+import type { PropsWithChildren, ReactNode } from 'react';
+import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { IconButton } from 'react-native-paper';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import type { RiderWorkspaceData, TicketRequest } from '@fleetech/shared/api/riderWorkspace';
+import { formatDate, rupeesWithSymbol } from '@fleetech/shared/format';
+import { radius, type StatusTone } from '@fleetech/shared/design/tokens';
+import { spacing as s, typeSize, touchTarget } from '@fleetech/shared/design/metrics';
+import { RIDER_STATUS_LABEL, RIDER_STATUS_TONE } from '@fleetech/shared/labels';
+import { useRiderWorkspace } from './workspace';
+import { useAppTheme } from '../theme';
+import { Button, Failure, Heading, Label, Loading, Panel, styles, useButtonOutline } from '../components/ui';
+
+export function RiderPage({ title, children }: { title: string; children: (data: RiderWorkspaceData) => ReactNode }) {
+  const query = useRiderWorkspace();
+  const { colors, mode, toggle } = useAppTheme();
+  const outline = useButtonOutline();
+  return <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.base.bg }}>
+    <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl tintColor={colors.base.accent}
+      refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
+      <View style={styles.row}><View style={{ flex: 1 }}><Heading section="My rental" title={title} /></View>
+        <IconButton mode="outlined" style={outline} accessibilityLabel={mode === 'dark' ? 'Switch to Saffron Day' : 'Switch to Nocturne Night'}
+          icon={mode === 'dark' ? 'white-balance-sunny' : 'moon-waning-crescent'} onPress={toggle} /></View>
+      {query.isPending && <Loading message="Loading your rental…" />}
+      {query.error && <Failure error={query.error} retry={() => void query.refetch()} />}
+      {query.data && children(query.data)}
+    </ScrollView>
+  </SafeAreaView>;
+}
+export function RiderPanel({ title, children }: PropsWithChildren<{ title: string }>) {
+  const { colors } = useAppTheme();
+  return <Panel><Label accessibilityRole="header" style={{ fontSize: typeSize.overline, letterSpacing: 1.2, color: colors.neutral[500] }}>{title.toUpperCase()}</Label>{children}</Panel>;
+}
+export function InfoRows({ items }: { items: { label: string; value: ReactNode }[] }) {
+  const { colors } = useAppTheme();
+  return <View style={{ gap: s.md }}>{items.map(item => <View key={item.label} style={[styles.row, { alignItems: 'flex-start' }]}>
+    <Label style={{ flex: 1, color: colors.neutral[400], fontSize: typeSize.small }}>{item.label}</Label>
+    <Label selectable style={{ flex: 1, textAlign: 'right', fontSize: typeSize.small }}>{item.value ?? 'Not recorded'}</Label>
+  </View>)}</View>;
+}
+export function Badge({ label, tone = 'neutral' }: { label: string; tone?: StatusTone }) {
+  const { colors } = useAppTheme();
+  return <Label style={{ alignSelf: 'flex-start', color: colors.status[tone].fg, backgroundColor: colors.status[tone].bg,
+    fontSize: typeSize.caption, paddingVertical: s.xs, paddingHorizontal: s.sm, borderRadius: radius.sm }}>{label}</Label>;
+}
+export function MyVehicleCard({ data }: { data: RiderWorkspaceData }) {
+  const { colors } = useAppTheme();
+  return <RiderPanel title="My vehicle"><Badge label={RIDER_STATUS_LABEL[data.rider.status]} tone={RIDER_STATUS_TONE[data.rider.status]} />
+    {data.vehicle && data.rider.currentVehicleId ? <>
+      <Label style={{ fontSize: typeSize.title, fontFamily: 'InterMedium' }}>{data.rider.currentVehicleId}</Label>
+      <Label style={{ color: colors.neutral[400] }}>{data.vehicle.model}{data.vehicle.registration ? ` · ${data.vehicle.registration}` : ''}</Label>
+      <Label style={{ fontSize: typeSize.caption, color: colors.neutral[400] }}>{data.vehicle.hub} · {data.vehicle.battery}</Label>
+    </> : <Label>You have no vehicle assigned.</Label>}
+  </RiderPanel>;
+}
+export function RentSummary({ data }: { data: RiderWorkspaceData }) {
+  return <RiderPanel title="Weekly rent">
+    {data.balance <= 0 && <Badge label="Paid" tone="good" />}
+    <Label style={{ fontSize: typeSize.title }}>{rupeesWithSymbol(data.rider.planAmount)}</Label>
+    <InfoRows items={[{ label: data.balance < 0 ? 'Credit' : 'Current due', value: rupeesWithSymbol(Math.abs(data.balance)) },
+      { label: 'Next billing date', value: data.nextDue ? formatDate(data.nextDue) : 'No scheduled date' }]} />
+  </RiderPanel>;
+}
+type ActionIcon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+export function RiderAction({ title, description, icon, tone = 'neutral', onPress }: {
+  title: string; description: string; icon: ActionIcon; tone?: StatusTone; onPress: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const outline = useButtonOutline();
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({
+    minHeight: touchTarget + s.xl, flexDirection: 'row', alignItems: 'center', gap: s.md, padding: s.md,
+    ...outline,
+    backgroundColor: pressed ? colors.base.raised : undefined,
+  })}>
+    <View style={{ padding: s.sm }}>
+      <MaterialCommunityIcons name={icon} size={s.xl} color={colors.status[tone].fg} /></View>
+    <View style={{ flex: 1 }}><Label style={{ fontSize: typeSize.small, fontFamily: 'InterSemiBold' }}>{title}</Label>
+      <Label style={{ fontSize: typeSize.caption, color: colors.neutral[400] }}>{description}</Label></View>
+    <MaterialCommunityIcons name="chevron-right" size={s.xl} color={colors.neutral[500]} />
+  </Pressable>;
+}
+export function requestService(data: RiderWorkspaceData, kind: TicketRequest['type']) {
+  if (!data.rider.currentVehicleId) {
+    Alert.alert('No assigned vehicle', 'Service requests are available when a vehicle is assigned. Contact your fleet for help.');
+    return;
+  }
+  router.push({ pathname: '/request', params: { kind } });
+}
+export function ServiceActions({ data }: { data: RiderWorkspaceData }) {
+  return <View style={{ gap: s.sm }}>
+    <RiderAction title="Raise service ticket" description="Schedule maintenance or report an issue" icon="wrench-outline" tone="accent" onPress={() => requestService(data, 'SERVICE')} />
+    <RiderAction title="Roadside assistance" description="Towing, battery or tyre help" icon="lifebuoy" tone="caution" onPress={() => requestService(data, 'RSA')} />
+    {!data.rider.currentVehicleId && <Label>Requests are available when a vehicle is assigned.</Label>}
+  </View>;
+}
+export function PageButtons({ page, totalPages, onPage }: { page: number; totalPages: number; onPage: (page: number) => void }) {
+  return <View style={{ gap: s.sm }}><Label style={{ textAlign: 'center', fontSize: typeSize.caption }}>Page {page + 1} of {Math.max(1, totalPages)}</Label>
+    <View style={styles.row}>{page > 0 ? <Button onPress={() => onPage(page - 1)}>Previous</Button> : <View />}
+      {page + 1 < totalPages && <Button onPress={() => onPage(page + 1)}>Next</Button>}</View>
+  </View>;
+}

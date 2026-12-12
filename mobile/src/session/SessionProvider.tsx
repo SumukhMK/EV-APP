@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { AuthUser } from '@fleetech/shared/api/auth';
 import { ApiError } from '@fleetech/shared/api/client';
 import { failureMessage } from '@fleetech/shared/api/failure';
-import { canManageService } from '@fleetech/shared/roles';
+import { hasRiderAccess, mobileLoginAccount } from './access';
+import { clearReceiptCache } from '../rider/receipts';
+import { clearPrivateSession } from '../rider/receiptLifecycle';
 import { auth, client, tokens } from '../api';
 import { configurationError } from '../config';
 
@@ -38,9 +40,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
       if (!tokens.getRefreshToken()) return;
       const restored = await auth.me();
       if (current !== attempt.current) return;
-      if (!canManageService(restored.role)) {
-        await tokens.clearTokens();
-        setError('This build is for staff. Please use the rider website for your rider account.');
+      if (!hasRiderAccess(restored.role)) {
+        cache.clear();
+        await clearPrivateSession(() => auth.logout(tokens.getRefreshToken()), clearReceiptCache);
+        setError('This app is for riders. Sign in with your rider account.');
         return;
       }
       commitUser(restored);
@@ -52,13 +55,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
     } finally {
       if (current === attempt.current) setRestoring(false);
     }
-  }, [commitUser]);
+  }, [commitUser, cache]);
 
   useEffect(() => {
     client.setSessionExpiredHandler(() => {
       attempt.current++;
       cache.clear();
       commitUser(null);
+      try { clearReceiptCache(); } catch { setError('Your session has expired. Cached receipts could not be removed. Clear the saved login to retry.'); setRestoring(false); return; }
       setError('Your session has expired. Please sign in again.');
       setRestoring(false);
     });
@@ -72,10 +76,13 @@ export function SessionProvider({ children }: PropsWithChildren) {
       const current = attempt.current;
       void auth.me().then(value => {
         if (attempt.current !== current) return;
-        if (!canManageService(value.role)) {
+        if (!hasRiderAccess(value.role)) {
+          attempt.current++;
           cache.clear();
           commitUser(null);
           setError('Your access has changed. Please sign in again.');
+          void clearPrivateSession(() => auth.logout(tokens.getRefreshToken()), clearReceiptCache)
+            .catch(() => setError('Could not clear private session data. Clear the saved login before closing the app.'));
           return;
         }
         if (value.role !== userRef.current?.role) cache.clear();
@@ -92,12 +99,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
     const current = ++attempt.current;
     setError(null);
     cache.clear();
-    const mobility = await auth.resolveStaffMobility(email, password);
-    const value = await auth.login(email, password, { accountType: 'STAFF', mobilityId: mobility.id });
+    clearReceiptCache();
+    const value = await auth.login(email, password, mobileLoginAccount);
     if (current !== attempt.current) return;
-    if (!canManageService(value.role)) {
-      await tokens.clearTokens();
-      throw new Error('This build is for staff accounts.');
+    if (!hasRiderAccess(value.role)) {
+      await clearPrivateSession(() => auth.logout(tokens.getRefreshToken()), clearReceiptCache);
+      throw new Error('Sign in with your rider account.');
     }
     commitUser(value);
   }
@@ -108,9 +115,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
     commitUser(null);
     setError(null);
     try {
-      await auth.logout(refresh);
+      await clearPrivateSession(() => auth.logout(refresh), clearReceiptCache);
     } catch {
-      setError('Could not clear the saved login from secure storage. Retry clearing it before closing the app.');
+      setError('Could not clear private session data. Retry clearing the saved login before closing the app.');
     }
   }
   return <Context.Provider value={{ user, restoring, error, restore, signIn, signOut }}>{children}</Context.Provider>;

@@ -9,7 +9,8 @@ import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { ThemeProvider, useAppTheme } from '../src/theme';
-import { SessionProvider } from '../src/session/SessionProvider';
+import { SessionProvider, useSession } from '../src/session/SessionProvider';
+import { hasRiderAccess } from '../src/session/access';
 import { Loading, Label } from '../src/components/ui';
 
 const cache = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 }, mutations: { retry: false } } });
@@ -26,8 +27,14 @@ export default function RootLayout() {
 }
 function Navigation() {
   const { colors, mode } = useAppTheme();
+  const { user, restoring } = useSession();
+  if (restoring) return <Loading message="Restoring your session…" />;
   return <><StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.base.bg } }}>
-      <Stack.Screen name="index" /><Stack.Screen name="(staff)" />
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={hasRiderAccess(user?.role)}>
+        <Stack.Screen name="(rider)" /><Stack.Screen name="request" options={{ presentation: 'modal' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={false}><Stack.Screen name="(staff)" /></Stack.Protected>
     </Stack></>;
 }

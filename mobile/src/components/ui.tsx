@@ -8,9 +8,16 @@ import type { VehicleState } from '@fleetech/shared/types';
 import { failureMessage } from '@fleetech/shared/api/failure';
 import { useAppTheme } from '../theme';
 
-/** Native renderer for the web button's shared radius, font and touch target. */
-export function Button(props: ComponentProps<typeof PaperButton>) {
-  return <PaperButton {...props} style={[{ borderRadius: radius.md }, props.style]}
+/** One outline for native actions, including custom action rows and icon controls. */
+export function useButtonOutline() {
+  const { colors } = useAppTheme();
+  return { borderWidth: 1, borderRadius: radius.md, borderColor: colors.neutral[600] };
+}
+
+/** All mobile buttons use the same unfilled outline and accessible touch target. */
+export function Button(props: Omit<ComponentProps<typeof PaperButton>, 'mode' | 'buttonColor'>) {
+  const outline = useButtonOutline();
+  return <PaperButton {...props} mode="outlined" style={[props.style, outline]}
     contentStyle={[{ minHeight: touchTarget }, props.contentStyle]} />;
 }
 

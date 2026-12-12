@@ -146,4 +146,4 @@ Fixed as part of this work: `roles.ts canCloseServiceJob` now matches the approv
 
 ## Mobile foundation coverage
 
-The initial staff mobile build exposes Dashboard and read-only vehicle list/detail to the four existing staff roles. Dashboard money totals use the same `canCollectPayments` helper as web. Rider accounts are not routed into staff screens. Role and tenant enforcement remain on the unchanged backend, and the mobile query cache is cleared on logout/account/role changes. Mutation screens and their role-specific actions are not part of this initial slice.
+The current mobile release accepts RIDER accounts only. Home, My Vehicle, Service, Payments, Profile and support-request routes are protected together; the retained staff route group is excluded. Workspace reads, support requests and PDF receipts use `/rider/me` and never accept a rider or tenant ID from the screen. Staff sessions restored from the earlier build are revoked on this device. The unchanged backend enforces role, tenant and receipt ownership. Query data and private receipt cache are cleared on session teardown.

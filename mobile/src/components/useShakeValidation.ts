@@ -2,14 +2,15 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated } from 'react-native';
 import { validationShake } from '@fleetech/shared/design/motion';
 
-export function useShakeValidation() {
-  const offsets = useRef({ email: new Animated.Value(0), password: new Animated.Value(0) }).current;
+export function useShakeValidation<K extends string>(fields: readonly K[]) {
+  const initialFields = useRef(fields).current;
+  const offsets = useRef(Object.fromEntries(initialFields.map(field => [field, new Animated.Value(0)])) as Record<K, Animated.Value>).current;
   const reduceMotion = useRef(true);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(value => { reduceMotion.current = value; });
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { reduceMotion.current = value; });
-    return () => { subscription.remove(); offsets.email.stopAnimation(); offsets.password.stopAnimation(); };
-  }, [offsets]);
+    return () => { subscription.remove(); initialFields.forEach(field => offsets[field].stopAnimation()); };
+  }, [initialFields, offsets]);
   return { offsets, shake(field: keyof typeof offsets) {
     if (reduceMotion.current) return;
     offsets[field].setValue(0);

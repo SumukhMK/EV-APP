@@ -44,7 +44,7 @@ export default function VehicleDetail() {
       </View>) : <Label>No assignments yet.</Label>}
     </Panel>
     {shareError && <Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{shareError}</Label>}
-    <Button icon="share-variant-outline" mode="outlined" onPress={() => {
+    <Button icon="share-variant-outline" onPress={() => {
       setShareError(null);
       void Share.share({ message: `${vehicle.id}\n${vehicle.make} ${vehicle.model}\n${VEHICLE_STATE_LABEL[vehicle.state]}\n${vehicle.hub}` })
         .catch(() => setShareError('Could not open the share sheet. Please try again.'));

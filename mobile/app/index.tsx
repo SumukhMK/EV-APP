@@ -19,7 +19,7 @@ export default function Login() {
   const session = useSession();
   const { colors, mode, toggle } = useAppTheme();
   const [error, setError] = useState<string | null>(null);
-  const { offsets, shake } = useShakeValidation();
+  const { offsets, shake } = useShakeValidation(['email', 'password'] as const);
   const submitting = useRef(false);
   const { control, handleSubmit, setFocus, setError: setFieldError, formState: { isSubmitting } } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' },
@@ -30,7 +30,7 @@ export default function Login() {
     shake(field);
   });
   if (session.restoring) return <Loading message="Restoring your session…" />;
-  if (session.user) return <Redirect href="/(staff)" />;
+  if (session.user) return <Redirect href="/(rider)" />;
   async function submit(values: LoginValues) {
     if (submitting.current) return;
     submitting.current = true;
@@ -49,7 +49,7 @@ export default function Login() {
         <View style={{ width: '100%', maxWidth: 392, alignSelf: 'center', gap: s.xl }}>
           <View><Label style={{ fontSize: typeSize.overline, letterSpacing: 1.6, color: colors.neutral[500] }}>E-CONNECTS</Label>
             <Label accessibilityRole="header" style={{ fontSize: typeSize.heading }}>FleeTech <Label style={{ color: colors.base.accent, fontSize: typeSize.heading }}>OS</Label></Label>
-            <Label style={{ color: colors.neutral[400], fontSize: typeSize.small }}>Fleet operations · Staff</Label></View>
+            <Label style={{ color: colors.neutral[400], fontSize: typeSize.small }}>Your rental · Rider</Label></View>
           <Panel>
             <Heading section="Your workspace" title="Sign in" />
             {configurationError ? <Label accessibilityRole="alert">{configurationError}</Label> : <>
@@ -68,8 +68,8 @@ export default function Login() {
                   error={!!fieldState.error} accessibilityLabel="Password" />
                 {fieldState.error && <Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{fieldState.error.message}</Label>}
               </Animated.View>} />
-              <Button mode="outlined" contentStyle={{ minHeight: touchTarget }} loading={isSubmitting} onPress={() => void onSubmit()} accessibilityLabel="Sign in to your fleet">Sign in</Button>
-              <Label style={{ color: colors.neutral[500], fontSize: typeSize.caption }}>Your fleet and role are verified by the server.</Label>
+              <Button contentStyle={{ minHeight: touchTarget }} loading={isSubmitting} onPress={() => void onSubmit()} accessibilityLabel="Sign in to your rider account">Sign in</Button>
+              <Label style={{ color: colors.neutral[500], fontSize: typeSize.caption }}>Use the rider login provided by your fleet.</Label>
               {session.error && <View style={styles.row}><Button onPress={() => void session.restore()}>Retry session</Button>
                 <Button onPress={() => void session.signOut()}>Clear saved login</Button></View>}
             </>}

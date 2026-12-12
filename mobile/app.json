@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "FleeTech",
+    "name": "FleeTech Rider",
     "slug": "fleetech-mobile",
     "scheme": "fleetech",
     "version": "0.1.0",
@@ -8,7 +8,8 @@
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-sharing"
     ],
     "ios": {
       "supportsTablet": true

@@ -36,12 +36,12 @@ import { ReceiptDownload } from './ReceiptDownload';
 import { getWorkspace, submitTicket, type RiderWorkspaceData, type TicketRequest } from '../../lib/api/riderWorkspace';
 import { formatDate, formatDateTime, rupeesWithSymbol as money } from '../../lib/format';
 import { useSession } from '../../app/sessionContext';
+import { readableRiderState as readable } from '../../../../../packages/shared/src/riderPresentation';
 
 const titles: Record<string, string> = {
   home: 'Home', vehicle: 'My Vehicle', service: 'Service', payments: 'Payments', profile: 'Profile',
 };
 const grid = { display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, gap: 4 };
-const readable = (value: string) => value.toLowerCase().replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 
 function VehiclePreview() {
   return <Panel label="My vehicle · sample" action={<StateChip label="Active" tone="good" />}>

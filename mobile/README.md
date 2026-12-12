@@ -1,8 +1,10 @@
 # FleeTech mobile
 
-Expo / React Native staff app for Android and iPhone, in the existing EV-APP repository. It calls the existing HTTP API; only that backend connects to PostgreSQL. No database credentials belong in this app.
+Expo / React Native rider app for Android and iPhone, in the existing EV-APP repository. It calls the existing HTTP API; only that backend connects to PostgreSQL. No database credentials belong in this app.
 
-The first slice includes staff sign-in with server-resolved fleet selection, secure session restoration and rotation, dashboard, paginated vehicle search/state filters, vehicle registry/lifecycle/assignment details, appearance switching, native sharing, and sign-out. The web app's mobile hierarchy and Nocturne Night / Saffron Day tokens are the reference.
+This release is rider-only: email/password rider sign-in, secure session restoration/rotation, Home, My Vehicle, Service, Payments, and Profile. It uses the rider web app's phone layouts and shared Nocturne Night / Saffron Day design values. Staff screens remain in source and Git history, with their route group excluded from the active navigator. Staff logins and restored staff sessions cannot enter this release.
+
+Riders can raise service or roadside-assistance requests, review their own ticket timelines, and save/share authenticated PDF payment receipts using the native share sheet. Dirty requests confirm before leaving, duplicate submit taps are guarded, and mutation retries are disabled. PDF files stay in private cache while receiving apps read them and are cleared on session teardown. Vehicle information is the actual assignment; sample battery percentages/odometer figures from the web preview are not presented as live data.
 
 ## Run on Windows
 
@@ -42,14 +44,18 @@ npm run export:ios --workspace @fleetech/mobile
 npm --prefix frontend/app run verify
 ```
 
-The mobile tests exercise the shared transport and native session persistence, including concurrent refresh, logout races, secure-store failure, pagination/filter serialization, timeout and backend errors. They use synthetic test responses, never the production database. Platform exports verify JavaScript bundling; they are not signed native binaries or an iPhone runtime test.
+The mobile tests exercise rider-only access, rider request validation, receipt eligibility/PDF validation, the shared transport and native session persistence, including concurrent refresh, logout races, secure-store failure, pagination/filter serialization, timeout and backend errors. They use synthetic test responses, never the production database. Platform exports verify JavaScript bundling; they are not signed native binaries or an iPhone runtime test.
 
-For a repeatable Android UI check, `scripts/Test-AndroidSearch.ps1` takes `-AdbPath`, `-AppUrl`, `-Query`, and `-ExpectedId`. Run it with an already signed-in local staff session, the Expo URL for `/--/vehicles`, and a query that identifies exactly one seeded bike. It verifies native typing, the API result and the server's pagination count. Dismiss Android's first-run keyboard/handwriting tutorial before running it.
+On the Android emulator, sign in with a seeded local rider and check all five tabs in both colour schemes. Check empty request validation, the roadside-assistance location requirement, the unsaved-changes prompt, ticket submission/conflicts, receipt sharing, and logout. A staff login and a staff deep link must not open the paused staff screens. Dismiss Android's first-run keyboard/handwriting tutorial before typing. `scripts/Test-AndroidSearch.ps1` belongs to the paused staff slice and is not a rider acceptance check.
+
+Before release, exercise the native receipt share sheet with a development rider who has an issued receipt: open a receiving app, cancel sharing, sign out, and check that the previous rider's files cannot be shared after a new login. An empty payment history does not validate this flow. Repeat the rider flows on a physical iPhone; a successful iOS export only checks bundling.
 
 ## Sharing changes with the web app
 
-`packages/shared/src` owns transport, auth/vehicle/dashboard endpoint functions, formatting, labels, role helpers, and raw design tokens. The original web paths re-export or bind those implementations, preserving existing imports and fixture-double tests. `frontend/app/src/types` remains the authoritative API contract, re-exported by the shared package. Web dependencies and its lockfile remain independent so existing web CI can continue using `npm ci` in `frontend/app`.
+`packages/shared/src` owns transport, auth/vehicle/dashboard/rider endpoint functions, formatting, labels, role helpers, rider presentation helpers, request schemas, and raw design tokens. The original web paths re-export or bind those implementations, preserving existing imports and fixture-double tests. `frontend/app/src/types` remains the authoritative API contract, re-exported by the shared package. Web dependencies and its lockfile remain independent so existing web CI can continue using `npm ci` in `frontend/app`.
 
 Make common fixes in the shared implementation, then run both front ends' checks. UI changes still need a native screen change where applicable: there is no reliable script that translates MUI components into native UI. Do not duplicate the API client or copy design values into screens. Shared ownership remains SMK; mobile ownership remains Abhiram, following `docs/backend/WORK_SPLIT.md`.
 
-This is an initial staff slice. Rider sign-in, rider workflows, vehicle editing/intake, service/QC, money collection, camera/OCR, document handling, push notifications, and offline photo queues are not implemented here. No unused camera/location/notification permissions are requested. Money mutations remain on the existing web app until their native workflows are built and tested.
+Mobile action buttons use the unfilled outline in `src/components/ui.tsx`: shared radius, thin border, theme-aware neutral colour, and the existing touch target. Screens use `Button` without choosing a mode or background. Custom action rows and icon controls reuse `useButtonOutline` so they follow the same border style.
+
+The existing rider API returns workspace arrays in one response; the native history views page those arrays in groups of six. Server-side pagination remains a backend contract follow-up. No backend endpoints, database migrations, money calculations, online payment collection, document upload, camera/OCR, GPS, or push-notification workflows are added. Rider requests use the existing issue/damage/location-text fields. The app asks for no unused camera, location, or notification permissions.

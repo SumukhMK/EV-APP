@@ -3,6 +3,7 @@ import { createApiClient } from '@fleetech/shared/api/client';
 import { createAuthApi } from '@fleetech/shared/api/auth';
 import { createVehiclesApi } from '@fleetech/shared/api/vehicles';
 import { createDashboardApi } from '@fleetech/shared/api/dashboard';
+import { createRiderWorkspaceApi } from '@fleetech/shared/api/riderWorkspace';
 import { apiBase } from './config';
 import { createTokenStore } from './session/tokenStore';
 
@@ -17,3 +18,4 @@ export const client = createApiClient({ baseUrl: apiBase, tokens });
 export const auth = createAuthApi(client, tokens);
 export const vehicles = createVehiclesApi(client);
 export const dashboard = createDashboardApi(client);
+export const riderWorkspace = createRiderWorkspaceApi(client);

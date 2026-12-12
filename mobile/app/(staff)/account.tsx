@@ -16,7 +16,7 @@ export default function Account() {
     <Panel><Label>Appearance</Label><Label>{mode === 'dark' ? 'Nocturne Night' : 'Saffron Day'}</Label>
       <Button onPress={toggle}>Switch colour scheme</Button></Panel>
     {error && <Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{error}</Label>}
-    <Button mode="outlined" onPress={() => Alert.alert('Sign out?', 'This clears your saved login from this device.', [
+    <Button onPress={() => Alert.alert('Sign out?', 'This clears your saved login from this device.', [
       { text: 'Stay signed in', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
     ])}>Sign out</Button>
   </ScrollView></SafeAreaView>;
