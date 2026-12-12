@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "FleeTech",
+    "slug": "fleetech-mobile",
+    "scheme": "fleetech",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "predictiveBackGestureEnabled": true
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

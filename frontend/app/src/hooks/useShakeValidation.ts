@@ -1,4 +1,5 @@
 import { useRef, useCallback } from 'react';
+import { validationShake } from '../../../../packages/shared/src/design/motion';
 
 /**
  * Shake the first incomplete field inside a container to guide the user.
@@ -49,8 +50,8 @@ export function useShakeValidation(manyThreshold = 2) {
 export const shakeStyles = {
   '@keyframes shake': {
     '0%,100%': { transform: 'translateX(0)' },
-    '20%,60%': { transform: 'translateX(-6px)' },
-    '40%,80%': { transform: 'translateX(6px)' },
+    '20%,60%': { transform: `translateX(${-validationShake.distance}px)` },
+    '40%,80%': { transform: `translateX(${validationShake.distance}px)` },
   },
-  '& .shake-field': { animation: 'shake 0.4s ease-in-out' },
+  '& .shake-field': { animation: `shake ${validationShake.durationMs}ms ease-in-out` },
 } as const;

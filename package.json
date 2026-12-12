@@ -1,0 +1,17 @@
+{
+  "name": "fleetech",
+  "private": true,
+  "workspaces": [
+    "mobile",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "npm run start --workspace @fleetech/mobile",
+    "verify:mobile": "npm run verify --workspace @fleetech/mobile",
+    "verify:web": "npm --prefix frontend/app run verify",
+    "lint:mobile": "oxlint mobile/app mobile/src mobile/tests packages/shared/src --deny-warnings"
+  },
+  "devDependencies": {
+    "oxlint": "^1.79.0"
+  }
+}

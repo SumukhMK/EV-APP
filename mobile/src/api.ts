@@ -1,0 +1,19 @@
+import * as SecureStore from 'expo-secure-store';
+import { createApiClient } from '@fleetech/shared/api/client';
+import { createAuthApi } from '@fleetech/shared/api/auth';
+import { createVehiclesApi } from '@fleetech/shared/api/vehicles';
+import { createDashboardApi } from '@fleetech/shared/api/dashboard';
+import { apiBase } from './config';
+import { createTokenStore } from './session/tokenStore';
+
+const key = 'fleetech.session';
+const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+export const tokens = createTokenStore({
+  read: () => SecureStore.getItemAsync(key, options),
+  write: value => SecureStore.setItemAsync(key, value, options),
+  remove: () => SecureStore.deleteItemAsync(key, options),
+});
+export const client = createApiClient({ baseUrl: apiBase, tokens });
+export const auth = createAuthApi(client, tokens);
+export const vehicles = createVehiclesApi(client);
+export const dashboard = createDashboardApi(client);

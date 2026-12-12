@@ -21,3 +21,6 @@ docs/design/*.png
 
 # Local agent instructions (keep out of the repo)
 AGENTS.md
+
+# Expo mobile workspace dependencies.
+node_modules/

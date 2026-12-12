@@ -228,3 +228,9 @@ billing?** The prototype offers all seven days per rider *and* a fixed weekly
 period. Both cannot be true. We capture `paymentDay` and display it, and it
 drives no calculation. See the contract table in
 `docs/superpowers/plans/2026-09-07-prototype-ui-components.md`.
+
+## React Native client foundation (December 2026)
+
+The staff mobile client lives in `mobile/` (Expo / React Native, Android and iOS). It uses the existing HTTP API and its database through the server; it has no database connection or new backend endpoints. The first slice is staff authentication, dashboard and read-only vehicles. Native navigation and controls reproduce the web mobile hierarchy.
+
+`packages/shared/src` is the single implementation of transport, auth/vehicle/dashboard calls, formatting, labels, role helpers, raw design tokens and validation motion metrics. Web compatibility modules preserve existing import paths and fixture-double tests. API types remain authoritative in `frontend/app/src/types`, re-exported by shared. Browser tokens stay in sessionStorage; mobile tokens use an injected Expo SecureStore adapter with serialized persistence and session-generation guards. Query caches are cleared on account changes. Mobile requests only the permissions its implemented features need. See `mobile/README.md` for scope and checks.

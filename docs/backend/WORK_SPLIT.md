@@ -652,3 +652,7 @@ Not moved yet: the deposit ceiling (`total > rider.depositHeld`). S2 landed
 2026-09-26 — the register stores `depositHeld`, and the FK V008 added
 (`fk_service_jobs_rider`) enforces the "rider record must exist" guard at the
 database — but the ceiling check itself is still mock-only.
+
+## Mobile foundation ownership (December 2026)
+
+Abhiram owns `mobile/**`. Shared implementation in `packages/shared/**` remains SMK-owned, including API transport/endpoints, formatting, labels, role helpers and design values; the existing API contract remains `frontend/app/src/types/**`. The initial shared extraction and web compatibility exports were explicitly authorized for the mobile task. Subsequent shared changes follow the same owner-review rule. No backend, schema or endpoint ownership changed.

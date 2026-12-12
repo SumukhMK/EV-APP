@@ -143,3 +143,7 @@ Four sources disagreed; all ruled per the recommendations below and implemented.
 Fixed since: frontend route guards (`RequireRole`) close the go-live gap above.
 
 Fixed as part of this work: `roles.ts canCloseServiceJob` now matches the approved service design (conflict #2); backend transitions gate now includes FS fleet moves + SM workshop moves via `VehicleTransitionPolicy` (conflict #3); vehicle create/import gates include FLEET_STAFF (conflict #1).
+
+## Mobile foundation coverage
+
+The initial staff mobile build exposes Dashboard and read-only vehicle list/detail to the four existing staff roles. Dashboard money totals use the same `canCollectPayments` helper as web. Rider accounts are not routed into staff screens. Role and tenant enforcement remain on the unchanged backend, and the mobile query cache is cleared on logout/account/role changes. Mutation screens and their role-specific actions are not part of this initial slice.
