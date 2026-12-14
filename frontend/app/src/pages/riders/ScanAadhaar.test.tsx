@@ -279,6 +279,7 @@ describe('scan Aadhaar on the onboarding form', () => {
     await scanCard(user, pdf('locked-aadhaar.pdf'));
 
     const password = await screen.findByLabelText('PDF password');
+    expect(password).toHaveAttribute('type', 'password');
     expect(screen.getByText(/This PDF is locked/)).toBeInTheDocument();
 
     // Empty: nothing is sent, the field shakes and keeps the cursor.
@@ -287,8 +288,18 @@ describe('scan Aadhaar on the onboarding form', () => {
     expect(password).toHaveFocus();
 
     await user.type(password, 'WRONG123');
+    const scanCalls = vi.mocked(scanAadhaarFile).mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(password).toHaveValue('WRONG123');
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveValue('WRONG123');
+    expect(vi.mocked(scanAadhaarFile).mock.calls).toHaveLength(scanCalls);
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
     await user.click(screen.getByRole('button', { name: 'Open PDF' }));
     expect(await screen.findByText("That password didn't open the PDF.")).toBeInTheDocument();
+    expect(screen.getByLabelText('PDF password')).toHaveAttribute('type', 'password');
 
     await user.type(screen.getByLabelText('PDF password'), 'RAVI1994');
     await user.click(screen.getByRole('button', { name: 'Open PDF' }));

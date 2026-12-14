@@ -19,6 +19,7 @@ export default function Login() {
   const session = useSession();
   const { colors, mode, toggle } = useAppTheme();
   const [error, setError] = useState<string | null>(null);
+  const [revealPassword, setRevealPassword] = useState(false);
   const { offsets, shake } = useShakeValidation(['email', 'password'] as const);
   const submitting = useRef(false);
   const { control, handleSubmit, setFocus, setError: setFieldError, formState: { isSubmitting } } = useForm<LoginValues>({
@@ -63,8 +64,12 @@ export default function Login() {
               </Animated.View>} />
               <Controller control={control} name="password" render={({ field, fieldState }) => <Animated.View style={{ transform: [{ translateX: offsets.password }] }}>
                 <TextInput ref={field.ref} mode="outlined" label="Password" value={field.value}
-                  onChangeText={field.onChange} onBlur={field.onBlur} secureTextEntry autoCapitalize="none" autoCorrect={false}
+                  onChangeText={field.onChange} onBlur={field.onBlur} secureTextEntry={!revealPassword} autoCapitalize="none" autoCorrect={false}
                   autoComplete="current-password" textContentType="password" returnKeyType="go" onSubmitEditing={() => void onSubmit()}
+                  right={<TextInput.Icon icon={revealPassword ? 'eye-off-outline' : 'eye-outline'}
+                    accessibilityLabel={revealPassword ? 'Hide password' : 'Show password'}
+                    accessibilityRole="button" accessibilityState={{ selected: revealPassword }}
+                    onPress={() => setRevealPassword((value) => !value)} />}
                   error={!!fieldState.error} accessibilityLabel="Password" />
                 {fieldState.error && <Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{fieldState.error.message}</Label>}
               </Animated.View>} />
