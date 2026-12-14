@@ -1,7 +1,7 @@
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
-import { Controller, useFormContext } from 'react-hook-form';
+import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { StepSection } from '../../../components/StepSection';
 import { DerivedField } from '../../../components/DerivedField';
 import { DateField } from '../../../components/form/DateField';
@@ -31,7 +31,7 @@ import type { PaymentMode } from '../../../types';
  * a box that looks like an input invites someone to correct the arithmetic.
  */
 export function RiderCommercialStep({ step }: { step: number }) {
-  const { control, register, formState, watch, setValue } = useFormContext();
+  const { control, register, formState, setValue } = useFormContext();
 
   const fieldError = (name: string) => {
     const err = formState.errors[name] as { message?: string } | undefined;
@@ -41,8 +41,9 @@ export function RiderCommercialStep({ step }: { step: number }) {
     };
   };
 
-  const depositRupees = Number(watch('depositRupees')) || 0;
-  const depositPaidRupees = Number(watch('depositPaidRupees')) || 0;
+  const [deposit, depositPaid, onboardedOn] = useWatch({ control, name: ['depositRupees', 'depositPaidRupees', 'onboardedOn'] });
+  const depositRupees = Number(deposit) || 0;
+  const depositPaidRupees = Number(depositPaid) || 0;
 
   // Driven off the same label map the payment run and the receipt use, so the
   // mode agreed here can always be recorded against an actual collection.
@@ -187,7 +188,7 @@ export function RiderCommercialStep({ step }: { step: number }) {
           <DateField
             label={<>Onboarded on <MandatoryLabel /></>}
             labelText="Onboarded on"
-            value={(watch('onboardedOn') as string) ?? ''}
+            value={(onboardedOn as string) ?? ''}
             onChange={(next) =>
               setValue('onboardedOn', next, { shouldValidate: formState.isSubmitted })
             }
