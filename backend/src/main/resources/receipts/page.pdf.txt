@@ -6,10 +6,10 @@ endobj
 << /Type /Pages /Count 1 /Kids [3 0 R] >>
 endobj
 3 0 obj
-<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 550] /Resources << /XObject << /Receipt 4 0 R >> /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 5 0 R >>
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 @pageHeight@] /Resources << /XObject << /Receipt 4 0 R >> /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 5 0 R >>
 endobj
 4 0 obj
-<< /Type /XObject /Subtype /Image /Width 1200 /Height 1650 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length @length@ >>
+<< /Type /XObject /Subtype /Image /Width 1200 /Height @imageHeight@ /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length @length@ >>
 stream
 @image@>
 endstream
@@ -17,7 +17,7 @@ endobj
 5 0 obj
 << /Length @contentLength@ >>
 stream
-q 400 0 0 550 0 0 cm /Receipt Do Q
+q 400 0 0 @pageHeight@ 0 0 cm /Receipt Do Q
 @text@
 endstream
 endobj
