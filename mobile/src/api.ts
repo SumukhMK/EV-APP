@@ -1,3 +1,4 @@
+import './nativeRuntime';
 import * as SecureStore from 'expo-secure-store';
 import { createApiClient } from '@fleetech/shared/api/client';
 import { createAuthApi } from '@fleetech/shared/api/auth';

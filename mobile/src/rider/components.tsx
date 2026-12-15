@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, View, type ViewStyle } from 'react-native';
 import { IconButton } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,9 +29,9 @@ export function RiderPage({ title, children }: { title: string; children: (data:
     </ScrollView>
   </SafeAreaView>;
 }
-export function RiderPanel({ title, children }: PropsWithChildren<{ title: string }>) {
+export function RiderPanel({ title, children, style }: PropsWithChildren<{ title: string; style?: ViewStyle }>) {
   const { colors } = useAppTheme();
-  return <Panel><Label accessibilityRole="header" style={{ fontSize: typeSize.overline, letterSpacing: 1.2, color: colors.neutral[500] }}>{title.toUpperCase()}</Label>{children}</Panel>;
+  return <Panel style={style}><Label accessibilityRole="header" style={{ fontSize: typeSize.overline, letterSpacing: 1.2, color: colors.neutral[500] }}>{title.toUpperCase()}</Label>{children}</Panel>;
 }
 export function InfoRows({ items }: { items: { label: string; value: ReactNode }[] }) {
   const { colors } = useAppTheme();
@@ -56,11 +56,29 @@ export function MyVehicleCard({ data }: { data: RiderWorkspaceData }) {
   </RiderPanel>;
 }
 export function RentSummary({ data }: { data: RiderWorkspaceData }) {
-  return <RiderPanel title="Weekly rent">
-    {data.balance <= 0 && <Badge label="Paid" tone="good" />}
-    <Label style={{ fontSize: typeSize.title }}>{rupeesWithSymbol(data.rider.planAmount)}</Label>
-    <InfoRows items={[{ label: data.balance < 0 ? 'Credit' : 'Current due', value: rupeesWithSymbol(Math.abs(data.balance)) },
-      { label: 'Next billing date', value: data.nextDue ? formatDate(data.nextDue) : 'No scheduled date' }]} />
+  const { colors } = useAppTheme();
+  const detailStyle: ViewStyle = { flexGrow: 1, flexBasis: touchTarget * 2, gap: s.xs };
+  return <RiderPanel title="Weekly rent" style={{ borderRadius: radius.lg }}>
+    <View style={[styles.row, { alignItems: 'flex-start' }]}>
+      <View style={{ flex: 1, gap: s.xs }}>
+        <Label style={{ fontSize: typeSize.caption, color: colors.neutral[400] }}>{data.balance < 0 ? 'Credit' : 'Current due'}</Label>
+        <Label selectable style={{ fontSize: typeSize.stat, lineHeight: typeSize.stat * 1.2, fontFamily: 'InterSemiBold' }}>
+          {rupeesWithSymbol(Math.abs(data.balance))}
+        </Label>
+      </View>
+      {data.balance <= 0 && <Badge label="Paid" tone="good" />}
+    </View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: s.lg, rowGap: s.md,
+      padding: s.lg, borderRadius: radius.lg, backgroundColor: colors.base.bg }}>
+      <View style={detailStyle}>
+        <Label style={{ fontSize: typeSize.small, color: colors.neutral[400] }}>Weekly rent</Label>
+        <Label selectable style={{ fontSize: typeSize.h5, fontFamily: 'InterSemiBold' }}>{rupeesWithSymbol(data.rider.planAmount)}</Label>
+      </View>
+      <View style={detailStyle}>
+        <Label style={{ fontSize: typeSize.small, color: colors.neutral[400] }}>Next billing date</Label>
+        <Label style={{ fontSize: typeSize.h5, fontFamily: 'InterSemiBold' }}>{data.nextDue ? formatDate(data.nextDue) : 'No scheduled date'}</Label>
+      </View>
+    </View>
   </RiderPanel>;
 }
 type ActionIcon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
