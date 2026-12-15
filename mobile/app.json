@@ -9,7 +9,17 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      ["expo-location", {
+        "locationWhenInUsePermission": "Allow FleeTech Rider to fill your service request with your current location.",
+        "locationAlwaysPermission": false,
+        "locationAlwaysAndWhenInUsePermission": false,
+        "motionUsagePermission": false,
+        "isAndroidMotionActivityEnabled": false,
+        "isIosBackgroundLocationEnabled": false,
+        "isAndroidBackgroundLocationEnabled": false,
+        "isAndroidForegroundServiceEnabled": false
+      }]
     ],
     "ios": {
       "supportsTablet": true

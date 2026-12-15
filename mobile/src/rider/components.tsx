@@ -1,5 +1,5 @@
-import type { PropsWithChildren, ReactNode } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, View, type ViewStyle } from 'react-native';
+import { useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { Pressable, RefreshControl, ScrollView, View, type ViewStyle } from 'react-native';
 import { IconButton } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,8 +10,9 @@ import { radius, type StatusTone } from '@fleetech/shared/design/tokens';
 import { spacing as s, typeSize, touchTarget } from '@fleetech/shared/design/metrics';
 import { RIDER_STATUS_LABEL, RIDER_STATUS_TONE } from '@fleetech/shared/labels';
 import { useRiderWorkspace } from './workspace';
+import { requestBlockedReason, requestService } from './serviceAvailability';
 import { useAppTheme } from '../theme';
-import { Button, Failure, Heading, Label, Loading, Panel, styles, useButtonOutline } from '../components/ui';
+import { Button, Failure, FloatingNotification, Heading, Label, Loading, Panel, styles, useButtonOutline } from '../components/ui';
 
 export function RiderPage({ title, children }: { title: string; children: (data: RiderWorkspaceData) => ReactNode }) {
   const query = useRiderWorkspace();
@@ -82,35 +83,40 @@ export function RentSummary({ data }: { data: RiderWorkspaceData }) {
   </RiderPanel>;
 }
 type ActionIcon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-export function RiderAction({ title, description, icon, tone = 'neutral', onPress }: {
-  title: string; description: string; icon: ActionIcon; tone?: StatusTone; onPress: () => void;
+export function RiderAction({ title, description, icon, tone = 'neutral', disabled = false, onPress, onBlockedPress }: {
+  title: string; description: string; icon: ActionIcon; tone?: StatusTone; disabled?: boolean; onPress: () => void; onBlockedPress?: () => void;
 }) {
   const { colors } = useAppTheme();
   const outline = useButtonOutline();
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => ({
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled }}
+    accessibilityHint={disabled ? 'Tap to hear why this action is unavailable' : undefined}
+    disabled={disabled && !onBlockedPress} onPress={disabled ? onBlockedPress : onPress} style={({ pressed }) => ({
     minHeight: touchTarget + s.xl, flexDirection: 'row', alignItems: 'center', gap: s.md, padding: s.md,
     ...outline,
     backgroundColor: pressed ? colors.base.raised : undefined,
   })}>
     <View style={{ padding: s.sm }}>
-      <MaterialCommunityIcons name={icon} size={s.xl} color={colors.status[tone].fg} /></View>
+      <MaterialCommunityIcons name={icon} size={s.xl} color={disabled ? colors.neutral[500] : colors.status[tone].fg} /></View>
     <View style={{ flex: 1 }}><Label style={{ fontSize: typeSize.small, fontFamily: 'InterSemiBold' }}>{title}</Label>
       <Label style={{ fontSize: typeSize.caption, color: colors.neutral[400] }}>{description}</Label></View>
-    <MaterialCommunityIcons name="chevron-right" size={s.xl} color={colors.neutral[500]} />
+    <MaterialCommunityIcons name={disabled ? 'lock-outline' : 'chevron-right'} size={s.xl} color={colors.neutral[500]} />
   </Pressable>;
 }
-export function requestService(data: RiderWorkspaceData, kind: TicketRequest['type']) {
-  if (!data.rider.currentVehicleId) {
-    Alert.alert('No assigned vehicle', 'Service requests are available when a vehicle is assigned. Contact your fleet for help.');
-    return;
-  }
-  router.push({ pathname: '/request', params: { kind } });
-}
 export function ServiceActions({ data }: { data: RiderWorkspaceData }) {
+  const [notification, setNotification] = useState<{ message: string; sequence: number } | null>(null);
+  const sequence = useRef(0);
+  const blocked = requestBlockedReason(data);
+  function request(kind: TicketRequest['type']) {
+    requestService(data, kind, message => {
+      setNotification({ message, sequence: ++sequence.current });
+    }, availableKind => router.push({ pathname: '/request/[kind]', params: { kind: availableKind } }));
+  }
   return <View style={{ gap: s.sm }}>
-    <RiderAction title="Raise service ticket" description="Schedule maintenance or report an issue" icon="wrench-outline" tone="accent" onPress={() => requestService(data, 'SERVICE')} />
-    <RiderAction title="Roadside assistance" description="Towing, battery or tyre help" icon="lifebuoy" tone="caution" onPress={() => requestService(data, 'RSA')} />
-    {!data.rider.currentVehicleId && <Label>Requests are available when a vehicle is assigned.</Label>}
+    <RiderAction title="Raise service ticket" description="Schedule maintenance or report an issue"
+      disabled={!!blocked} icon="wrench-outline" tone="accent" onPress={() => request('SERVICE')} onBlockedPress={() => request('SERVICE')} />
+    <RiderAction title="Roadside assistance" description="Towing, battery or tyre help"
+      disabled={!!blocked} icon="lifebuoy" tone="caution" onPress={() => request('RSA')} onBlockedPress={() => request('RSA')} />
+    {notification && <FloatingNotification key={notification.sequence} message={notification.message} onDismiss={() => setNotification(null)} />}
   </View>;
 }
 export function PageButtons({ page, totalPages, onPage }: { page: number; totalPages: number; onPage: (page: number) => void }) {

@@ -34,6 +34,7 @@ function Navigation() {
       <Stack.Screen name="index" />
       <Stack.Protected guard={hasRiderAccess(user?.role)}>
         <Stack.Screen name="(rider)" /><Stack.Screen name="request" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="request/[kind]" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={false}><Stack.Screen name="(staff)" /></Stack.Protected>
     </Stack></>;

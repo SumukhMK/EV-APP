@@ -5,10 +5,13 @@ import { hasRiderAccess } from '../../src/session/access';
 import { useAppTheme } from '../../src/theme';
 import { Loading } from '../../src/components/ui';
 import { typeSize } from '@fleetech/shared/design/metrics';
+import { useRiderWorkspace } from '../../src/rider/workspace';
 
 export default function RiderLayout() {
   const { user, restoring } = useSession();
   const { colors } = useAppTheme();
+  // One observer refreshes open-job status; all tabs share its cached response.
+  useRiderWorkspace({ watchServiceStatus: true });
   if (restoring) return <Loading />;
   if (!hasRiderAccess(user?.role)) return <Redirect href="/" />;
   return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.base.accent,
