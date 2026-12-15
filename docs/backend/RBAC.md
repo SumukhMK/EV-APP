@@ -96,6 +96,12 @@ Go-live rule: the frontend hides sections, **gates routes** and hides CTAs per r
 | Overdue riders | SA, FA | dunning stage, amounts | all | Send reminder · Escalate · Repossess |
 | Recovery board | SA, FA | recovery queue | all | Track · Recover · Write off |
 
+### Rider payment history
+
+Rider sign-in takes email and password. Staff enter their email and password. The Staff tab calls POST /api/v1/auth/mobilities to verify those credentials and display the attached active G1 Mobility tenant. Clicking Sign in submits that tenant ID and the credentials to the login endpoint, which issues tokens with the stored role.
+
+A rider can download a PDF for their own payment using `POST /api/v1/rider/me/payments/{paymentId}/receipt`. The first successful generation records issuance. A repeat download preserves the first timestamp. Reversed payments, reversal entries and payments without a receipt number return 409. Another rider's payment returns 404.
+
 ### Admin (SA, FA only)
 
 **Users & roles** — both see all fields (name, email, role, status, last active, created).

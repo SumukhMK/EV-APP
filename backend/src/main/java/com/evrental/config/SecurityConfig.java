@@ -71,10 +71,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(
+                                "/api/v1/auth/mobilities",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout").permitAll()
-                        .anyRequest().authenticated())
+                        .requestMatchers("/api/v1/auth/me").authenticated()
+                        .requestMatchers("/api/v1/rider/me", "/api/v1/rider/me/**").hasRole("RIDER")
+                        .anyRequest().hasAnyRole("SUPER_ADMIN", "FLEET_ADMIN", "FLEET_STAFF", "SERVICE_MANAGER"))
                 // Without these, an anonymous caller gets a 403 with an empty
                 // body — which tells the UI "you are signed in but not allowed"
                 // when the truth is "you are not signed in". The distinction is

@@ -16,12 +16,6 @@ import { useSession } from './sessionContext';
  * rail and this gate now read the same table in `nav.ts`, so a section that is
  * hidden is also shut.
  *
- * Unlike `RequireSession` this applies in the demo build too. A walkthrough
- * that switches to the service manager to show "the workshop never sees the
- * money screens" should not be contradicted by the address bar; and the demo
- * keeps its own escape hatch, because switching back to the admin persona is
- * one click in the rail.
- *
  * Still not security. The API is the gate that counts — every screen behind
  * this one asks the server for its data, and the server answers to the token,
  * not to the route. This stops the client asking questions it already knows
@@ -32,15 +26,15 @@ export function RequireRole({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
 
   const allowed = rolesForPath(pathname);
-  if (!allowed || allowed.includes(user.roleKey)) return children;
+  if (allowed.includes(user.roleKey)) return children;
 
   return (
     <EmptyState
       title="Not available for your role"
       description={`This screen is not part of what a ${USER_ROLE_LABEL[user.roleKey].toLowerCase()} does. If you need it, ask an administrator to change your role.`}
       action={
-        <Button component={Link} to="/dashboard" variant="outlined">
-          Back to dashboard
+        <Button component={Link} to={user.roleKey === 'RIDER' ? '/rider/home' : '/dashboard'} variant="outlined">
+          {user.roleKey === 'RIDER' ? 'Back to rider home' : 'Back to dashboard'}
         </Button>
       }
     />

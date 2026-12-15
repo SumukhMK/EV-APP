@@ -23,7 +23,7 @@ class RiderOnboardDetailsTest extends RiderTestBase {
 
     private static final String BODY = """
             {
-              "aadhaarNumber": "123456789012",
+              "aadhaarNumber": "234567890124",
               "name": "Sunil Kamat",
               "permanentAddress": "12 Old Madras Road, Bengaluru",
               "phone": "9845090001",
@@ -86,7 +86,7 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("9845090001", "9845090011")
-                                     .replace("123456789012", "123456789013")))
+                                     .replace("234567890124", "498765432102")))
                 .andExpect(status().isCreated())
                 .andReturn();
         String id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
@@ -105,7 +105,7 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("9845090001", "9845090021")
-                                     .replace("123456789012", "123456789014")
+                                     .replace("234567890124", "987654321096")
                                      .replace("\"ABCDE1234F\"", "\"   \"")))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -124,7 +124,7 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY.replace("9845090001", "9845090031")
-                                     .replace("123456789012", "123456789015")
+                                     .replace("234567890124", "876543210988")
                                      .replace("\"depositPaid\": 150000,", "")))
                 .andExpect(status().isCreated())
                 .andReturn();
@@ -134,5 +134,55 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.depositPaid").value(300000));
+    }
+
+    /** The Aadhaar card carries both; the register keeps them. */
+    @Test
+    void dateOfBirthAndGenderSurviveOnboarding() throws Exception {
+        MvcResult created = mvc.perform(post("/api/v1/riders")
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("9845090001", "9845090041")
+                                     .replace("234567890124", "498765432102")
+                                     .replace("\"name\":", "\"dateOfBirth\": \"1994-03-15\", \"gender\": \"MALE\", \"name\":")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get("/api/v1/riders/" + id)
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dateOfBirth").value("1994-03-15"))
+                .andExpect(jsonPath("$.gender").value("MALE"));
+    }
+
+    @Test
+    void dateOfBirthAndGenderAreOptional() throws Exception {
+        MvcResult created = mvc.perform(post("/api/v1/riders")
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("9845090001", "9845090051")
+                                     .replace("234567890124", "987654321096")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get("/api/v1/riders/" + id)
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dateOfBirth").doesNotExist())
+                .andExpect(jsonPath("$.gender").doesNotExist());
+    }
+
+    @Test
+    void aDateOfBirthInTheFutureIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/riders")
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("9845090001", "9845090061")
+                                     .replace("234567890124", "876543210988")
+                                     .replace("\"name\":", "\"dateOfBirth\": \"2999-01-01\", \"name\":")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.field").value("dateOfBirth"));
     }
 }

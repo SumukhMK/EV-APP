@@ -24,8 +24,8 @@ function reset() {
 function show(path: string, role: UserRole = 'SERVICE_MANAGER') {
   const session: SessionValue = {
     user: { name: 'Demo operator', roleKey: role, email: 'demo@example.test' },
-    tenant: 'Demo', personas: [], signedIn: true, restoring: false,
-    signIn: vi.fn(), signOut: vi.fn(), switchPersona: vi.fn(),
+    tenant: 'Demo', signedIn: true, restoring: false,
+    signIn: vi.fn(), signOut: vi.fn(),
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(

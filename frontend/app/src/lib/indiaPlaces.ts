@@ -52,3 +52,92 @@ export const INDIA_STATES: readonly string[] = INDIA_PLACES.map((p) => p.state);
 export function citiesOf(state: string | undefined | null): readonly string[] {
   return INDIA_PLACES.find((p) => p.state === state)?.cities ?? [];
 }
+
+/** Older or alternate spellings an address may use, to the name the lists above use. */
+const STATE_ALIASES: Readonly<Record<string, string>> = {
+  Orissa: 'Odisha',
+  Pondicherry: 'Puducherry',
+  Uttaranchal: 'Uttarakhand',
+};
+const CITY_ALIASES: Readonly<Record<string, string>> = {
+  Bangalore: 'Bengaluru',
+  Mysore: 'Mysuru',
+  Mangalore: 'Mangaluru',
+  Hubli: 'Hubballi',
+  Belgaum: 'Belagavi',
+  Gulbarga: 'Kalaburagi',
+  Bellary: 'Ballari',
+  Shimoga: 'Shivamogga',
+  Tumkur: 'Tumakuru',
+  Bombay: 'Mumbai',
+  Poona: 'Pune',
+  Calcutta: 'Kolkata',
+  Madras: 'Chennai',
+  Gurgaon: 'Gurugram',
+  Trivandrum: 'Thiruvananthapuram',
+  Cochin: 'Kochi',
+  Calicut: 'Kozhikode',
+  Baroda: 'Vadodara',
+  Vizag: 'Visakhapatnam',
+  Pondicherry: 'Puducherry',
+};
+
+/** Where `name` last appears in `text` as whole words, ignoring case; -1 when it does not. */
+function lastIndexOfWords(text: string, name: string): number {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  const re = new RegExp(`(?<![A-Za-z])${escaped}(?![A-Za-z])`, 'gi');
+  let last = -1;
+  for (let m = re.exec(text); m; m = re.exec(text)) last = m.index;
+  return last;
+}
+
+/**
+ * The one of `names` (and their aliases) that appears latest in `text` —
+ * an Indian address runs from the house out to the state, so the later a
+ * name sits, the wider the place it names. A tie goes to the longer name.
+ */
+function latest(text: string, names: readonly string[], aliases: Readonly<Record<string, string>>): string | undefined {
+  let best: { name: string; at: number; len: number } | undefined;
+  const consider = (spelling: string, name: string) => {
+    if (!names.includes(name)) return;
+    const at = lastIndexOfWords(text, spelling);
+    if (at < 0) return;
+    if (!best || at > best.at || (at === best.at && spelling.length > best.len)) {
+      best = { name, at, len: spelling.length };
+    }
+  };
+  for (const name of names) consider(name, name);
+  for (const [spelling, name] of Object.entries(aliases)) consider(spelling, name);
+  return best?.name;
+}
+
+/**
+ * The state, city and PIN code an address names, each only when it can be
+ * matched to the lists above: a value the pickers cannot show is left out
+ * rather than guessed. A city found without its state brings the state when
+ * only one state has a city of that name.
+ */
+export function placeFromAddress(address: string | null | undefined): {
+  state?: string;
+  city?: string;
+  pinCode?: string;
+} {
+  const text = (address ?? '').trim();
+  if (!text) return {};
+  const pins = text.match(/(?<!\d)[1-9]\d{5}(?!\d)/g);
+  const pinCode = pins ? pins[pins.length - 1] : undefined;
+
+  let state = latest(text, INDIA_STATES, STATE_ALIASES);
+  let city = state ? latest(text, citiesOf(state), CITY_ALIASES) : undefined;
+  if (!state) {
+    const found = INDIA_PLACES.map((p) => ({ state: p.state, city: latest(text, p.cities, CITY_ALIASES) })).filter(
+      (p) => p.city,
+    );
+    if (found.length === 1) ({ state, city } = found[0]);
+  }
+  return {
+    ...(state ? { state } : {}),
+    ...(city ? { city } : {}),
+    ...(pinCode ? { pinCode } : {}),
+  };
+}

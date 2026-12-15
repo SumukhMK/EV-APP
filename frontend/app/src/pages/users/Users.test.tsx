@@ -12,8 +12,8 @@ vi.mock('../../lib/api/users', () => ({ listUsers: vi.fn(), updateUser: vi.fn() 
 function show(roleKey: UserRole) {
   const session: SessionValue = {
     user: { name: 'Admin', email: 'admin@example.com', roleKey },
-    tenant: 'Test Tenant', personas: [], signedIn: true, restoring: false,
-    signIn: vi.fn(), signOut: vi.fn(), switchPersona: vi.fn(),
+    tenant: 'Test Tenant', signedIn: true, restoring: false,
+    signIn: vi.fn(), signOut: vi.fn(),
   };
   const accounts: User[] = [
     { id: 'super', name: 'Platform Admin', email: 'super@example.com', role: 'SUPER_ADMIN',

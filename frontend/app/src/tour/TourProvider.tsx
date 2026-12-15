@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { rolesForPath } from '../app/nav';
 import { useSession } from '../app/sessionContext';
 import { markPageSeen, markPlatformSeen, readProgress, setMuted } from './progress';
 import { PLATFORM_STEPS, stepsForRole } from './steps/platform';
@@ -38,8 +39,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState(() => readProgress(email));
 
   /**
-   * A persona switch in the demo rail changes who is signed in, and the new
-   * user has their own progress — they may be owed a tour the last one had
+   * Signing out and in as someone else on the same machine changes who is
+   * signed in, and the new user has their own progress — they may be owed a tour the last one had
    * seen. Adjusted during render rather than in an effect: React re-runs this
    * component before touching the DOM, so the new user never gets one frame of
    * the old user's tour, which an effect would have let through.
@@ -51,7 +52,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setActive(null);
   }
 
-  const platformSteps = useMemo(() => stepsForRole(PLATFORM_STEPS, user.roleKey), [user.roleKey]);
+  const platformSteps = useMemo(() => stepsForRole(PLATFORM_STEPS, user.roleKey).filter((step) =>
+    user.roleKey !== 'RIDER' || step.section === 'My rental' || step.id === 'help'), [user.roleKey]);
 
   /**
    * Which tour, if any, this navigation is owed.
@@ -102,9 +104,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (progress.pagesSeen.includes(pathname)) return;
-    const steps = pageTourFor(pathname);
+    const steps = rolesForPath(pathname).includes(user.roleKey) ? pageTourFor(pathname) : null;
     if (steps) setActive({ kind: 'page', steps, path: pathname, index: 0 });
-  }, [pathname, progress, platformSteps, email]);
+  }, [pathname, progress, platformSteps, email, user.roleKey]);
   // oxlint-enable react/set-state-in-effect
 
   /** Records the finished tour and clears the stage. */
@@ -194,15 +196,15 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, [platformSteps]);
 
   const replayPage = useCallback(() => {
-    const steps = pageTourFor(pathname);
+    const steps = rolesForPath(pathname).includes(user.roleKey) ? pageTourFor(pathname) : null;
     if (steps) setActive({ kind: 'page', steps, path: pathname, index: 0 });
-  }, [pathname]);
+  }, [pathname, user.roleKey]);
 
   const value: TourValue = useMemo(
     () => ({
       active,
       muted: progress.muted,
-      hasPageTour: pageTourFor(pathname) !== null,
+      hasPageTour: rolesForPath(pathname).includes(user.roleKey) && pageTourFor(pathname) !== null,
       next,
       back,
       skip,
@@ -212,7 +214,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
       replayPlatform,
       replayPage,
     }),
-    [active, progress.muted, pathname, next, back, skip, dropCurrent, mute, unmute, replayPlatform, replayPage],
+    [active, progress.muted, pathname, user.roleKey, next, back, skip, dropCurrent, mute, unmute, replayPlatform, replayPage],
   );
 
   return <TourContext.Provider value={value}>{children}</TourContext.Provider>;

@@ -29,7 +29,7 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { CostLines } from './jobCards/CostLines';
 import { linesValid, toItems, toLines, type CostLine } from './jobCards/lineItems';
-import { HUBS } from '../../mocks/seed';
+import { useFormOptions } from '../../lib/useFormOptions';
 import { SERVICE_QUEUES, type DamageCategory, type ServiceJob, type ServiceJobSource, type ServiceLiability, type ServiceQueue } from '../../types';
 import { CATEGORY_LABEL, LIABILITY_LABEL, REPAIR_TYPE_LABEL, SERVICE_CATEGORY_LABEL, SOURCE_LABEL, SERVICE_QUEUE_LABEL } from '../../lib/serviceJobLabels';
 import { rupeesInput } from '../../lib/inputFormat';
@@ -93,6 +93,8 @@ export function NewAssistanceJob({ inspectionMode = false }: { inspectionMode?: 
   const vehicles = useQuery({ queryKey: ['vehicles', 'inspectable'], queryFn: listInspectableVehicles, enabled: canWork });
   const jobs = useQuery({ queryKey: ['service-jobs', 'list'], queryFn: () => listServiceJobs(), enabled: canWork });
   const picked = vehicles.data?.find((v) => v.id === vehicleId);
+  const formOptions = useFormOptions();
+  const hubChoice = location || picked?.hub || '';
   const existing = jobs.data?.find((j) => j.vehicleId === vehicleId && j.status !== 'CLOSED');
   const create = useMutation({
     mutationFn: () => {
@@ -136,8 +138,8 @@ export function NewAssistanceJob({ inspectionMode = false }: { inspectionMode?: 
                   {source === 'RSA' || source === 'QRT' ? (
                     <TextField label="Where did it break down?" value={location} onChange={(e) => setLocation(e.target.value)} helperText="Road, landmark or area where the bike stopped." />
                   ) : (
-                    <TextField select label="Which hub is it at?" value={location || picked?.hub || ''} onChange={(e) => setLocation(e.target.value)} helperText={picked ? `We filled in ${picked.hub}, the hub on the bike's record. Change it if the bike is somewhere else.` : 'Pick the bike first and we fill in its hub.'}>
-                      {HUBS.map((hub) => <MenuItem key={hub} value={hub}>{hub}</MenuItem>)}
+                    <TextField select label="Which hub is it at?" value={hubChoice} onChange={(e) => setLocation(e.target.value)} helperText={picked ? `We filled in ${picked.hub}, the hub on the bike's record. Change it if the bike is somewhere else.` : 'Pick the bike first and we fill in its hub.'}>
+                      {formOptions.including(formOptions.hubs, hubChoice).map((hub) => <MenuItem key={hub.value} value={hub.value}>{hub.label}</MenuItem>)}
                     </TextField>
                   )}
                   <TextField select required label="How bad is the damage?" value={category} onChange={(e) => {

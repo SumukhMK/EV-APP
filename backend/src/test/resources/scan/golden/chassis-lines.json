@@ -1,0 +1,123 @@
+[
+  {
+    "id": "plate-clean",
+    "status": "pass",
+    "lines": ["MD2A14AZ5NWL12345"],
+    "expect": {"top": "MD2A14AZ5NWL12345", "candidates": ["MD2A14AZ5NWL12345"]}
+  },
+  {
+    "id": "plate-split-by-uneven-stamping",
+    "status": "pass",
+    "lines": ["MD2A14 AZ5NWL 12345"],
+    "expect": {"top": "MD2A14AZ5NWL12345"}
+  },
+  {
+    "id": "plate-o-for-zero-fixed",
+    "status": "pass",
+    "lines": ["MD2A11CZ5OWC12345"],
+    "expect": {"top": "MD2A11CZ50WC12345"}
+  },
+  {
+    "id": "plate-across-two-lines",
+    "status": "pass",
+    "note": "OCR wrapped the stamped number onto a second line.",
+    "lines": ["MD2A14AZ5", "NWL12345"],
+    "expect": {"top": "MD2A14AZ5NWL12345"}
+  },
+  {
+    "id": "plate-serial-s-for-5",
+    "status": "pass",
+    "note": "The last three characters of a VIN are serial digits, so S there is a misread 5.",
+    "lines": ["MD2A14AZ5NWL1234S"],
+    "expect": {"top": "MD2A14AZ5NWL12345"}
+  },
+  {
+    "id": "plate-serial-b-for-8",
+    "status": "pass",
+    "lines": ["MD2A14AZ5NWL123B5"],
+    "expect": {"top": "MD2A14AZ5NWL12385"}
+  },
+  {
+    "id": "guard-letters-before-serial-untouched",
+    "status": "pass",
+    "note": "S, B and Z are legal VIN letters; outside the serial they are left alone.",
+    "lines": ["MD2SBZAZ5NWL12345"],
+    "expect": {"top": "MD2SBZAZ5NWL12345"}
+  },
+  {
+    "id": "rc-label",
+    "status": "pass",
+    "lines": ["Chassis No: MD2A14AZ5NWL12345 Engine No: JL12345"],
+    "expect": {"top": "MD2A14AZ5NWL12345"}
+  },
+  {
+    "id": "rc-label-junk-runner-up",
+    "status": "pass",
+    "note": "The label word glued onto the number (0MD2A...) must not be offered as a second choice.",
+    "lines": ["Chassis No: MD2A14AZ5NWL12345"],
+    "expect": {"candidates": ["MD2A14AZ5NWL12345"]}
+  },
+  {
+    "id": "rc-label-slash-vin",
+    "status": "pass",
+    "lines": ["Chassis No/VIN: MD2A14AZ5NWL12345"],
+    "expect": {"candidates": ["MD2A14AZ5NWL12345"]}
+  },
+  {
+    "id": "rc-label-on-line-above",
+    "status": "pass",
+    "lines": ["Chassis No:", "MD2A14AZ5NWL12345"],
+    "expect": {"top": "MD2A14AZ5NWL12345"}
+  },
+  {
+    "id": "rc-engine-number-not-offered",
+    "status": "pass",
+    "note": "A 17-character engine number is not a chassis number.",
+    "lines": ["Engine No: E4AB12345678901CD", "Chassis No: MD2A14AZ5NWL12345"],
+    "expect": {"candidates": ["MD2A14AZ5NWL12345"]}
+  },
+  {
+    "id": "rc-date-of-registration-not-offered",
+    "status": "pass",
+    "lines": ["Date of Regn: 12/04/2023", "Chassis No: MD2A14AZ5NWL12345"],
+    "expect": {"candidates": ["MD2A14AZ5NWL12345"]}
+  },
+  {
+    "id": "rc-registration",
+    "status": "pass",
+    "lines": ["Regn. No: KA 01 AB 1234"],
+    "expect": {"registration": "KA01AB1234"}
+  },
+  {
+    "id": "rc-registration-hyphens",
+    "status": "pass",
+    "lines": ["Regn. No: KA-01-AB-1234"],
+    "expect": {"registration": "KA01AB1234"}
+  },
+  {
+    "id": "rc-registration-bh-series",
+    "status": "pass",
+    "note": "Bharat series plates: year, BH, four digits, one or two letters.",
+    "lines": ["Regn. No: 22 BH 1234 AA"],
+    "expect": {"registration": "22BH1234AA"}
+  },
+  {
+    "id": "rc-registration-full-label",
+    "status": "pass",
+    "lines": ["Registration Number: MH12AB1234"],
+    "expect": {"registration": "MH12AB1234"}
+  },
+  {
+    "id": "guard-printed-words",
+    "status": "pass",
+    "lines": ["GOVERNMENT OF INDIA", "Form 23", "smudge ~~ 12", "", "Registration Certificate"],
+    "expect": {"top": null, "registration": null}
+  },
+  {
+    "id": "non-vin-frame-number",
+    "status": "known_gap",
+    "note": "Low-speed e-scooters may carry a frame number that is not a 17-character VIN. Product decision pending.",
+    "lines": ["EVF2023A123456"],
+    "expect": {"top": "EVF2023A123456"}
+  }
+]

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
@@ -13,6 +14,7 @@ import { StatTiles } from '../../components/StatTiles';
 import { EmptyState } from '../../components/EmptyState';
 import { Mono } from '../../components/Mono';
 import { SimpleTable } from '../../components/SimpleTable';
+import { TableFooter } from '../../components/TableFooter';
 import { DateRangeFields } from '../../components/form/DateRangeFields';
 import { getPaymentsReceived } from '../../lib/api/payments';
 import { isoDay, presets, rangeError, thisWeek } from '../../lib/dateRange';
@@ -23,6 +25,7 @@ import { dayRange, money } from './money';
 import type { Payment } from '../../types';
 
 const clock = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+const PAGE_SIZE = 25;
 const dayAndClock = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 
 /**
@@ -61,6 +64,14 @@ export function TodayCollections() {
     placeholderData: keepPreviousData,
   });
   const d = error ? undefined : received.data;
+  const rangeKey = `${from}/${to}`;
+  const [pagination, setPagination] = useState({ range: rangeKey, page: 0 });
+  if (pagination.range !== rangeKey) {
+    setPagination({ range: rangeKey, page: 0 });
+  }
+  const page = Math.min(pagination.range === rangeKey ? pagination.page : 0,
+    Math.max(0, Math.ceil((d?.payments.length ?? 0) / PAGE_SIZE) - 1));
+  const pageRows = d?.payments.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) ?? [];
   const cash = d?.byStaff.reduce((t, s) => t + s.cash, 0) ?? 0;
   const upi = d?.byStaff.reduce((t, s) => t + s.upi, 0) ?? 0;
   const bank = d?.byStaff.reduce((t, s) => t + s.bank, 0) ?? 0;
@@ -161,7 +172,7 @@ export function TodayCollections() {
           <EmptyState title={error ? error : d ? empty : 'Loading…'} />
         ) : phone ? (
           <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-            {d.payments.map((p) => (
+            {pageRows.map((p) => (
               <Box
                 key={p.id}
                 component={RouterLink}
@@ -193,7 +204,7 @@ export function TodayCollections() {
           </Box>
         ) : (
           <SimpleTable
-            rows={d.payments}
+            rows={pageRows}
             getRowKey={(p) => p.id}
             scrollable
             columns={[
@@ -222,7 +233,7 @@ export function TodayCollections() {
                 width: 120,
                 render: (p) => <Mono sx={{ color: p.amount < 0 ? tones.bad.fg : tones.good.fg }}>{money(p.amount)}</Mono>,
               },
-              { key: 'change', header: 'Owed before → after', align: 'right', width: 210, render: (p) => <Mono sx={{ fontSize: 12.5, color: neutral[400] }}>{change(p)}</Mono> },
+              { key: 'change', header: 'Owed before → after', align: 'left', width: 210, render: (p) => <Mono sx={{ fontSize: 12.5, color: neutral[400] }}>{change(p)}</Mono> },
               {
                 key: 'note',
                 header: '',
@@ -231,6 +242,10 @@ export function TodayCollections() {
               },
             ]}
           />
+        )}
+        {d && d.payments.length > PAGE_SIZE && (
+          <TableFooter page={page} pageSize={PAGE_SIZE} total={d.payments.length}
+            onPageChange={(next) => setPagination({ range: rangeKey, page: next })} noun="payments" />
         )}
       </Panel>
     </>

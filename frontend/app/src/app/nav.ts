@@ -48,19 +48,30 @@ export interface NavSection {
   roles: UserRole[];
 }
 
-const ALL_ROLES: UserRole[] = ['SUPER_ADMIN', 'FLEET_ADMIN', 'FLEET_STAFF', 'SERVICE_MANAGER'];
+const STAFF_ROLES: UserRole[] = ['SUPER_ADMIN', 'FLEET_ADMIN', 'FLEET_STAFF', 'SERVICE_MANAGER'];
 
 export const NAV: NavSection[] = [
   {
+    heading: 'My rental',
+    roles: ['RIDER'],
+    items: [
+      { label: 'Home', path: '/rider/home', icon: SpeedIcon, owner: 'unassigned' },
+      { label: 'My Vehicle', path: '/rider/vehicle', icon: TwoWheelerIcon, owner: 'unassigned' },
+      { label: 'Service', path: '/rider/service', icon: HandymanIcon, owner: 'unassigned' },
+      { label: 'Payments', path: '/rider/payments', icon: ReceiptIcon, owner: 'unassigned' },
+      { label: 'Profile', path: '/rider/profile', icon: PeopleIcon, owner: 'unassigned' },
+    ],
+  },
+  {
     heading: 'Operations',
-    roles: ALL_ROLES,
+    roles: STAFF_ROLES,
     items: [
       { label: "Today's operations", path: '/operations/today', icon: TodayIcon, owner: 'smk', artboard: 21 },
     ],
   },
   {
     heading: 'Fleet',
-    roles: ALL_ROLES,
+    roles: STAFF_ROLES,
     items: [
       { label: 'Dashboard', path: '/dashboard', icon: SpeedIcon, owner: 'smk', artboard: 2 },
       { label: 'Vehicles', path: '/vehicles', icon: TwoWheelerIcon, owner: 'smk', artboard: 3 },
@@ -68,7 +79,7 @@ export const NAV: NavSection[] = [
   },
   {
     heading: 'Service management',
-    roles: ALL_ROLES,
+    roles: STAFF_ROLES,
     items: [
       // QC queue and Help desk were the same jobs again; Job cards searches and filters all of them.
       { label: 'Job cards', path: '/service/queues', icon: HandymanIcon, owner: 'smk', artboard: 22 },
@@ -141,30 +152,23 @@ const EXTRA_ROUTE_ROLES: Array<[string, UserRole[]]> = [
   ['/design-tokens', ['SUPER_ADMIN', 'FLEET_ADMIN']],
 ];
 
-/**
- * Every route pattern that is not open to all four roles, longest first.
- *
- * Built from NAV rather than written out again, so hiding a section in the rail
- * and closing its URLs are the same edit. A section every role sees contributes
- * nothing — an absent entry means "open", which keeps this from becoming a
- * second list to remember a new screen in.
- */
 const GATED_ROUTES: Array<[string, UserRole[]]> = [
-  ...NAV.filter((section) => section.roles.length < ALL_ROLES.length).flatMap(
+  ...NAV.flatMap(
     (section) => section.items.map((item) => [item.path, section.roles] as [string, UserRole[]]),
   ),
   ...EXTRA_ROUTE_ROLES,
 ].sort((a, b) => b[0].split('/').length - a[0].split('/').length);
 
 /**
- * Who may open a path, or null when every role may.
+ * Staff-only detail routes inherit staff access. Rider routes always opt in explicitly.
  *
  * Patterns are matched with the router's own matcher, so `:riderId` here means
  * what it means in the route table and the two cannot drift on a technicality.
  */
-export function rolesForPath(pathname: string): UserRole[] | null {
+export function rolesForPath(pathname: string): UserRole[] {
+  if (pathname === '/') return [...STAFF_ROLES, 'RIDER'];
   for (const [pattern, roles] of GATED_ROUTES) {
     if (matchPath({ path: pattern, end: true }, pathname)) return roles;
   }
-  return null;
+  return STAFF_ROLES;
 }

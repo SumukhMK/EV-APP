@@ -91,6 +91,37 @@ class AuthHardeningTest extends PostgresTestBase {
                 jdbc.queryForObject("SELECT id FROM users WHERE email = ?", UUID.class, EMAIL));
     }
 
+    @Test
+    void staffMobilityLookupRejectsAnotherFleetEvenWithValidCredentials() throws Exception {
+        mvc.perform(post("/api/v1/auth/mobilities").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(EMAIL, PASSWORD)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void staffCanSelectTheirMobilityAndReceiveTheirStoredRole() throws Exception {
+        mvc.perform(get("/api/v1/auth/mobilities")).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                        "$.content[?(@.name == 'Hardening Co')].id").value(org.hamcrest.Matchers.hasItem(TENANT.toString())));
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s","accountType":"STAFF"}
+                                """.formatted(EMAIL, PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        String body = """
+                {"email":"%s","password":"%s","accountType":"STAFF","mobilityId":"%s"}
+                """;
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted(EMAIL, PASSWORD, TENANT)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.user.role").value("FLEET_ADMIN"));
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(body.formatted(EMAIL, PASSWORD, UUID.randomUUID())))
+                .andExpect(status().isUnauthorized());
+    }
+
     // -- a suspended tenant cannot sign in, or stay signed in ---------------
 
     @Test

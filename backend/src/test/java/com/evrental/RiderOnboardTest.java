@@ -221,8 +221,21 @@ class RiderOnboardTest extends RiderTestBase {
     }
 
     @Test
+    void anAadhaarFailingTheCheckDigitIsRefused() throws Exception {
+        String body = ONBOARD_BODY.replace("\"aadhaarNumber\":\"234567890124\"", "\"aadhaarNumber\":\"234567890125\"");
+
+        mvc.perform(post("/api/v1/riders")
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("aadhaarNumber"))
+                .andExpect(jsonPath("$.message").value("This Aadhaar number isn't valid — check the digits"));
+    }
+
+    @Test
     void aMalformedAadhaarIsA422() throws Exception {
-        String body = ONBOARD_BODY.replace("\"aadhaarNumber\":\"123456789012\"", "\"aadhaarNumber\":\"1234\"");
+        String body = ONBOARD_BODY.replace("\"aadhaarNumber\":\"234567890124\"", "\"aadhaarNumber\":\"1234\"");
 
         mvc.perform(post("/api/v1/riders")
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
@@ -277,7 +290,7 @@ class RiderOnboardTest extends RiderTestBase {
         // original under the key only the server holds.
         String stored = superAdmin(jdbc -> jdbc.queryForObject(
                 "SELECT aadhaar_encrypted FROM riders WHERE phone = '9876543210'", String.class));
-        assertThat(stored).isNotBlank().doesNotContain("123456789012");
-        assertThat(aadhaarCipher.decrypt(stored)).isEqualTo("123456789012");
+        assertThat(stored).isNotBlank().doesNotContain("234567890124");
+        assertThat(aadhaarCipher.decrypt(stored)).isEqualTo("234567890124");
     }
 }

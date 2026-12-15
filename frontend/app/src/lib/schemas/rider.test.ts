@@ -9,7 +9,7 @@ import { ONBOARD_RIDER_DEFAULTS, onboardRiderSchema } from './rider';
  */
 const valid = {
   ...ONBOARD_RIDER_DEFAULTS,
-  aadhaarNumber: '123456789012',
+  aadhaarNumber: '234567890124',
   name: 'Test Rider',
   permanentAddress: 'HSR Layout, Bengaluru',
   phone: '9000000001',
@@ -129,5 +129,29 @@ describe('onboardRiderSchema billing day', () => {
 
   it('refuses anything that is not a day', () => {
     expect(onboardRiderSchema.safeParse({ ...valid, billingDay: 'FUNDAY' }).success).toBe(false);
+  });
+});
+
+describe('onboardRiderSchema aadhaar', () => {
+  it('accepts a number with a correct check digit', () => {
+    expect(onboardRiderSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it('refuses a number that is one digit off', () => {
+    const result = onboardRiderSchema.safeParse({ ...valid, aadhaarNumber: '234567890125' });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((i) => i.message)).toContain(
+        "This Aadhaar number isn't valid — check the digits",
+      );
+    }
+  });
+
+  it('still says 12 digits for a short number, without a second complaint', () => {
+    const result = onboardRiderSchema.safeParse({ ...valid, aadhaarNumber: '2345' });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((i) => i.message)).toEqual(['Aadhaar must be exactly 12 digits']);
+    }
   });
 });

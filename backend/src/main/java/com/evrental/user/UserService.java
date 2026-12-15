@@ -52,6 +52,11 @@ public class UserService {
             throw new AccessDeniedException("Only a super admin can edit a super admin account");
         }
 
+        if (request.role() != user.getRole()
+                && (request.role() == UserRole.RIDER || user.getRole() == UserRole.RIDER)) {
+            throw new ValidationException("role", "Rider accounts must be linked to a rider record");
+        }
+
         // SUPER_ADMIN grant: checked before the self-edit rules, so a tenant
         // admin promoting themselves gets the privilege denial (403), not the
         // self-edit one (422).

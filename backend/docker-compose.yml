@@ -7,9 +7,12 @@
 #                                          attaches with no port plumbing.
 #
 #   docker compose --profile full up -d --build
-#                                          ...plus the API in a container. For a demo
-#                                          box, or for checking that the thing runs
-#                                          from environment variables alone.
+#                                          ...plus the API and the web app in
+#                                          containers: the whole stack, at
+#                                          http://localhost:5173. For a test box, or
+#                                          for checking that the thing runs from
+#                                          environment variables alone. The start
+#                                          scripts at the repo root run exactly this.
 #
 # The API sits behind a profile rather than being a fourth ordinary service so
 # that the common command stays the fast one. Nothing here is used by CI or by
@@ -84,6 +87,9 @@ services:
       # the frontend's persona switch can actually be signed in as. Set it to
       # an empty string to bring the stack up with the admin only.
       DEMO_PASSWORD: ${DEMO_PASSWORD-demo-build}
+      # Read printed Aadhaar cards and chassis plates. The image ships the
+      # tesseract binary, so on locally; set SCAN_OCR_ENGINE=none to turn it off.
+      SCAN_OCR_ENGINE: ${SCAN_OCR_ENGINE:-tesseract}
       # No SPRING_PROFILES_ACTIVE. The point of running it this way is that it
       # is configured from the environment, like a deployed instance — setting
       # `local` here would quietly point it back at localhost:5432.
@@ -99,6 +105,31 @@ services:
       retries: 12
       # Flyway plus a cold JVM: give it room before the first check counts.
       start_period: 40s
+    restart: unless-stopped
+
+  # Only started by `--profile full`. The built app behind nginx, not a dev
+  # server: for editing the frontend, run `npm run dev` in frontend/app instead.
+  web:
+    profiles: ['full']
+    build:
+      context: ../frontend/app
+      args:
+        # Read by the browser, so it is the API as the host sees it.
+        VITE_API_BASE: ${VITE_API_BASE:-http://localhost:8080/api/v1}
+    container_name: evrental-web
+    ports:
+      # 5173 because that is the origin the API's CORS_ALLOWED_ORIGINS lets in.
+      - '5173:80'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      # 127.0.0.1, not localhost: inside the image localhost is IPv6 first and
+      # nginx listens on IPv4, so the check would fail on a working site.
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/ >/dev/null']
+      interval: 10s
+      timeout: 3s
+      retries: 6
     restart: unless-stopped
 
 volumes:

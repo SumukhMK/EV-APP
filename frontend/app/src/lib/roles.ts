@@ -1,12 +1,10 @@
 import type { UserRole } from '../types';
 
 /**
- * Cosmetic gate, not a security boundary — matching `app/session.tsx`'s own
- * framing: "there is no auth in this build and there must not appear to be".
- * These hide a button the same way the nav hides a whole section for a role,
- * so the demo shows each persona a plausible screen; the real enforcement is
- * server-side and comes with the backend. Any route is still reachable by
- * typing its URL, on purpose — these guard the action, not the page.
+ * Cosmetic gate, not a security boundary. These hide a button the same way
+ * the nav hides a whole section for a role, so each role sees a plausible
+ * screen; the real enforcement is server-side, where every action is checked
+ * against the signed token. These guard the action, not the page.
  */
 
 /** The registry record is corrected by fleet and admin roles; the service
@@ -53,4 +51,9 @@ export function canCloseServiceJob(role: UserRole): boolean {
 /** Fleet and workshop teams both receive, inspect and route vehicles. */
 export function canManageService(role: UserRole): boolean {
   return ['SUPER_ADMIN', 'FLEET_ADMIN', 'SERVICE_MANAGER', 'FLEET_STAFF'].includes(role);
+}
+
+/** The kept Aadhaar copy is for admins only, matching the endpoint. */
+export function canViewAadhaarCopy(role: UserRole): boolean {
+  return role === 'SUPER_ADMIN' || role === 'FLEET_ADMIN';
 }

@@ -25,8 +25,8 @@ function JobScreen() {
 function show(role: UserRole = 'FLEET_ADMIN', path = '/service/queues') {
   const session: SessionValue = {
     user: { name: 'Demo operator', roleKey: role, email: 'demo@example.test' },
-    tenant: 'Demo', personas: [], signedIn: true, restoring: false,
-    signIn: vi.fn(), signOut: vi.fn(), switchPersona: vi.fn(),
+    tenant: 'Demo', signedIn: true, restoring: false,
+    signIn: vi.fn(), signOut: vi.fn(),
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(

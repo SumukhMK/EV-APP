@@ -11,7 +11,17 @@ import type {
   ImportResult,
 } from '../../types';
 import { request, downloadFile } from './client';
-import type { VehicleQuery } from './vehicles.mock';
+
+/** Filters and paging for the vehicle list and its facets. */
+export interface VehicleQuery {
+  page?: number;
+  size?: number;
+  q?: string;
+  state?: VehicleState | 'ALL';
+  hub?: string | 'ALL';
+  make?: string | 'ALL';
+  batteryType?: BatteryType | 'ALL';
+}
 
 /**
  * The vehicles module against the real API (S1).

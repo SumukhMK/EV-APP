@@ -1,17 +1,12 @@
 /**
  * The seam between the UI and the backend.
  *
- * Two halves live here. `delay` and `paginate` serve the modules that still
- * resolve from src/mocks — riders, service jobs, payments, assignments, users,
- * audit — because S2 to S6 do not exist yet. `request` serves the modules that
- * have a backend: auth (S0) and vehicles (S1).
- *
- * Both halves run in the same app on purpose. That is not a transitional hack;
- * it is the steady state until S6 lands, and each stage flips exactly one
- * module across by swapping which implementation its facade re-exports.
+ * `request` is how every module talks to the API. `delay` and `paginate` are
+ * kept for the fixture doubles the test suite swaps in (src/test/setup.ts);
+ * the app itself never resolves from fixtures.
  */
 
-import { clearTokens, getAccessToken, getRefreshToken, setTokens } from './tokens';
+import { clearTokens, currentSessionVersion, getAccessToken, getRefreshToken, setTokens } from './tokens';
 
 /**
  * Trimmed, and a trailing slash removed.
@@ -26,18 +21,6 @@ import { clearTokens, getAccessToken, getRefreshToken, setTokens } from './token
 const rawApiBase = import.meta.env.VITE_API_BASE?.trim().replace(/\/+$/, '');
 
 export const API_BASE = rawApiBase || '/api/v1';
-
-/**
- * Whether this build talks to a real API.
- *
- * Deliberately derived from VITE_API_BASE rather than a second flag: two
- * switches that must agree eventually disagree. If you pointed the app at an
- * API, you meant it. Tests set nothing, so they resolve to the mocks.
- *
- * Read from the trimmed value, so a variable holding nothing but whitespace
- * counts as unset instead of producing a live build aimed at the empty string.
- */
-export const IS_LIVE = Boolean(rawApiBase);
 
 /** Network-ish latency, so loading and empty states are real, not theoretical. */
 const LATENCY_MS = 220;
@@ -91,10 +74,16 @@ export function setSessionExpiredHandler(handler: ExpiryListener | null) {
 }
 
 export interface RequestOptions {
+  responseType?: 'blob';
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   /** Sent as multipart. Used by the CSV import, which posts a file, not JSON. */
   file?: File;
+  /**
+   * Extra text parts sent beside `file` in the same multipart body — the
+   * Aadhaar PDF password, say. Undefined values are skipped. Ignored without a file.
+   */
+  fields?: Record<string, string | undefined>;
   query?: Record<string, string | number | boolean | undefined | null>;
   /** Auth calls that must not try to refresh — refreshing is what they do. */
   anonymous?: boolean;
@@ -169,6 +158,7 @@ function refreshSession(): Promise<boolean> {
       });
       if (!response.ok) return false;
       const body = await response.json();
+      if (getRefreshToken() !== token) return false;
       setTokens(body.accessToken, body.refreshToken);
       return true;
     } catch {
@@ -207,10 +197,11 @@ export async function downloadFile(path: string): Promise<Blob> {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, file, query, anonymous = false, timeoutMs } = options;
+  const { method = 'GET', body, file, fields, query, anonymous = false, timeoutMs } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs ?? (file ? 30_000 : 15_000));
 
+  const version = currentSessionVersion();
   const send = async (): Promise<Response> => {
     const headers: Record<string, string> = {};
     const token = getAccessToken();
@@ -222,6 +213,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       // included. Setting it by hand is the classic way to break an upload.
       const form = new FormData();
       form.append('file', file);
+      for (const [name, value] of Object.entries(fields ?? {})) {
+        if (value !== undefined) form.append(name, value);
+      }
       payload = form;
     } else if (body !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -235,7 +229,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     let response = await send();
 
     if (response.status === 401 && !anonymous) {
+      if (version !== currentSessionVersion()) throw await toApiError(response);
       const refreshed = await refreshSession();
+      if (version !== currentSessionVersion()) throw await toApiError(response);
       if (refreshed) {
         response = await send();
       } else {
@@ -246,6 +242,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
 
     if (!response.ok) throw await toApiError(response);
+
+    if (options.responseType === 'blob') return await response.blob() as T;
 
     // 204, and any other body-less success.
     if (response.status === 204 || response.headers.get('content-length') === '0') {

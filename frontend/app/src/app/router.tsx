@@ -6,7 +6,10 @@
 import { lazy } from 'react';
 import { createBrowserRouter, Navigate, useParams } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
+import { navForRole } from './nav';
+import { useSession } from './sessionContext';
 import { RequireSession } from './RequireSession';
+import { RouteFallback } from '../components/RouteFallback';
 import { RouteError } from '../components/RouteError';
 import { Login } from '../pages/Login';
 
@@ -31,6 +34,7 @@ import { Login } from '../pages/Login';
  * The pages export named components, so each import is mapped to a default —
  * that is the whole reason for the `.then()` on every line below.
  */
+const RiderWorkspace = lazy(() => import('../pages/rider/RiderWorkspace'));
 const Dashboard = lazy(() => import('../pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 const TodayOperations = lazy(() =>
   import('../pages/operations/TodayOperations').then((m) => ({ default: m.TodayOperations })),
@@ -88,8 +92,19 @@ const AuditLog = lazy(() => import('../pages/admin/AuditLog').then((m) => ({ def
 const Flows = lazy(() => import('../pages/admin/Flows').then((m) => ({ default: m.Flows })));
 const DesignTokens = lazy(() => import('../pages/admin/DesignTokens').then((m) => ({ default: m.DesignTokens })));
 
+function Landing() {
+  const { user } = useSession();
+  return <Navigate to={user.roleKey === 'RIDER' ? '/rider/home' : '/dashboard'} replace />;
+}
+
+function LoginRoute() {
+  const { signedIn, restoring } = useSession();
+  if (restoring) return <RouteFallback />;
+  return signedIn ? <Landing /> : <Login />;
+}
+
 export const router = createBrowserRouter([
-  { path: '/login', element: <Login />, errorElement: <RouteError /> },
+  { path: '/login', element: <LoginRoute />, errorElement: <RouteError /> },
   {
     element: (
       <RequireSession>
@@ -100,7 +115,10 @@ export const router = createBrowserRouter([
     // 404s after a deploy — loses the content column, not the application.
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <Navigate to="/dashboard" replace /> },
+      { index: true, element: <Landing /> },
+      ...navForRole('RIDER').flatMap(({ items }) =>
+        items.map(({ path }) => ({ path, element: <RiderWorkspace section={path.split('/')[2]} /> })),
+      ),
       { path: '/dashboard', element: <Dashboard /> },
 
       // Operations — SMK
@@ -152,7 +170,7 @@ export const router = createBrowserRouter([
       { path: '/design-tokens', element: <DesignTokens /> },
       { path: '/flows', element: <Flows /> },
 
-      { path: '*', element: <Navigate to="/dashboard" replace /> },
+      { path: '*', element: <Landing /> },
     ],
   },
 ]);

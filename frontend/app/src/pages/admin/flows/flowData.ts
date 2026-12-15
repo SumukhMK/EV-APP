@@ -10,7 +10,8 @@ const ALL_ROLES: UserRole[] = ['SUPER_ADMIN', 'FLEET_ADMIN', 'FLEET_STAFF', 'SER
 const allCan = { canView: true, canAct: true };
 const viewOnly = { canView: true, canAct: false };
 const rbac = (act: UserRole[]): Record<UserRole, { canView: boolean; canAct: boolean }> =>
-  Object.fromEntries(ALL_ROLES.map((r) => [r, act.includes(r) ? allCan : viewOnly])) as Record<
+  Object.fromEntries([['RIDER', { canView: false, canAct: false }],
+    ...ALL_ROLES.map((r) => [r, act.includes(r) ? allCan : viewOnly])]) as Record<
     UserRole,
     { canView: boolean; canAct: boolean }
   >;

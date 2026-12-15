@@ -29,6 +29,7 @@ public record OnboardRiderRequest(
         // Identity — step 1. Validated, never stored.
         @NotBlank(message = "Aadhaar number is required")
         @Pattern(regexp = "^\\d{12}$", message = "Aadhaar must be exactly 12 digits")
+        @AadhaarChecksum
         String aadhaarNumber,
         @NotBlank(message = "Rider name is required")
         @Size(min = 3, max = 60, message = "Name must be 3 to 60 characters")
@@ -36,6 +37,10 @@ public record OnboardRiderRequest(
         @NotBlank(message = "Permanent address is required")
         @Size(min = 5, max = 200, message = "Permanent address must be 5 to 200 characters")
         String permanentAddress,
+        // Read off the Aadhaar card when scanned; both optional.
+        @jakarta.validation.constraints.Past(message = "Date of birth must be in the past")
+        LocalDate dateOfBirth,
+        Gender gender,
 
         // Contact — step 2. One spare number beside the rider's own.
         @NotBlank(message = "Phone is required")

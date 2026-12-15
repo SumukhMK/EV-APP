@@ -31,6 +31,7 @@ import { useSession } from '../../app/sessionContext';
 import { canCollectPayments } from '../../lib/roles';
 import type { CollectionRow } from '../../types';
 import { CollectButton, CollectDialog, type CollectTarget } from './CollectDialog';
+import { ReceiptDialog } from './ReceiptDialog';
 import { canCollectFrom, owesTag, owesText, owesTone, whenText } from './money';
 
 type Filter = 'all' | 'owes' | 'paid';
@@ -66,6 +67,7 @@ export function Collections() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [collect, setCollect] = useState<CollectTarget | null>(null);
+  const [receiptId, setReceiptId] = useState<string | null>(null);
   const [reminded, setReminded] = useState<Set<string>>(new Set());
 
   const data = useQuery({ queryKey: ['payments', 'collections'], queryFn: getCollections, placeholderData: keepPreviousData });
@@ -81,7 +83,6 @@ export function Collections() {
     [all],
   );
   const totalOwed = all.reduce((t, r) => t + Math.max(0, r.owes), 0);
-  const lateValue = all.filter(isLate).reduce((t, r) => t + r.owes, 0);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase().replace(/\s+/g, '');
@@ -137,6 +138,14 @@ export function Collections() {
     );
   const actions = (r: CollectionRow, full = false) => (
     <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end', flexWrap: 'wrap', width: full ? '100%' : undefined }}>
+      {filter === 'paid' && r.lastPayment && (
+        <Button color="inherit" size="small" onClick={(e) => {
+          e.stopPropagation();
+          setReceiptId(r.lastPayment!.id);
+        }} sx={{ minHeight: 36, flex: full ? 1 : 'none' }}>
+          Print receipt
+        </Button>
+      )}
       {filter === 'owes' && isLate(r) && (
         reminded.has(r.riderId) ? (
           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: tones.good.fg, fontSize: 13, minHeight: 36 }}>
@@ -205,7 +214,7 @@ export function Collections() {
           } satisfies Column<CollectionRow>,
         ]
       : [{ key: 'last', header: 'Last paid', width: 190, render: lastPaidCell } satisfies Column<CollectionRow>]),
-    { key: 'action', header: '', align: 'right', width: filter === 'owes' ? 230 : 110, render: (r) => actions(r) },
+    { key: 'action', header: '', align: 'right', width: filter === 'owes' ? 230 : filter === 'paid' ? 240 : 110, render: (r) => actions(r) },
   ];
 
   return (
@@ -235,7 +244,7 @@ export function Collections() {
             {
               label: 'Owes',
               value: data.data
-                ? `${rupeesWithSymbol(totalOwed)}${counts.late > 0 ? ` · ${counts.late} late (${rupeesWithSymbol(lateValue)})` : ''}`
+                ? rupeesWithSymbol(totalOwed)
                 : '—',
               tone: counts.late > 0 ? 'bad' : undefined,
               icon: counts.late > 0 ? WarningIcon : PendingIcon,
@@ -263,7 +272,7 @@ export function Collections() {
             onChange={setFilter}
             options={[
               { value: 'all', label: 'All', count: counts.all },
-              { value: 'owes', label: counts.late > 0 ? `Owes · ${counts.late} late` : 'Owes', count: counts.owes },
+              { value: 'owes', label: 'Owes', count: counts.owes },
               { value: 'paid', label: 'PAID', count: counts.paid },
             ]}
           />
@@ -334,6 +343,7 @@ export function Collections() {
       </Typography>
 
       <CollectDialog target={collect} onClose={() => setCollect(null)} />
+      <ReceiptDialog paymentId={receiptId} onClose={() => setReceiptId(null)} />
     </>
   );
 }

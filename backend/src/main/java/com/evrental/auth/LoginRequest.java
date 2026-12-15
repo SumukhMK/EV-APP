@@ -1,5 +1,6 @@
 package com.evrental.auth;
 
+import com.evrental.user.UserRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
@@ -10,4 +11,9 @@ public record LoginRequest(
         String email,
 
         @NotBlank(message = "Password is required")
-        String password) {}
+        String password,
+        UserRole role,
+        AccountType accountType,
+        java.util.UUID mobilityId) {
+    public enum AccountType { RIDER, STAFF }
+}

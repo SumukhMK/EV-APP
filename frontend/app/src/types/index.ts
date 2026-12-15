@@ -8,3 +8,4 @@ export * from './audit';
 export * from './user';
 export * from './dashboard';
 export * from './reference';
+export * from './scan';

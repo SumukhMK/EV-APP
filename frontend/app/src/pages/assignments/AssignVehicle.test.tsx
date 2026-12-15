@@ -29,8 +29,8 @@ const base: Rider = {
 function show(role: 'FLEET_ADMIN' | 'FLEET_STAFF' = 'FLEET_ADMIN') {
   const session = {
     user: { name: 'Meenakshi Iyer', roleKey: role, email: 'meenakshi@g1mobility.in' },
-    tenant: 'G1 Mobility', personas: [], signedIn: true, restoring: false,
-    signIn: async () => {}, signOut: () => {}, switchPersona: () => {},
+    tenant: 'G1 Mobility', signedIn: true, restoring: false,
+    signIn: async () => {}, signOut: () => {},
   } satisfies SessionValue;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
