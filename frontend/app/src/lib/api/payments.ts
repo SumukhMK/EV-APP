@@ -8,6 +8,7 @@ export {
   recordPayment,
   reversePayment,
   getPayment,
+  downloadReceiptPdf,
   markReceiptIssued,
   getTodayCollections,
   getPaymentsReceived,

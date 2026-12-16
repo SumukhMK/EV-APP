@@ -103,6 +103,7 @@ function newPayment(rider: Rider, amount: number, method: PaymentMethod, at: day
     reversesId: null,
     reason: null,
     reversed: false,
+    receiptIssuedAt: null,
     riderKey: rider.id,
     ...extra,
   };

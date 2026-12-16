@@ -8,12 +8,25 @@ import GlobalStyles from '@mui/material/GlobalStyles';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mono } from '../../components/Mono';
-import { getPayment, markReceiptIssued } from '../../lib/api/payments';
+import { downloadReceiptPdf, getPayment, markReceiptIssued } from '../../lib/api/payments';
 import { invalidatePayments } from '../../lib/invalidate';
 import { PAYMENT_METHOD_LABEL } from '../../lib/labels';
 import { formatDateTime } from '../../lib/format';
 import { neutral } from '../../theme/tokens';
 import { money } from './money';
+
+/** Saves the receipt PDF the same way the rider app does. */
+export function saveReceiptBlob(pdf: Blob, receiptNo: string) {
+  const url = URL.createObjectURL(pdf);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${receiptNo}.pdf`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Allow the browser to consume the blob after the click handler returns.
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
 
 /** One payment, printable. */
 export function ReceiptDialog({ paymentId, onClose }: { paymentId: string | null; onClose: () => void }) {
@@ -33,6 +46,18 @@ export function ReceiptDialog({ paymentId, onClose }: { paymentId: string | null
         invalidatePayments(queryClient);
       }
       window.print();
+    },
+  });
+  const download = useMutation({
+    mutationFn: async () => {
+      if (!p) throw new Error('The receipt is still loading.');
+      const pdf = await downloadReceiptPdf(p.id);
+      // Same rule as printing: the first download is the issuance.
+      if (!p.reversesId) {
+        await markReceiptIssued(p.id);
+        invalidatePayments(queryClient);
+      }
+      saveReceiptBlob(pdf, p.receiptNo ?? p.id);
     },
   });
   const row = (label: string, value: string, strong = false) => (
@@ -78,13 +103,22 @@ export function ReceiptDialog({ paymentId, onClose }: { paymentId: string | null
           </Box>
         )}
       </DialogContent>
-      {print.isError && (
+      {(print.isError || download.isError) && (
         <Typography role="alert" sx={{ px: 6, color: 'error.main', fontSize: 13 }}>
-          Could not record receipt issuance. Try printing again.
+          {download.isError
+            ? 'Could not download the receipt PDF. Try again.'
+            : 'Could not record receipt issuance. Try printing again.'}
         </Typography>
       )}
       <DialogActions className="receipt-actions" sx={{ px: 6, pb: 5 }}>
         <Button color="inherit" onClick={onClose}>Close</Button>
+        <Button
+          variant="outlined"
+          disabled={!p || download.isPending}
+          onClick={() => download.mutate()}
+        >
+          {download.isPending ? 'Downloading…' : 'Download'}
+        </Button>
         <Button
           variant="contained"
           disabled={!p || print.isPending}

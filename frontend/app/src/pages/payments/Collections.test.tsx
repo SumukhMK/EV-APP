@@ -4,7 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { SessionContext, type SessionValue } from '../../app/sessionContext';
-import { getCollections, getPayment, markReceiptIssued, recordPayment, reversePayment } from '../../lib/api/payments';
+import {
+  downloadReceiptPdf,
+  getCollections,
+  getPayment,
+  markReceiptIssued,
+  recordPayment,
+  reversePayment,
+} from '../../lib/api/payments';
 import type { CollectionRow, Payment, UserRole } from '../../types';
 import { ApiError } from '../../lib/api/client';
 import { Collections } from './Collections';
@@ -14,6 +21,7 @@ vi.mock('../../lib/api/payments', () => ({
   recordPayment: vi.fn(),
   reversePayment: vi.fn(),
   getPayment: vi.fn(),
+  downloadReceiptPdf: vi.fn(),
   markReceiptIssued: vi.fn(),
 }));
 
@@ -68,7 +76,8 @@ function payment(over: Partial<Payment>): Payment {
   return {
     id: 'p1', receiptNo: 'RCPT-2026-000200', riderId: 'R13', riderName: 'Vikram Jadhav', vehicleId: 'FBLSS0144',
     amount: 100_000, method: 'UPI', reference: null, at: new Date().toISOString(), by: 'Meenakshi Iyer',
-    owedBefore: 140_000, owedAfter: 40_000, reversesId: null, reason: null, reversed: false, ...over,
+    owedBefore: 140_000, owedAfter: 40_000, reversesId: null, reason: null, reversed: false,
+    receiptIssuedAt: null, ...over,
   };
 }
 
@@ -89,7 +98,7 @@ describe('Collections', () => {
     expect(owesFilter).not.toHaveTextContent(/late/i);
   });
 
-  it('opens and prints the latest receipt directly from the Paid tab', async () => {
+  it('opens the latest receipt from the Paid tab and prints it', async () => {
     collections.mockResolvedValue({ today: '2026-11-22', collectedToday: 100_000, paymentsToday: 1,
       rows: [row({ riderId: 'R13', riderName: 'Vikram Jadhav', owes: 0,
         lastPayment: { id: 'p1', amount: 100_000, method: 'UPI', at: '2026-11-22T11:05:31Z', by: 'Meenakshi Iyer' } })] });
@@ -99,7 +108,7 @@ describe('Collections', () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     show('FLEET_ADMIN', '/payments/collections?filter=paid');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Print receipt' }));
+    await user.click(await screen.findByRole('button', { name: 'Receipt' }));
     expect(getPayment).toHaveBeenCalledWith('p1');
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByText('RCPT-2026-000200');
@@ -108,6 +117,31 @@ describe('Collections', () => {
     expect(print).not.toHaveBeenCalled();
     finishIssuing();
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+  });
+
+  it('downloads the receipt as a PDF from the receipt dialog', async () => {
+    collections.mockResolvedValue({ today: '2026-11-22', collectedToday: 100_000, paymentsToday: 1,
+      rows: [row({ riderId: 'R13', riderName: 'Vikram Jadhav', owes: 0,
+        lastPayment: { id: 'p1', amount: 100_000, method: 'UPI', at: '2026-11-22T11:05:31Z', by: 'Meenakshi Iyer' } })] });
+    vi.mocked(getPayment).mockResolvedValue(payment({ owedAfter: 0 }));
+    vi.mocked(downloadReceiptPdf).mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+    vi.mocked(markReceiptIssued).mockResolvedValue(undefined);
+    const clicks: string[] = [];
+    const realCreate = document.createElement.bind(document);
+    const anchor = vi.spyOn(document, 'createElement').mockImplementation((tag) => {
+      const el = realCreate(tag === 'a' ? 'div' : tag);
+      if (tag === 'a') el.addEventListener('click', () => clicks.push((el as HTMLAnchorElement).download));
+      return el;
+    });
+    show('FLEET_ADMIN', '/payments/collections?filter=paid');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Receipt' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /^Download$/ }));
+    await waitFor(() => expect(downloadReceiptPdf).toHaveBeenCalledWith('p1'));
+    await waitFor(() => expect(clicks).toEqual(['RCPT-2026-000200.pdf']));
+    await waitFor(() => expect(markReceiptIssued).toHaveBeenCalledWith('p1'));
+    anchor.mockRestore();
   });
   it('shows one number per rider: owes, old credit or PAID, with the full last payment', async () => {
     show();

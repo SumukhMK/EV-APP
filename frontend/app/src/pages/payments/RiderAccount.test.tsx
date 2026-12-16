@@ -9,7 +9,7 @@ import { RiderAccount } from './RiderAccount';
 
 vi.mock('../../lib/api/payments', () => ({ getRiderAccount: vi.fn(), reversePayment: vi.fn() }));
 
-it('keeps payment history and reversal available without a receipt action', async () => {
+it('shows payment history with a receipt action and reversal', async () => {
   const account: Account = {
     riderId: 'R01', riderName: 'Test Rider', phone: '9886001122', vehicleId: 'BIKE01',
     active: true, planAmount: 175_000, perDayAmount: 25_000, depositHeld: 300_000, depositShort: 0,
@@ -38,5 +38,5 @@ it('keeps payment history and reversal available without a receipt action', asyn
   );
   expect(await screen.findByText('Payment · UPI')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Reverse' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /receipt/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Receipt' })).toBeInTheDocument();
 });

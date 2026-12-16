@@ -73,6 +73,16 @@ public class PaymentRunController {
         return payments.reverse(principal.userId(), principal.role(), paymentId, request);
     }
 
+    /** The receipt as a PDF, the same page the rider app downloads. */
+    @GetMapping(value = "/collections/{paymentId}/receipt", produces = "application/pdf")
+    public org.springframework.http.ResponseEntity<byte[]> receipt(@PathVariable UUID paymentId) {
+        var pdf = payments.receiptPdf(paymentId);
+        var disposition = org.springframework.http.ContentDisposition.attachment().filename(pdf.filename()).build();
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF).body(pdf.bytes());
+    }
+
     /** Called when the receipt is printed. After that, staff cannot reverse it on their own. */
     @PostMapping("/collections/{paymentId}/receipt-issued")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','FLEET_ADMIN','FLEET_STAFF')")

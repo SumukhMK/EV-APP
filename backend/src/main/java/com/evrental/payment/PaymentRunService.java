@@ -329,6 +329,17 @@ public class PaymentRunService {
         return receipt;
     }
 
+    /** The receipt PDF for staff. Reversals and payments without a receipt number have none. */
+    @Transactional
+    public ReceiptPdf receiptPdf(UUID paymentId) {
+        PaymentCollection row = collections.findById(paymentId)
+                .orElseThrow(() -> NotFoundException.of("Payment", paymentId));
+        Payment payment = paymentOf(row, riders.findById(row.getRiderId()).orElse(null));
+        if (row.isReversal() || payment.reversed()) throw new ConflictException("Payment reversed");
+        if (payment.receiptNo() == null) throw new ConflictException("Receipt unavailable");
+        return ReceiptPdf.render(payment);
+    }
+
     /** One payment or reversal: the receipt. */
     @Transactional(readOnly = true)
     public Payment payment(UUID paymentId) {
@@ -406,7 +417,8 @@ public class PaymentRunService {
                 rider == null ? null : rider.getRiderCode(), rider == null ? null : rider.getName(),
                 rider == null ? null : assignments.currentVehicleIdOf(rider.getId()),
                 p.getAmountPaise(), p.getMethod(), p.getReference(), p.getCollectedOn(), by,
-                p.getOwedBeforePaise(), p.getOwedAfterPaise(), p.getReversesId(), p.getReason(), reversed);
+                p.getOwedBeforePaise(), p.getOwedAfterPaise(), p.getReversesId(), p.getReason(), reversed,
+                p.getReceiptIssuedAt());
     }
 
     /** Payments before V022 shared their week's receipt number. */
