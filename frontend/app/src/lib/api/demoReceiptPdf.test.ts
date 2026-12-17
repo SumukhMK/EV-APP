@@ -5,7 +5,7 @@ import type { Payment, PaymentMethod } from '../../types';
 const payment: Payment = {
   id: 'payment-id', receiptNo: 'RCPT-2026-123456', riderId: 'R01', riderName: 'Nabam Tada',
   vehicleId: null, amount: 10000, method: 'CASH', reference: null, at: '2026-12-14T20:00:00Z',
-  by: null, owedBefore: null, owedAfter: null, reversesId: null, reason: null, reversed: false,
+  by: null, owedBefore: null, owedAfter: null, reversesId: null, reason: null, reversed: false, receiptIssuedAt: null,
 };
 
 const ctx = {

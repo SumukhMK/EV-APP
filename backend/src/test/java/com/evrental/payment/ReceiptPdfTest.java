@@ -17,7 +17,7 @@ class ReceiptPdfTest {
     private static CollectionResponses.Payment payment(PaymentMethod method, String name, String reference) {
         return new CollectionResponses.Payment(UUID.randomUUID(), "RCPT-2026-123456", "R01", name,
                 null, 75000, method, reference, Instant.parse("2026-12-14T20:00:00Z"), null,
-                null, null, null, null, false);
+                null, null, null, null, false, null);
     }
 
     @Test
