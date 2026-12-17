@@ -98,7 +98,10 @@ public class AuthService {
 
     public Slice<TenantRepository.MobilityOption> mobilities(int page) {
         if (page < 0) throw new ValidationException("page", "Page must be zero or greater");
-        return tenants.findByStatusOrderByNameAscIdAsc("ACTIVE", Pageable.ofSize(100).withPage(page));
+        // The platform's own tenant is not a fleet anybody rides with, so it
+        // stays out of the picker; every other active tenant is a fleet.
+        return tenants.findByStatusAndSlugNotIgnoreCaseOrderByNameAscIdAsc(
+                "ACTIVE", "platform", Pageable.ofSize(100).withPage(page));
     }
 
     public AuthResponse login(String email, String password, UserRole selectedRole,
@@ -147,10 +150,28 @@ public class AuthService {
             setBypass();
             User user = verifiedUser(email, password);
             if (user.getRole() == UserRole.RIDER) throw new UnauthorizedException(BAD_CREDENTIALS);
+            // The user's own tenant is the fleet — no slug filter. A slug
+            // filter here once hard-coded g1-mobility and locked out every
+            // other fleet's staff, including platform admins.
             Tenant mobility = tenants.findById(user.getTenantId())
-                    .filter(t -> "g1-mobility".equalsIgnoreCase(t.getSlug()))
                     .orElseThrow(() -> new UnauthorizedException(BAD_CREDENTIALS));
             return new StaffMobility(mobility.getId(), mobility.getName());
+        });
+    }
+
+    /**
+     * Public fleet lookup by email domain, so the login page can fill in the
+     * fleet as the email is typed. Unknown or inactive domains return null —
+     * the caller falls back to the fleet picker.
+     */
+    public StaffMobility fleetByDomain(String domain) {
+        if (domain == null || domain.isBlank()) return null;
+        return bypassTx.execute(status -> {
+            setBypass();
+            return tenants.findByDomainIgnoreCase(domain.trim())
+                    .filter(t -> "ACTIVE".equals(t.getStatus()))
+                    .map(t -> new StaffMobility(t.getId(), t.getName()))
+                    .orElse(null);
         });
     }
 

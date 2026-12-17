@@ -43,6 +43,10 @@ public class Tenant {
     @Column(name = "contact_phone")
     private String contactPhone;
 
+    /** The email domain whose addresses belong to this fleet; nullable. */
+    @Column(name = "domain")
+    private String domain;
+
     @CreationTimestamp
     @Column(name = "created_on", nullable = false, updatable = false)
     private Instant createdOn;
@@ -93,6 +97,14 @@ public class Tenant {
 
     public void setContactPhone(String contactPhone) {
         this.contactPhone = contactPhone;
+    }
+
+    public String getDomain() {
+        return domain;
+    }
+
+    public void setDomain(String domain) {
+        this.domain = domain;
     }
 
     public Instant getCreatedOn() {

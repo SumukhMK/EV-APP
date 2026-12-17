@@ -46,6 +46,13 @@ public class AuthController {
         return authService.resolveStaffMobility(request.email(), request.password());
     }
 
+    /** Public: resolves a fleet from an email domain for the login page. 404 when unknown. */
+    @GetMapping("/fleet")
+    public ResponseEntity<AuthService.StaffMobility> fleetByDomain(@RequestParam String domain) {
+        AuthService.StaffMobility fleet = authService.fleetByDomain(domain);
+        return fleet == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(fleet);
+    }
+
     @PostMapping("/refresh")
     public AuthResponse refresh(@Valid @RequestBody RefreshRequest request) {
         return authService.refresh(request.refreshToken());

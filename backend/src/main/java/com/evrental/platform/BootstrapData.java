@@ -108,18 +108,51 @@ public class BootstrapData implements ApplicationRunner {
     }
 
     private void ensureDemoTenant() {
-        Tenant g1 = tenants.findBySlugIgnoreCase("g1-mobility").orElseGet(() -> {
-            Tenant tenant = new Tenant();
-            tenant.setName("G1 Mobility");
-            tenant.setSlug("g1-mobility");
-            tenant.setStatus("ACTIVE");
-            Tenant saved = tenants.save(tenant);
-            log.info("Bootstrap: created demo tenant {}", saved.getSlug());
-            return saved;
-        });
+        Tenant g1 = ensureTenant("G1 Mobility", "g1-mobility", "g1mobility.in");
         ensureDemoUser(g1.getId(), "Meenakshi Iyer", "meenakshi@g1mobility.in", UserRole.FLEET_ADMIN);
         ensureDemoUser(g1.getId(), "Abhinandan", "abhinandan@g1mobility.in", UserRole.SERVICE_MANAGER);
         ensureDemoUser(g1.getId(), "Dhananjay", "dhananjay@g1mobility.in", UserRole.FLEET_STAFF);
+        ensureSisterFleets();
+    }
+
+    /**
+     * Two more demo fleets beside G1, so the picker, the fleet-by-domain
+     * lookup and the multi-tenant screens have more than one tenant to work
+     * against. Same gate as G1: only when a demo password is set, and the
+     * riders and bikes behind them belong to {@code AdditionalFleetSeeder}.
+     */
+    private void ensureSisterFleets() {
+        ensureSisterFleet("Volt Rides", "volt-rides", "voltrides.in",
+                "Kunal Deshmukh", "kunal@voltrides.in",
+                "Pooja Patil", "pooja@voltrides.in",
+                "Ajay Kulkarni", "ajay@voltrides.in");
+        ensureSisterFleet("Gati Mobility", "gati-mobility", "gatimobility.in",
+                "Sridhar Reddy", "sridhar@gatimobility.in",
+                "Lavanya Rao", "lavanya@gatimobility.in",
+                "Vamsi Krishna", "vamsi@gatimobility.in");
+    }
+
+    private void ensureSisterFleet(String name, String slug, String domain,
+                                   String adminName, String adminEmail,
+                                   String staffName, String staffEmail,
+                                   String managerName, String managerEmail) {
+        Tenant tenant = ensureTenant(name, slug, domain);
+        ensureDemoUser(tenant.getId(), adminName, adminEmail, UserRole.FLEET_ADMIN);
+        ensureDemoUser(tenant.getId(), staffName, staffEmail, UserRole.FLEET_STAFF);
+        ensureDemoUser(tenant.getId(), managerName, managerEmail, UserRole.SERVICE_MANAGER);
+    }
+
+    private Tenant ensureTenant(String name, String slug, String domain) {
+        return tenants.findBySlugIgnoreCase(slug).orElseGet(() -> {
+            Tenant tenant = new Tenant();
+            tenant.setName(name);
+            tenant.setSlug(slug);
+            tenant.setDomain(domain);
+            tenant.setStatus("ACTIVE");
+            Tenant saved = tenants.save(tenant);
+            log.info("Bootstrap: created tenant {}", saved.getSlug());
+            return saved;
+        });
     }
 
     private void ensureDemoUser(UUID tenantId, String name, String email, UserRole role) {

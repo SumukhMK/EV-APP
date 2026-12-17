@@ -12,6 +12,17 @@ vi.mock('../lib/api/auth', () => ({
     if (email === 'meenakshi@g1mobility.in' && password === 'staff-pass') return { id: 'g1', name: 'G1 Mobility Rentals' };
     throw new ApiError('Invalid account type, email or password', 401);
   }),
+  fleetByDomain: vi.fn(async (domain: string) => {
+    if (domain === 'g1mobility.in') return { id: 'g1', name: 'G1 Mobility Rentals' };
+    return null;
+  }),
+  listMobilities: vi.fn(async () => ({
+    content: [
+      { id: 'g1', name: 'G1 Mobility Rentals' },
+      { id: 'g2', name: 'Volt Rides' },
+    ],
+    last: true,
+  })),
 }));
 
 function renderLogin(signIn: SessionValue['signIn']) {
@@ -44,7 +55,7 @@ describe('Login', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Staff' }));
     expect(email).toBeEnabled();
     expect(password).toBeEnabled();
-    expect(screen.getByRole('combobox', { name: /mobility/i })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('combobox', { name: /mobility/i })).toBeEnabled();
     expect(email).toHaveValue('');
     expect(password).toHaveValue('');
   });
@@ -54,15 +65,36 @@ describe('Login', () => {
     renderLogin(signIn);
     await userEvent.click(screen.getByRole('tab', { name: 'Staff' }));
     await userEvent.type(screen.getByLabelText(/email/i), 'meenakshi@g1mobility.in');
-    await userEvent.type(screen.getByLabelText(/^Password/), 'staff-pass');
     const picker = screen.getByRole('combobox', { name: /mobility/i });
+    // The domain lookup fills the fleet in before the password is typed.
     await waitFor(() => expect(picker).toHaveTextContent('G1 Mobility Rentals'), { timeout: 3000 });
+    expect(picker).toHaveAttribute('aria-disabled', 'true');
     expect(signIn).not.toHaveBeenCalled();
-    await userEvent.click(picker);
-    expect(screen.getAllByRole('option')).toHaveLength(1);
-    await userEvent.keyboard('{Escape}');
+    await userEvent.type(screen.getByLabelText(/^Password/), 'staff-pass');
     await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
     expect(signIn).toHaveBeenCalledWith('meenakshi@g1mobility.in', 'staff-pass', { accountType: 'STAFF', mobilityId: 'g1' });
+  });
+
+  it('opens the picker for an unknown domain and requires a choice before signing in', async () => {
+    const signIn = vi.fn().mockResolvedValue(undefined);
+    renderLogin(signIn);
+    await userEvent.click(screen.getByRole('tab', { name: 'Staff' }));
+    await userEvent.type(screen.getByLabelText(/email/i), 'someone@other.example');
+    const picker = screen.getByRole('combobox', { name: /mobility/i });
+    await waitFor(() => expect(picker).toBeEnabled(), { timeout: 3000 });
+    // The unknown domain leaves the picker empty, waiting for a choice.
+    expect(screen.getByText(/pick your fleet/i)).toBeInTheDocument();
+    // Submitting without a fleet shakes the field instead of signing in.
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    expect(signIn).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /sign in/i })).toBeEnabled();
+    await waitFor(() => expect(picker).toHaveAttribute('aria-invalid', 'true'));
+    await waitFor(() => expect(picker).toHaveFocus());
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole('option', { name: 'Volt Rides' }));
+    await userEvent.type(screen.getByLabelText(/^Password/), 'whatever');
+    await userEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    expect(signIn).toHaveBeenCalledWith('someone@other.example', 'whatever', { accountType: 'STAFF', mobilityId: 'g2' });
   });
 
   it('passes what was typed to the session, not a hardcoded account', async () => {
