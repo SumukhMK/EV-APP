@@ -84,6 +84,8 @@ export interface Payment {
   reason: string | null;
   /** A payment that has since been reversed. */
   reversed: boolean;
+  /** When the receipt was first issued; null until then. */
+  receiptIssuedAt: Iso8601 | null;
 }
 
 /** DEPOSIT and COMPANY: repairs paid from the deposit or by the company — shown, never owed. */

@@ -112,8 +112,13 @@ services:
   web:
     profiles: ['full']
     build:
-      context: ../frontend/app
+      # The repo root, not frontend/app: the web image re-exports from
+      # packages/shared, which sits outside the app directory. APP_DIR tells
+      # the Dockerfile where the app lives inside this context.
+      context: ..
+      dockerfile: frontend/app/Dockerfile
       args:
+        APP_DIR: frontend/app
         # Read by the browser, so it is the API as the host sees it.
         VITE_API_BASE: ${VITE_API_BASE:-http://localhost:8080/api/v1}
     container_name: evrental-web

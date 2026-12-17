@@ -9,3 +9,7 @@ coverage/
 .git/
 Dockerfile
 .dockerignore
+# The build re-exports from packages/shared (src/theme/tokens.ts, src/lib/
+# labels.ts), which lives outside this context. The compose file builds with
+# the repo root as context and passes frontend/app as the build argument, so
+# the COPY paths below are prefixed accordingly.

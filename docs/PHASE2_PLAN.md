@@ -57,9 +57,9 @@ Also still in Phase 2, mostly unchanged: the super admin dashboard, a simple par
 | Database | PostgreSQL on Neon. Each fleet's data is locked to that fleet inside the database |
 | Fleets | Two companies exist: "Platform" and "G1 Mobility". No way to switch between them |
 | Super admin | Belongs to "Platform" and **can't see any fleet's data** |
-| Riders | Can't log in. They are records only |
-| Phone app | None. Staff use the website in a phone browser |
-| Typing | Aadhaar and chassis numbers are typed by hand |
+| Riders | Can log in with an email and password set for them by an admin. Rider pages, receipts and a breakdown request all work |
+| Phone app | Rider app built in `mobile/` (sign in, Home, My Vehicle, Service, Payments, Profile, receipts). Not yet released to anyone: no store build, testing is over Wi-Fi with Expo Go |
+| Typing | Aadhaar and chassis numbers can be read from a photo. Built and merged, but **switched off on the live server** — `SCAN_OCR_ENGINE` is unset, so it falls back to QR and PDF reading only |
 | Parts | A job card stores a part's name and price. No parts list, no stock count |
 | Messages | No SMS, email, WhatsApp or phone alerts |
 | Aadhaar | Stored scrambled (encrypted). The "verify" button doesn't really check anything yet |
@@ -638,7 +638,7 @@ Rows with the same step number happen at the same time. Rough total: **6–8 mon
 | # | Decision | Status / Suggested |
 |---|---|---|
 | 1.1 | Where the rider view lives | Same website, own `/rider` section and address |
-| 1.2 | Rider login | Phone + SMS code, with send limits |
+| 1.2 | Rider login | *Planned:* phone + SMS code, with send limits. **Built instead:** an admin sets an email and password for the rider (`POST /riders/{code}/login`). SMS does not exist yet (section 4 is unassigned), so the code took the only route open to it. Two gaps to close when SMS lands: riders cannot reset their own password, and a rider can only have a login created once |
 | 1.3 | Rider sees only their own data | Rider role, rider known from login, extra database lock |
 | 1.4 | Rider pays online | Yes; counts only after the payment company confirms |
 | 1.5 | Languages | English + Hindi, Kannada next |
@@ -677,7 +677,7 @@ Rows with the same step number happen at the same time. Rough total: **6–8 mon
 
 - **R05 (Imran Shaikh):** two ₹700 payments were taken while he owed ₹100. Reverse both, reverse one, or leave them?
 - **Staff taking payments at the counter:** should fleet staff be allowed to? The reversal rules for staff are ready.
-- **Going live:** merge `dev` into `main`. This runs database changes V022–V028 on the live database, including rounding old paise amounts to whole rupees.
+- ~~**Going live:** merge `dev` into `main`.~~ Done on 15 December 2026 (PR #45). Database changes V022–V028 ran on the live database, including rounding old paise amounts to whole rupees.
 
 ---
 

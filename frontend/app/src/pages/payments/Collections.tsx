@@ -143,7 +143,7 @@ export function Collections() {
           e.stopPropagation();
           setReceiptId(r.lastPayment!.id);
         }} sx={{ minHeight: 36, flex: full ? 1 : 'none' }}>
-          Print receipt
+          Receipt
         </Button>
       )}
       {filter === 'owes' && isLate(r) && (

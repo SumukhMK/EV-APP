@@ -10,7 +10,13 @@ import Paper from '@mui/material/Paper';
 import MenuItem from '@mui/material/MenuItem';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
-import { resolveStaffMobility, type LoginAccount, type Mobility } from '../lib/api/auth';
+import {
+  fleetByDomain,
+  listMobilities,
+  resolveStaffMobility,
+  type LoginAccount,
+  type Mobility,
+} from '../lib/api/auth';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Mono } from '../components/Mono';
@@ -20,6 +26,13 @@ import { base, neutral } from '../theme/tokens';
 
 /**
  * The account determines the role after authentication.
+ *
+ * The fleet follows the email: once the address looks complete, its domain is
+ * looked up. A known domain fills the fleet in and locks it — the server only
+ * ever accepts a staff member's own fleet anyway, so a choice there would be
+ * a trap. An unknown domain leaves the picker active and required, filled
+ * from the public fleet list; submitting without one shakes the field instead
+ * of silently guessing.
  *
  * Every failure the API can answer with gets its own line, so the user knows
  * which of the four it was: a field the server rejected (422, attached to the
@@ -33,7 +46,11 @@ export function Login() {
   const { signIn, tenant } = useSession();
   const [accountType, setAccountType] = useState<LoginAccount['accountType']>('RIDER');
   const [mobility, setMobility] = useState<Mobility | null>(null);
+  const [fleetLocked, setFleetLocked] = useState(false);
+  const [fleetOptions, setFleetOptions] = useState<Mobility[]>([]);
+  const [fleetShake, setFleetShake] = useState(false);
   const lookup = useRef<Promise<Mobility> | null>(null);
+  const domainLookup = useRef<Promise<Mobility | null> | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +65,9 @@ export function Login() {
 
   function clearMobility() {
     lookup.current = null;
+    domainLookup.current = null;
     setMobility(null);
+    setFleetLocked(false);
     setError(null);
   }
 
@@ -63,6 +82,44 @@ export function Login() {
     });
     return result;
   }
+
+  /**
+   * Resolves the fleet from the email's domain. A hit locks the field; a miss
+   * (or a lookup that failed) leaves the picker active, loaded from the
+   * public fleet list.
+   */
+  function resolveFleetByEmail(emailValue: string) {
+    const at = emailValue.lastIndexOf('@');
+    if (at < 1 || at === emailValue.length - 1) return;
+    const domain = emailValue.slice(at + 1).trim().toLowerCase();
+    if (!domainLookup.current) {
+      const result = fleetByDomain(domain);
+      domainLookup.current = result;
+      void result.then(value => {
+        if (domainLookup.current !== result) return;
+        if (value) {
+          setMobility(value);
+          setFleetLocked(true);
+        } else {
+          setFleetLocked(false);
+          void listMobilities().then(page => {
+            setFleetOptions(prev => (prev.length ? prev : page.content));
+          }, () => {
+            // The list is a fallback; a failed fetch just leaves the picker
+            // empty until the next keystroke retries the domain lookup.
+          });
+        }
+      }, () => {
+        if (domainLookup.current === result) domainLookup.current = null;
+      });
+    }
+  }
+
+  useEffect(() => {
+    if (accountType !== 'STAFF') return;
+    const timer = window.setTimeout(() => resolveFleetByEmail(email), 500);
+    return () => window.clearTimeout(timer);
+  }, [accountType, email]);
 
   useEffect(() => {
     if (accountType !== 'STAFF' || !email.trim() || !password) return;
@@ -85,6 +142,16 @@ export function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (pending) return;
+    if (accountType === 'STAFF' && !mobility) {
+      // The fleet is required and unknown — shake the picker, keep the
+      // button live, and let the user choose.
+      setFleetShake(true);
+      window.setTimeout(() => setFleetShake(false), 500);
+      window.setTimeout(() => {
+        document.querySelector<HTMLElement>('form [role="combobox"][aria-invalid="true"]')?.focus();
+      }, 0);
+      return;
+    }
     setPending(true);
     setError(null);
     setFieldErrors({});
@@ -153,10 +220,41 @@ export function Login() {
             <Tab label="Staff" value="STAFF" disabled={pending} />
           </Tabs>
           {accountType === 'STAFF' && (
-            <TextField select required label="Mobility" value={mobility?.id ?? ''} disabled={!mobility || pending}
-              helperText={mobility ? undefined : 'Your mobility is selected after your credentials are verified.'}>
-              {mobility ? <MenuItem value={mobility.id}>{mobility.name}</MenuItem> : <MenuItem value="" disabled />}
-            </TextField>
+            <Box sx={{
+              animation: fleetShake && !mobility ? 'fleet-shake 0.4s ease' : undefined,
+              '@keyframes fleet-shake': {
+                '0%, 100%': { transform: 'translateX(0)' },
+                '20%, 60%': { transform: 'translateX(-6px)' },
+                '40%, 80%': { transform: 'translateX(6px)' },
+              },
+            }}>
+              <TextField select required label="Mobility" value={mobility?.id ?? ''} fullWidth
+                disabled={fleetLocked || pending}
+                onChange={(e) => {
+                  const next = fleetOptions.find(option => option.id === e.target.value);
+                  if (next) setMobility(next);
+                }}
+                error={fleetShake && !mobility}
+                helperText={fleetLocked
+                  ? 'Matched from your email domain.'
+                  : mobility
+                    ? undefined
+                    : 'Pick your fleet — it could not be matched from the email domain.'}>
+                {(fleetLocked && mobility
+                  ? [mobility]
+                  : fleetOptions.length
+                    ? fleetOptions
+                    : mobility
+                      ? [mobility]
+                      : []
+                ).map(option => (
+                  <MenuItem key={option.id} value={option.id}>{option.name}</MenuItem>
+                ))}
+                {!(fleetLocked && mobility) && !fleetOptions.length && !mobility && (
+                  <MenuItem value="" disabled>No fleets available</MenuItem>
+                )}
+              </TextField>
+            </Box>
           )}
           <TextField
             required
@@ -165,6 +263,7 @@ export function Login() {
             value={email}
             onChange={(e) => {
               clearMobility();
+              setFleetOptions([]);
               setEmail(e.target.value);
               if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
             }}
@@ -179,7 +278,8 @@ export function Login() {
             type={reveal ? 'text' : 'password'}
             value={password}
             onChange={(e) => {
-              clearMobility();
+              lookup.current = null;
+              setError(null);
               setPassword(e.target.value);
               if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
             }}

@@ -1,5 +1,5 @@
 import type { User } from '../types';
-import type { ApiClient, TokenStore } from './client';
+import { ApiError, type ApiClient, type TokenStore } from './client';
 
 /**
  * The real auth calls (S0). Unlike every other module here there is no test
@@ -29,6 +29,8 @@ interface AuthResponse {
  */
 export type LoginAccount = { accountType: 'RIDER' } | { accountType: 'STAFF'; mobilityId: string };
 export interface Mobility { id: string; name: string }
+/** The public fleet list, for the picker shown when the email domain is unknown. */
+export interface MobilityPage { content: Mobility[]; last: boolean }
 
 
 export function createAuthApi(client: Pick<ApiClient, 'request'>, tokens: TokenStore) {
@@ -36,6 +38,24 @@ export function createAuthApi(client: Pick<ApiClient, 'request'>, tokens: TokenS
   const { clearTokens, setTokens } = tokens;
   async function resolveStaffMobility(email: string, password: string): Promise<Mobility> {
     return request('/auth/mobilities', { method: 'POST', anonymous: true, body: { email, password } });
+  }
+
+  async function listMobilities(page = 0): Promise<MobilityPage> {
+    return request('/auth/mobilities', { query: { page: String(page) }, anonymous: true });
+  }
+
+  /**
+   * Resolves a fleet from an email domain so the login page can fill it in
+   * before the password is typed. Returns null for an unknown domain — the
+   * caller then falls back to the fleet picker.
+   */
+  async function fleetByDomain(domain: string): Promise<Mobility | null> {
+    try {
+      return await request<Mobility>('/auth/fleet', { query: { domain }, anonymous: true });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
   }
 
   async function login(email: string, password: string, account: LoginAccount): Promise<AuthUser> {
@@ -75,5 +95,5 @@ export function createAuthApi(client: Pick<ApiClient, 'request'>, tokens: TokenS
     return request<AuthUser>('/auth/me');
   }
 
-  return { resolveStaffMobility, login, logout, me };
+  return { resolveStaffMobility, fleetByDomain, listMobilities, login, logout, me };
 }

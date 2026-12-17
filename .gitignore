@@ -22,5 +22,10 @@ docs/design/*.png
 # Local agent instructions (keep out of the repo)
 AGENTS.md
 
-# Expo mobile workspace dependencies.
+# Dependencies (any depth: root, frontend, mobile)
 node_modules/
+
+# Expo / React Native generated and local files
+.expo/
+expo-env.d.ts
+.env*.local

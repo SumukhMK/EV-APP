@@ -24,7 +24,7 @@ class ReceiptPdfTest {
     void receiptHasACompletePageAndValidObjectAndImageOffsets() throws Exception {
         var payment = new CollectionResponses.Payment(UUID.randomUUID(), "RCPT-2026-123456", "R01",
                 "ಸಂಜಯ Sanjay", null, 75000, PaymentMethod.UPI, "UPI-123", Instant.EPOCH, null,
-                null, null, null, null, false);
+                null, null, null, null, false, null);
         var receipt = ReceiptPdf.render(payment);
         assertThat(receipt.filename()).isEqualTo("RCPT-2026-123456.pdf");
         String pdf = new String(receipt.bytes(), StandardCharsets.US_ASCII);

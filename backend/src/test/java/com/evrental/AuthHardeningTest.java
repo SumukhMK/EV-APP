@@ -80,7 +80,7 @@ class AuthHardeningTest extends PostgresTestBase {
             jdbc.update("DELETE FROM job_code_counters WHERE tenant_id = ?", TENANT);
             jdbc.update("DELETE FROM tenants WHERE id = ?", TENANT);
             jdbc.update(
-                    "INSERT INTO tenants (id, name, slug, status) VALUES (?, 'Hardening Co', 'hardening', 'ACTIVE')",
+                    "INSERT INTO tenants (id, name, slug, status, domain) VALUES (?, 'Hardening Co', 'hardening', 'ACTIVE', 'hardening.example')",
                     TENANT);
             jdbc.update(
                     "INSERT INTO users (tenant_id, name, email, password_hash, role, status) "
@@ -92,12 +92,24 @@ class AuthHardeningTest extends PostgresTestBase {
     }
 
     @Test
-    void staffMobilityLookupRejectsAnotherFleetEvenWithValidCredentials() throws Exception {
+    void staffMobilityLookupResolvesTheirOwnFleet() throws Exception {
         mvc.perform(post("/api/v1/auth/mobilities").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"email":"%s","password":"%s"}
                                 """.formatted(EMAIL, PASSWORD)))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.id").value(TENANT.toString()));
+    }
+
+    @Test
+    void fleetLookupResolvesActiveDomainsAndHidesUnknownOnes() throws Exception {
+        mvc.perform(get("/api/v1/auth/fleet").param("domain", "g1mobility.in"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/auth/fleet").param("domain", "HARDENING.example"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.id").value(TENANT.toString()));
+        mvc.perform(get("/api/v1/auth/fleet").param("domain", "nobody.example"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

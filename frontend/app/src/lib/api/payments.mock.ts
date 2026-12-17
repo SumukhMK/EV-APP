@@ -33,6 +33,15 @@ export async function getPayment(paymentId: string): Promise<Payment> {
   return delay(payment);
 }
 
+/** Demo mode: a stand-in PDF, since there is no server to render the page. */
+export async function downloadReceiptPdf(paymentId: string): Promise<Blob> {
+  const payment = ledger.paymentById(paymentId);
+  if (!payment) throw new ApiError('Payment not found', 404);
+  if (payment.reversesId || payment.reversed) throw new ApiError('Payment reversed', 409);
+  if (!payment.receiptNo) throw new ApiError('Receipt unavailable', 409);
+  return delay(new Blob(['%PDF-1.4 demo receipt'], { type: 'application/pdf' }));
+}
+
 export async function getTodayCollections(date?: string): Promise<TodayCollections> {
   const day = date ?? new Date().toISOString().slice(0, 10);
   return delay(ledger.received(day, day));
