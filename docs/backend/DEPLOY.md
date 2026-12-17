@@ -197,3 +197,9 @@ regenerates it. The point is that the wired screen and the mock screen show the
 difference in the data. Regenerate it whenever the fixtures change.
 
 Delete `.env.local` to go back to mocks.
+
+## Mobile client
+
+The Expo app in `mobile/` uses `EXPO_PUBLIC_API_BASE`, pointing at the same API base as `VITE_API_BASE`, including `/api/v1`. This is a public address, never a database URL or credential. Android Studio's emulator uses `10.0.2.2` to reach the Windows host; physical phones require a reachable LAN/development API. Release builds require HTTPS.
+
+Run `npm ci` at repository root for the mobile/shared workspaces. Existing web builds keep their independent install in `frontend/app`. EAS profiles are prepared in `mobile/eas.json`; company identifiers, Expo project registration, signing credentials and store accounts must be configured before standalone builds. No cloud builds or releases are automatic. See `mobile/README.md`.

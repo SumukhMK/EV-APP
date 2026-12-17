@@ -143,3 +143,7 @@ Four sources disagreed; all ruled per the recommendations below and implemented.
 Fixed since: frontend route guards (`RequireRole`) close the go-live gap above.
 
 Fixed as part of this work: `roles.ts canCloseServiceJob` now matches the approved service design (conflict #2); backend transitions gate now includes FS fleet moves + SM workshop moves via `VehicleTransitionPolicy` (conflict #3); vehicle create/import gates include FLEET_STAFF (conflict #1).
+
+## Mobile foundation coverage
+
+The current mobile release accepts RIDER accounts only. Home, My Vehicle, Service, Payments, Profile and support-request routes are protected together; the retained staff route group is excluded. Workspace reads, support requests and PDF receipts use `/rider/me` and never accept a rider or tenant ID from the screen. Staff sessions restored from the earlier build are revoked on this device. The unchanged backend enforces role, tenant and receipt ownership. Query data and private receipt cache are cleared on session teardown.

@@ -1,0 +1,50 @@
+{
+  "name": "@fleetech/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "verify": "npm run lint && npm run typecheck && npm test",
+    "export:android": "expo export --platform android",
+    "export:ios": "expo export --platform ios",
+    "lint": "npm --prefix .. run lint:mobile"
+  },
+  "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.3",
+    "@expo/vector-icons": "^15.0.2",
+    "@fleetech/shared": "*",
+    "@hookform/resolvers": "^5.9.1",
+    "@tanstack/react-query": "^5.102.8",
+    "expo": "~58.1.3",
+    "expo-blob": "^58.0.3",
+    "expo-constants": "~58.0.16",
+    "expo-dev-client": "~58.0.23",
+    "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.12",
+    "expo-linking": "~58.0.17",
+    "expo-location": "~58.0.24",
+    "expo-router": "~58.1.0",
+    "expo-secure-store": "~58.0.4",
+    "expo-sharing": "~58.0.24",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-hook-form": "^7.87.0",
+    "react-native": "0.88.2",
+    "react-native-paper": "^5.15.0",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "zod": "^4.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "@types/react": "~19.3.0",
+    "oxlint": "^1.79.0",
+    "typescript": "~6.0.3"
+  }
+}

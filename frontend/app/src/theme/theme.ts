@@ -1,5 +1,5 @@
 import { createTheme } from '@mui/material/styles';
-import { accent, base, cssVars, fonts, mix, neutral, radius, schemes, status } from './tokens';
+import { accent, base, cssVars, fonts, mix, neutral, radius, schemes, status, spacing, typeSize } from './tokens';
 
 /**
  * The Nocturne tokens expressed as a MUI theme, in two schemes.
@@ -71,26 +71,26 @@ export const theme = createTheme({
 
   // Nocturne's spacing unit is 2.8px; 4 is the nearest sane MUI step and every
   // artboard measurement lands on it.
-  spacing: 4,
+  spacing: spacing.unit,
 
   typography: {
     fontFamily: fonts.body,
-    fontSize: 15,
+    fontSize: typeSize.body,
     htmlFontSize: 16,
-    body1: { fontSize: 15, lineHeight: 1.55 },
-    body2: { fontSize: 14, lineHeight: 1.5 },
-    caption: { fontSize: 12, lineHeight: 1.45 },
-    button: { textTransform: 'none', fontWeight: 500, fontSize: 14, lineHeight: 1.2 },
-    h1: { fontSize: 42 },
-    h2: { fontSize: 32 },
-    h3: { fontSize: 25 },
-    h4: { fontSize: 20 },
-    h5: { fontSize: 16 },
-    h6: { fontSize: 13 },
+    body1: { fontSize: typeSize.body, lineHeight: 1.55 },
+    body2: { fontSize: typeSize.small, lineHeight: 1.5 },
+    caption: { fontSize: typeSize.caption, lineHeight: 1.45 },
+    button: { textTransform: 'none', fontWeight: 500, fontSize: typeSize.small, lineHeight: 1.2 },
+    h1: { fontSize: typeSize.h1 },
+    h2: { fontSize: typeSize.stat },
+    h3: { fontSize: typeSize.heading },
+    h4: { fontSize: typeSize.title },
+    h5: { fontSize: typeSize.h5 },
+    h6: { fontSize: typeSize.h6 },
     // `.k` in the wireframe: the small tracked-out label above every heading,
     // stat tile and panel. Used constantly, so it gets a real variant.
     overline: {
-      fontSize: 10,
+      fontSize: typeSize.overline,
       letterSpacing: '0.14em',
       textTransform: 'uppercase',
       lineHeight: 1.4,
@@ -191,7 +191,7 @@ export const theme = createTheme({
         root: {
           backgroundColor: base.raised,
           borderRadius: radius.md,
-          fontSize: 14,
+          fontSize: typeSize.small,
           minHeight: 36,
           '& fieldset': { borderColor: base.divider },
           '&:hover fieldset': { borderColor: mix(base.text, 45, base.surface) },
@@ -207,7 +207,7 @@ export const theme = createTheme({
       // MUI shrinks a floated label to 75%; at 12px that was 9px and unreadable on small screens.
       styleOverrides: {
         root: {
-          fontSize: 14,
+          fontSize: typeSize.small,
           color: neutral[400],
           '&.MuiInputLabel-outlined.MuiInputLabel-shrink': { transform: 'translate(14px, -9px) scale(0.85)' },
         },
@@ -221,7 +221,7 @@ export const theme = createTheme({
     },
 
     MuiFormHelperText: {
-      styleOverrides: { root: { fontSize: 12, marginLeft: 0 } },
+      styleOverrides: { root: { fontSize: typeSize.caption, marginLeft: 0 } },
     },
 
     MuiDivider: { styleOverrides: { root: { borderColor: neutral[900] } } },
@@ -235,7 +235,7 @@ export const theme = createTheme({
           background: base.inverseSurface,
           color: base.inverseText,
           border: `1px solid ${mix(base.inverseText, 18, base.inverseSurface)}`,
-          fontSize: 12,
+          fontSize: typeSize.caption,
           borderRadius: radius.sm,
         },
       },

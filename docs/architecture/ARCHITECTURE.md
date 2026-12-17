@@ -228,3 +228,13 @@ billing?** The prototype offers all seven days per rider *and* a fixed weekly
 period. Both cannot be true. We capture `paymentDay` and display it, and it
 drives no calculation. See the contract table in
 `docs/superpowers/plans/2026-09-07-prototype-ui-components.md`.
+
+## React Native client foundation (December 2026)
+
+The rider-only mobile client lives in `mobile/` (Expo / React Native, Android and iOS). It uses the existing HTTP API and database through the server, with no direct database connection or new endpoints. Its five tabs reproduce the rider web phone hierarchy: Home, My Vehicle, Service, Payments and Profile. Staff UI is on hold and its route group is excluded from the active navigator. Rider login uses the existing email/password RIDER account flow. Requests and receipt downloads use only `/rider/me` endpoints.
+
+`packages/shared/src` is the single implementation of transport, auth/vehicle/dashboard/rider calls, formatting, labels, role helpers, rider request schemas and presentation helpers, raw design tokens and validation motion metrics. Web compatibility modules preserve existing import paths and fixture-double tests. API types remain authoritative in `frontend/app/src/types`, re-exported by shared. Browser tokens stay in sessionStorage; mobile tokens use an injected Expo SecureStore adapter with serialized persistence and session-generation guards. Query caches are cleared on account changes. Mobile requests only the permissions its implemented features need. See `mobile/README.md` for scope and checks.
+
+## Downloaded receipt design
+
+Rider web and mobile downloads receive their PDF from `payment.ReceiptPdf` through the existing rider receipt endpoint. The approved printable design (mint confirmation badge, prominent amount and rounded details panel) is defined in `backend/src/main/resources/receipts/design.properties`; the fixture-only web generator consumes the same design and PDF page template. Downloaded PDFs stay light regardless of the app colour mode. Payment method captions use the actual collection method, references are included when present, and long names/references wrap and extend the single receipt page. The server resolves missing Unicode glyphs from installed system fonts, including the Noto fonts already shipped in the runtime image. Payment amounts, Kolkata dates, issuance, access checks and the API contract are unchanged.

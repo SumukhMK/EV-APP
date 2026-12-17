@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useFormContext } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { DateField } from '../../../components/form/DateField';
 import { SelectField } from '../../../components/form/SelectField';
 import { StepSection } from '../../../components/StepSection';
@@ -12,7 +12,7 @@ import { MandatoryLabel } from '../../../components/form/MandatoryLabel';
 import { ScanBadge } from '../../../components/ScanBadge';
 import { digitsOnly } from '../../../lib/inputFormat';
 import { GENDER_LABEL } from '../../../lib/labels';
-import type { ScanFieldKey, ScanResult } from '../../../types/scan';
+import type { ScanResult } from '../../../types/scan';
 import type { useRiderVerification } from './useRiderVerification';
 import type { ScanPrefill } from './useScanPrefill';
 
@@ -34,16 +34,20 @@ interface Props {
  * Name and address are plain text fields on the same form.
  */
 export function RiderIdentityStep({ step, verification, scan, onScanApply }: Props) {
-  const { register, formState, setValue, watch, control } = useFormContext();
+  const { register, formState, setValue, control } = useFormContext();
   const [scanOpen, setScanOpen] = useState(false);
 
-  const aadhaarValue = watch('aadhaarNumber') ?? '';
+  const [aadhaarNumber, name, permanentAddress, dateOfBirth, gender] = useWatch({
+    control, name: ['aadhaarNumber', 'name', 'permanentAddress', 'dateOfBirth', 'gender'],
+  });
+  const values = { aadhaarNumber, name, permanentAddress, dateOfBirth, gender };
+  const aadhaarValue = aadhaarNumber ?? '';
   const aadhaarHint = scan.hintFor('aadhaarNumber');
 
   /** The field as-is, with the scan's badge under it while it still holds the scanned value. */
-  const withBadge = (name: ScanFieldKey, field: ReactNode, sx?: object) => {
+  const withBadge = (name: keyof typeof values, field: ReactNode, sx?: object) => {
     const scanned = scan.badgeFor(name);
-    const current = String(watch(name) ?? '').trim();
+    const current = String(values[name] ?? '').trim();
     return (
       <Box sx={sx}>
         {field}
@@ -61,8 +65,8 @@ export function RiderIdentityStep({ step, verification, scan, onScanApply }: Pro
    * a value the scan sets never tells MUI the box is filled, and the label
    * sat on top of the text.
    */
-  const shrinkWhenFilled = (name: string) => ({
-    inputLabel: { shrink: String(watch(name) ?? '') !== '' ? true : undefined },
+  const shrinkWhenFilled = (name: keyof typeof values) => ({
+    inputLabel: { shrink: String(values[name] ?? '') !== '' ? true : undefined },
   });
 
   const fieldError = (name: string) => {
@@ -153,7 +157,7 @@ export function RiderIdentityStep({ step, verification, scan, onScanApply }: Pro
           {withBadge('dateOfBirth', (
           <DateField
             label="Date of birth"
-            value={(watch('dateOfBirth') as string) ?? ''}
+            value={(dateOfBirth as string) ?? ''}
             onChange={(next) => setValue('dateOfBirth', next, { shouldValidate: formState.isSubmitted })}
             error={fieldError('dateOfBirth').error}
             helperText={fieldError('dateOfBirth').helperText}

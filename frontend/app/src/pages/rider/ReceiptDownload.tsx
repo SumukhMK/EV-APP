@@ -4,16 +4,16 @@ import Typography from '@mui/material/Typography';
 import { useMutation } from '@tanstack/react-query';
 import { Mono } from '../../components/Mono';
 import { downloadRiderReceipt, type RiderWorkspaceData } from '../../lib/api/riderWorkspace';
+import { canDownloadRiderReceipt, unavailableReceiptLabel } from '../../../../../packages/shared/src/riderPresentation';
 
 export function ReceiptDownload({ payment }: { payment: RiderWorkspaceData['payments'][number] }) {
-  const { paymentId, receipt } = payment;
   const download = useMutation({
     mutationFn: downloadRiderReceipt,
     onSuccess: (pdf) => {
       const url = URL.createObjectURL(pdf);
       const link = document.createElement('a');
       link.href = url;
-      link.download = receipt + '.pdf';
+      link.download = payment.receipt + '.pdf';
       document.body.append(link);
       link.click();
       link.remove();
@@ -21,8 +21,8 @@ export function ReceiptDownload({ payment }: { payment: RiderWorkspaceData['paym
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     },
   });
-  if (payment.reversed || payment.kind === 'REVERSAL') return <>Payment reversed</>;
-  if (!paymentId || !receipt) return <>Receipt unavailable</>;
+  if (!canDownloadRiderReceipt(payment)) return <>{unavailableReceiptLabel(payment)}</>;
+  const { paymentId, receipt } = payment;
   return <>
     <Button variant="text" size="small" aria-label={'Download receipt ' + receipt + ' as PDF'}
       aria-busy={download.isPending} onClick={() => { if (!download.isPending) download.mutate(paymentId); }}
