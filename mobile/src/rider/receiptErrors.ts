@@ -4,7 +4,7 @@ const receiptMessages = {
   download: 'The receipt could not be downloaded as a PDF. Check your connection and try again.',
   storage: 'The receipt could not be saved on this device. Check available storage and try again.',
   destination: 'The receipt folder could not be opened. Select Download to choose a folder again.',
-  preview: 'This receipt could not be previewed. Check that a PDF viewer is available on your phone, or use Download to save it.',
+  preview: 'This receipt could not be previewed. Close the preview and try again, or use Download to save it.',
 } as const;
 export class ReceiptOperationError extends Error {
   readonly stage: keyof typeof receiptMessages;

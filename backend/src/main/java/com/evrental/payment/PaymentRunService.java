@@ -71,6 +71,7 @@ public class PaymentRunService {
     private final BillingClock clock;
     private final RiderAccounts accounts;
     private final JdbcTemplate jdbc;
+    private final ReceiptDocuments receiptDocuments;
 
     public PaymentRunService(PaymentPeriodRepository periods,
                              PaymentCollectionRepository collections,
@@ -82,7 +83,8 @@ public class PaymentRunService {
                              ReceiptNumbers receiptNumbers,
                              BillingClock clock,
                              JdbcTemplate jdbc,
-                             RiderAccounts accounts) {
+                             RiderAccounts accounts,
+                             ReceiptDocuments receiptDocuments) {
         this.periods = periods;
         this.collections = collections;
         this.charges = charges;
@@ -94,6 +96,7 @@ public class PaymentRunService {
         this.clock = clock;
         this.jdbc = jdbc;
         this.accounts = accounts;
+        this.receiptDocuments = receiptDocuments;
     }
 
     // -----------------------------------------------------------------------
@@ -270,7 +273,9 @@ public class PaymentRunService {
         PaymentCollection saved = collections.saveAndFlush(PaymentCollection.payment(
                 tenantId, rider.getId(), request.amount(), method, blankToNull(request.reference()), userId,
                 key, receiptNumbers.next(tenantId, today.getYear()), owedBefore));
-        return paymentOf(saved, rider);
+        Payment payment = paymentOf(saved, rider);
+        receiptDocuments.getOrCreate(saved.getTenantId(), payment, clock.now());
+        return payment;
     }
 
     /**
@@ -324,7 +329,7 @@ public class PaymentRunService {
         Payment payment = paymentOf(row, rider);
         if (row.isReversal() || payment.reversed()) throw new ConflictException("Payment reversed");
         if (payment.receiptNo() == null) throw new ConflictException("Receipt unavailable");
-        ReceiptPdf receipt = ReceiptPdf.render(payment);
+        ReceiptPdf receipt = receiptDocuments.getOrCreate(row.getTenantId(), payment, clock.now());
         row.markReceiptIssued(clock.now());
         return receipt;
     }
@@ -334,10 +339,11 @@ public class PaymentRunService {
     public ReceiptPdf receiptPdf(UUID paymentId) {
         PaymentCollection row = collections.findById(paymentId)
                 .orElseThrow(() -> NotFoundException.of("Payment", paymentId));
+        lock(row.getRiderId());
         Payment payment = paymentOf(row, riders.findById(row.getRiderId()).orElse(null));
         if (row.isReversal() || payment.reversed()) throw new ConflictException("Payment reversed");
         if (payment.receiptNo() == null) throw new ConflictException("Receipt unavailable");
-        return ReceiptPdf.render(payment);
+        return receiptDocuments.getOrCreate(row.getTenantId(), payment, clock.now());
     }
 
     /** One payment or reversal: the receipt. */

@@ -238,3 +238,10 @@ The rider-only mobile client lives in `mobile/` (Expo / React Native, Android an
 ## Downloaded receipt design
 
 Rider web and mobile downloads receive their PDF from `payment.ReceiptPdf` through the existing rider receipt endpoint. The approved printable design (mint confirmation badge, prominent amount and rounded details panel) is defined in `backend/src/main/resources/receipts/design.properties`; the fixture-only web generator consumes the same design and PDF page template. Downloaded PDFs stay light regardless of the app colour mode. Payment method captions use the actual collection method, references are included when present, and long names/references wrap and extend the single receipt page. The server resolves missing Unicode glyphs from installed system fonts, including the Noto fonts already shipped in the runtime image. Payment amounts, Kolkata dates, issuance, access checks and the API contract are unchanged.
+
+
+## Stored payment receipts
+
+`payment.ReceiptDocuments` stores one immutable PDF per payment in the same transaction as collection recording. V034 adds `payment_receipt_documents` with forced tenant RLS, a tenant/payment composite foreign key, PDF validation and an update-rejection trigger. Both staff and rider receipt paths read that snapshot; pre-V034 collections are materialized once on first access under a transaction advisory lock. Access and reversal checks still run before retrieval. Generating the snapshot does not mark issuance: the rider endpoint retains the first successful request timestamp.
+
+Mobile Preview renders the stored PDF inside a native modal using a local, bundled PDF.js renderer in WebView. It has no network sources, external navigation or viewer-app handoff. Preview and Download share a session-scoped private file and deduplicate concurrent reads. Logout clears the private files and query cache; user-exported copies remain in the selected folder.

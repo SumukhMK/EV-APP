@@ -101,6 +101,11 @@ class CollectionsTest extends PaymentRunTestBase {
         assertThat(payment.get("by").asString()).isEqualTo("Meenakshi Iyer");
         assertThat(owes(MONDAY_RIDER_CODE)).isEqualTo(before - 10_000);
         assertThat(paymentRows(MONDAY_RIDER)).isEqualTo(1);
+        assertThat(this.<Integer>superAdmin(jdbc -> jdbc.queryForObject(
+                "SELECT count(*) FROM payment_receipt_documents WHERE payment_id = ?", Integer.class,
+                UUID.fromString(payment.get("id").asString())))).isEqualTo(1);
+        // Generation does not mark a receipt as issued to a rider.
+        assertThat(payment.get("receiptIssuedAt").isNull()).isTrue();
     }
 
     /** ₹10,000 against ₹11,400 owed reads ₹10,000 paid everywhere — never a slice of it. */

@@ -656,3 +656,6 @@ database — but the ceiling check itself is still mock-only.
 ## Mobile foundation ownership (December 2026)
 
 Abhiram owns `mobile/**`. Shared implementation in `packages/shared/**` remains SMK-owned, including API transport/endpoints, formatting, labels, role helpers and design values; the existing API contract remains `frontend/app/src/types/**`. The initial shared extraction and web compatibility exports were explicitly authorized for the mobile task. Subsequent shared changes follow the same owner-review rule. No backend, schema or endpoint ownership changed.
+
+
+Receipt persistence remains in SMK's payment module (`ReceiptDocuments`, V034); the owner-authorized mobile receipt change adds immutable server snapshots without moving ownership. Abhiram owns the native modal, bundled renderer and private device cache under `mobile/`.

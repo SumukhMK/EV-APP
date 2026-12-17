@@ -11,19 +11,21 @@ import { spacing as s, typeSize, touchTarget } from '@fleetech/shared/design/met
 import { radius } from '@fleetech/shared/design/tokens';
 import { Button, FloatingNotification, Label, Panel } from '../../src/components/ui';
 import { PageButtons, RentSummary, RiderPage } from '../../src/rider/components';
-import { previewReceipt, downloadReceipt } from '../../src/rider/receipts';
+import { downloadReceipt } from '../../src/rider/receipts';
+import { ReceiptPreviewModal } from '../../src/rider/ReceiptPreviewModal';
 import { ReceiptOperationError } from '../../src/rider/receiptErrors';
 import { riderWorkspaceKey } from '../../src/rider/workspace';
 import { useAppTheme } from '../../src/theme';
 
 function Receipt({ payment }: { payment: RiderWorkspaceData['payments'][number] }) {
   const busy = useRef(false);
+  const [preview, setPreview] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const cache = useQueryClient();
   const { colors } = useAppTheme();
-  const download = useMutation({ mutationFn: async ({ id, action }: { id: string; action: 'preview' | 'download' }) => {
+  const download = useMutation({ mutationFn: async ({ id }: { id: string }) => {
     setSaved(null);
-    try { return action === 'preview' ? await previewReceipt(id) : await downloadReceipt(id, payment.receipt ?? id); } finally { busy.current = false; }
+    try { return await downloadReceipt(id, payment.receipt ?? id); } finally { busy.current = false; }
   }, onSuccess: name => {
     if (name) setSaved(`Saved ${name} to your selected folder.`);
     void cache.invalidateQueries({ queryKey: riderWorkspaceKey });
@@ -32,12 +34,17 @@ function Receipt({ payment }: { payment: RiderWorkspaceData['payments'][number] 
   return <>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: s.md }}>
       <Button style={{ flexGrow: 1, flexBasis: touchTarget * 2 }} icon="eye-outline"
-        labelStyle={{ fontFamily: 'InterSemiBold' }} loading={download.isPending && download.variables?.action === 'preview'} accessibilityLabel={`Preview receipt ${payment.receipt}`}
-        onPress={() => { if (!busy.current) { busy.current = true; download.mutate({ id: payment.paymentId, action: 'preview' }); } }}>Preview</Button>
+        labelStyle={{ fontFamily: 'InterSemiBold' }} accessibilityLabel={`Preview receipt ${payment.receipt}`}
+        onPress={() => setPreview(true)}>Preview</Button>
       <Button style={{ flexGrow: 1, flexBasis: touchTarget * 2 }} icon="download-outline"
-        labelStyle={{ fontFamily: 'InterSemiBold' }} loading={download.isPending && download.variables?.action === 'download'} accessibilityLabel={`Download receipt ${payment.receipt}`}
-        onPress={() => { if (!busy.current) { busy.current = true; download.mutate({ id: payment.paymentId, action: 'download' }); } }}>Download</Button>
+        labelStyle={{ fontFamily: 'InterSemiBold' }} loading={download.isPending} accessibilityLabel={`Download receipt ${payment.receipt}`}
+        onPress={() => { if (!busy.current) { busy.current = true; download.mutate({ id: payment.paymentId }); } }}>Download</Button>
     </View>
+    {preview && <ReceiptPreviewModal paymentId={payment.paymentId} receiptNumber={payment.receipt ?? 'Payment receipt'}
+      onClose={() => setPreview(false)} onDownload={() => {
+        setPreview(false);
+        if (!busy.current) { busy.current = true; download.mutate({ id: payment.paymentId }); }
+      }} />}
     {saved && <FloatingNotification message={saved} onDismiss={() => setSaved(null)} />}
     {download.error && <Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{download.error instanceof ApiError
       ? failureMessage(download.error) : download.error instanceof ReceiptOperationError ? download.error.message
