@@ -109,6 +109,7 @@ public abstract class PaymentRunTestBase extends PostgresTestBase {
             // key to both, so deleting them first fails on the constraint.
             jdbc.update("DELETE FROM assignments WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             // The change log holds a foreign key to the rider it describes.
+            jdbc.update("DELETE FROM rider_login_resets WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM rider_plan_changes WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM riders WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM vehicle_lifecycle_events WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);

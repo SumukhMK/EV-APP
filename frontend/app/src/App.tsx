@@ -7,6 +7,7 @@ import { RouterProvider } from 'react-router-dom';
 import { router } from './app/router';
 import { SessionProvider } from './app/session';
 import { theme } from './theme/theme';
+import { CapsLockNotice } from './components/CapsLockNotice';
 
 const makeClient = () => new QueryClient({
   defaultOptions: {
@@ -38,6 +39,7 @@ export default function App() {
   return (
     <ThemeProvider theme={theme} defaultMode="dark" modeStorageKey="fleetech-mode">
       <CssBaseline />
+      <CapsLockNotice />
       <SessionProvider>
         <AccountRoutes />
       </SessionProvider>

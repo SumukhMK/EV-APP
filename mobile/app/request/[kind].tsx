@@ -12,7 +12,7 @@ import { ApiError } from '@fleetech/shared/api/client';
 import { failureMessage } from '@fleetech/shared/api/failure';
 import { riderWorkspace } from '../../src/api';
 import { useRiderWorkspace, riderWorkspaceKey } from '../../src/rider/workspace';
-import { Button, Failure, Heading, Label, Loading, styles } from '../../src/components/ui';
+import { Button, CapsLockHint, Failure, Heading, Label, Loading, styles } from '../../src/components/ui';
 import { useShakeValidation } from '../../src/components/useShakeValidation';
 import { useAppTheme } from '../../src/theme';
 import { CurrentLocationButton } from '../../src/location/CurrentLocationButton';
@@ -38,6 +38,7 @@ function RequestForm({ type, vehicle }: { type: RiderRequestValues['type']; vehi
   const cache = useQueryClient();
   const busy = useRef(false);
   const [canLeave, setCanLeave] = useState(false);
+  const [focused, setFocused] = useState<'issue' | 'location' | null>(null);
   const { offsets, shake } = useShakeValidation(['issue', 'location'] as const);
   const form = useForm<RiderRequestValues>({ resolver: zodResolver(riderRequestSchema),
     defaultValues: { type, damage: 'NONE', issue: '', location: '' } });
@@ -77,7 +78,8 @@ function RequestForm({ type, vehicle }: { type: RiderRequestValues['type']; vehi
         <Label>Assigned vehicle · {vehicle}</Label>
         <Controller control={form.control} name="issue" render={({ field, fieldState }) => <Animated.View style={{ transform: [{ translateX: offsets.issue }] }}>
           <TextInput ref={field.ref} mode="outlined" label="Describe the issue" accessibilityLabel="Describe the issue" multiline maxLength={2000}
-            value={field.value} onBlur={field.onBlur} onChangeText={field.onChange} error={!!fieldState.error} />
+            value={field.value} onFocus={() => setFocused('issue')} onBlur={() => { setFocused(null); field.onBlur(); }} onChangeText={field.onChange} error={!!fieldState.error} />
+          <CapsLockHint value={field.value} focused={focused === 'issue'} />
           {fieldState.error && <Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{fieldState.error.message}</Label>}
         </Animated.View>} />
         <Label accessibilityRole="header">Visible damage</Label>
@@ -85,7 +87,8 @@ function RequestForm({ type, vehicle }: { type: RiderRequestValues['type']; vehi
           status={form.watch('damage') === damage ? 'checked' : 'unchecked'} onPress={() => form.setValue('damage', damage, { shouldDirty: true })} />)}</View>
         <Controller control={form.control} name="location" render={({ field, fieldState }) => <Animated.View style={{ transform: [{ translateX: offsets.location }] }}>
           <TextInput ref={field.ref} mode="outlined" label={type === 'RSA' ? 'Location (required)' : 'Location (optional)'} accessibilityLabel={type === 'RSA' ? 'Location, required for roadside assistance' : 'Location, optional'}
-            value={field.value} onBlur={field.onBlur} onChangeText={field.onChange} maxLength={100} error={!!fieldState.error} />
+            value={field.value} onFocus={() => setFocused('location')} onBlur={() => { setFocused(null); field.onBlur(); }} onChangeText={field.onChange} maxLength={100} error={!!fieldState.error} />
+          <CapsLockHint value={field.value} focused={focused === 'location'} />
           {fieldState.error && <Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{fieldState.error.message}</Label>}
         </Animated.View>} />
         {type === 'RSA' && <Label>Location is required for roadside assistance. Enter an address or landmark, or use your current GPS location.</Label>}

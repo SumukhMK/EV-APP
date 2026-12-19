@@ -91,6 +91,8 @@ public abstract class RiderTestBase extends PostgresTestBase {
             jdbc.update("DELETE FROM payment_periods WHERE tenant_id IN (?, ?, ?)",
                     TENANT, OTHER_TENANT, PLATFORM_TENANT);
             // The change log holds a foreign key to the rider it describes.
+            jdbc.update("DELETE FROM rider_login_resets WHERE tenant_id IN (?, ?, ?)",
+                    TENANT, OTHER_TENANT, PLATFORM_TENANT);
             jdbc.update("DELETE FROM rider_plan_changes WHERE tenant_id IN (?, ?, ?)",
                     TENANT, OTHER_TENANT, PLATFORM_TENANT);
             jdbc.update("DELETE FROM riders WHERE tenant_id IN (?, ?, ?)",

@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { createReceiptCache } from '../src/rider/receiptCache.ts';
 import { shareForCurrentSession } from '../src/rider/receiptLifecycle.ts';
 import { receiptOperation, ReceiptOperationError } from '../src/rider/receiptErrors.ts';
 
 const compiled = ts.transpileModule(readFileSync(new URL('../src/rider/receipts.ts', import.meta.url), 'utf8'),
   { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 
-function setup(options: { canPreview?: boolean; switchDuringRead?: boolean; switchDuringPreviewCheck?: boolean;
+function setup(options: { switchDuringRead?: boolean;
   switchDuringFolderPick?: boolean; cancelCode?: string; writeFailure?: boolean } = {}) {
   let version = 1;
   const calls: string[] = [];
@@ -32,19 +33,17 @@ function setup(options: { canPreview?: boolean; switchDuringRead?: boolean; swit
     }
   }
   class File {
+    exists = true;
     name: string;
-    constructor(name = 'preview.pdf') { this.name = name; }
+    constructor(...parts: unknown[]) { this.name = String(parts.at(-1)); }
+    async bytes() { return new TextEncoder().encode('%PDF-test'); }
     create() { calls.push('file'); }
     delete() { calls.push('delete'); files.splice(files.indexOf(this.name), 1); }
     write(bytes: Uint8Array) {
-      if (options.writeFailure) throw new Error('Disk full');
+      if (options.writeFailure && files.includes(this.name)) throw new Error('Disk full');
       assert.equal(new TextDecoder().decode(bytes), '%PDF-test');
     }
-    async canPreview() {
-      if (options.switchDuringPreviewCheck) version++;
-      return options.canPreview !== false;
-    }
-    async preview() { calls.push('preview'); }
+
   }
   const hosts: Record<string, unknown> = {
     'expo-file-system': { Directory, File, Paths: { cache: '/private' } },
@@ -55,9 +54,10 @@ function setup(options: { canPreview?: boolean; switchDuringRead?: boolean; swit
         return new Blob(['%PDF-test']);
       },
     } },
+    './receiptCache': { createReceiptCache },
     './receiptLifecycle': { shareForCurrentSession }, './receiptErrors': { receiptOperation, ReceiptOperationError },
   };
-  const exports = {} as { previewReceipt(id: string): Promise<void>; downloadReceipt(id: string, receipt: string): Promise<string | null>; clearReceiptCache(): void };
+  const exports = {} as { getReceiptFile(id: string): Promise<{ exists: boolean }>; downloadReceipt(id: string, receipt: string): Promise<string | null>; clearReceiptCache(): void };
   runInNewContext(compiled, { exports, Uint8Array, require: (name: string) => {
     if (!(name in hosts)) throw new Error(`Unexpected receipt dependency ${name}`);
     return hosts[name];
@@ -65,16 +65,16 @@ function setup(options: { canPreview?: boolean; switchDuringRead?: boolean; swit
   return { ...exports, calls, files };
 }
 
-test('preview opens the authenticated receipt without selecting a save folder', async () => {
+test('preview returns the authenticated private PDF without opening an external viewer', async () => {
   const runtime = setup();
-  await runtime.previewReceipt('selected-payment');
-  assert.deepEqual(runtime.calls, ['selected-payment', 'directory', 'file', 'preview']);
+  await runtime.getReceiptFile('selected-payment');
+  assert.deepEqual(runtime.calls, ['selected-payment', 'directory', 'file']);
 });
 test('download writes validated PDF bytes to a selected folder and reuses that folder without sharing', async () => {
   const runtime = setup();
   assert.equal(await runtime.downloadReceipt('selected-payment', 'RCPT-01'), 'RCPT-01.pdf');
   assert.equal(await runtime.downloadReceipt('other-payment', 'RCPT-02'), 'RCPT-02.pdf');
-  assert.deepEqual(runtime.calls, ['selected-payment', 'pick', 'save:RCPT-01.pdf', 'other-payment', 'save:RCPT-02.pdf']);
+  assert.deepEqual(runtime.calls, ['selected-payment', 'directory', 'file', 'pick', 'save:RCPT-01.pdf', 'other-payment', 'directory', 'file', 'save:RCPT-02.pdf']);
 });
 test('repeat downloads preserve existing files with a numbered copy', async () => {
   const runtime = setup();
@@ -116,15 +116,20 @@ test('an account change during download or folder selection prevents saving', as
     assert.deepEqual(runtime.files, []);
   }
 });
-test('missing PDF viewers give a preview error and leave Download available', async () => {
-  const runtime = setup({ canPreview: false });
-  await assert.rejects(runtime.previewReceipt('selected-payment'), cause => cause instanceof ReceiptOperationError && cause.stage === 'preview');
+test('preview then download reuses the identical PDF without another API request', async () => {
+  const runtime = setup();
+  await runtime.getReceiptFile('selected-payment');
   await runtime.downloadReceipt('selected-payment', 'RCPT-01');
+  assert.equal(runtime.calls.filter(call => call === 'selected-payment').length, 1);
   assert.ok(!runtime.calls.includes('preview'));
   assert.deepEqual(runtime.files, ['RCPT-01.pdf']);
 });
-test('an account change during the viewer capability check prevents preview', async () => {
-  const runtime = setup({ switchDuringPreviewCheck: true });
-  await assert.rejects(runtime.previewReceipt('selected-payment'), /session changed/);
-  assert.ok(!runtime.calls.includes('preview'));
+
+test('OS cache eviction retrieves the server snapshot again', async () => {
+  const runtime = setup();
+  const first = await runtime.getReceiptFile('selected-payment');
+  first.exists = false;
+  const restored = await runtime.getReceiptFile('selected-payment');
+  assert.notEqual(restored, first);
+  assert.equal(runtime.calls.filter(call => call === 'selected-payment').length, 2);
 });
