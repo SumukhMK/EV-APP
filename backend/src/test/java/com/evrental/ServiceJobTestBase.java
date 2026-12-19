@@ -128,6 +128,7 @@ public abstract class ServiceJobTestBase extends PostgresTestBase {
             jdbc.update("DELETE FROM service_jobs WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             // service_jobs now references riders (V008), so riders go after jobs.
             // The change log holds a foreign key to the rider it describes.
+            jdbc.update("DELETE FROM rider_login_resets WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             jdbc.update("DELETE FROM rider_plan_changes WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);
             // A held bike's QC test puts an assignment on a rider; it goes before the rider.
             jdbc.update("DELETE FROM assignments WHERE tenant_id IN (?, ?)", TENANT, OTHER_TENANT);

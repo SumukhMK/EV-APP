@@ -55,6 +55,11 @@ public class Rider {
         return loginUserId != null;
     }
 
+    /** The users row the rider signs in with, or null before a login is set up. */
+    public UUID getLoginUserId() {
+        return loginUserId;
+    }
+
     /**
      * The human-facing id ("R01"), unique per tenant. The database primary
      * key above stays the UUID every join uses; this is what every screen,

@@ -638,7 +638,7 @@ Rows with the same step number happen at the same time. Rough total: **6–8 mon
 | # | Decision | Status / Suggested |
 |---|---|---|
 | 1.1 | Where the rider view lives | Same website, own `/rider` section and address |
-| 1.2 | Rider login | *Planned:* phone + SMS code, with send limits. **Built instead:** an admin sets an email and password for the rider (`POST /riders/{code}/login`). SMS does not exist yet (section 4 is unassigned), so the code took the only route open to it. Two gaps to close when SMS lands: riders cannot reset their own password, and a rider can only have a login created once |
+| 1.2 | Rider login | *Planned:* phone + SMS code, with send limits. **Built instead:** an admin sets an email and password for the rider (`POST /riders/{code}/login`). SMS does not exist yet (section 4 is unassigned), so the code took the only route open to it. An admin can now reset it (`PUT /riders/{code}/login`): the email and password are replaced, every live rider session is revoked, and the reset appears on the audit trail. One gap remains for when SMS lands: riders cannot reset their own password |
 | 1.3 | Rider sees only their own data | Rider role, rider known from login, extra database lock |
 | 1.4 | Rider pays online | Yes; counts only after the payment company confirms |
 | 1.5 | Languages | English + Hindi, Kannada next |
