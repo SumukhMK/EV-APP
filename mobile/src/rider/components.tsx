@@ -18,14 +18,23 @@ export function RiderPage({ title, children }: { title: string; children: (data:
   const query = useRiderWorkspace();
   const { colors, mode, toggle } = useAppTheme();
   const outline = useButtonOutline();
+  // Only a pull the rider made shows the spinner. Background refreshes (open-job
+  // polling, returning to the app) update the page silently; tying the spinner to
+  // isRefetching made every one of them look like the app reloading.
+  const [pulling, setPulling] = useState(false);
+  const pull = () => { setPulling(true); void query.refetch().finally(() => setPulling(false)); };
   return <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.base.bg }}>
     <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl tintColor={colors.base.accent}
-      refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}>
+      refreshing={pulling} onRefresh={pull} />}>
       <View style={styles.row}><View style={{ flex: 1 }}><Heading section="My rental" title={title} /></View>
         <IconButton mode="outlined" style={outline} accessibilityLabel={mode === 'dark' ? 'Switch to Saffron Day' : 'Switch to Nocturne Night'}
           icon={mode === 'dark' ? 'white-balance-sunny' : 'moon-waning-crescent'} onPress={toggle} /></View>
       {query.isPending && <Loading message="Loading your rental…" />}
-      {query.error && <Failure error={query.error} retry={() => void query.refetch()} />}
+      {/* A failed background refresh keeps the last good details on screen instead of swapping the page. */}
+      {query.error && (query.data
+        ? <Label accessibilityRole="alert" style={{ fontSize: typeSize.caption, color: colors.status.bad.fg }}>
+          Could not refresh. Showing your last loaded details. Pull down to try again.</Label>
+        : <Failure error={query.error} retry={() => void query.refetch()} />)}
       {query.data && children(query.data)}
     </ScrollView>
   </SafeAreaView>;
@@ -59,7 +68,7 @@ export function MyVehicleCard({ data }: { data: RiderWorkspaceData }) {
 export function RentSummary({ data }: { data: RiderWorkspaceData }) {
   const { colors } = useAppTheme();
   const detailStyle: ViewStyle = { flexGrow: 1, flexBasis: touchTarget * 2, gap: s.xs };
-  return <RiderPanel title="Weekly rent" style={{ borderRadius: radius.lg }}>
+  return <RiderPanel title="Rider dues" style={{ borderRadius: radius.lg }}>
     <View style={[styles.row, { alignItems: 'flex-start' }]}>
       <View style={{ flex: 1, gap: s.xs }}>
         <Label style={{ fontSize: typeSize.caption, color: colors.neutral[400] }}>{data.balance < 0 ? 'Credit' : 'Current due'}</Label>
@@ -72,7 +81,7 @@ export function RentSummary({ data }: { data: RiderWorkspaceData }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: s.lg, rowGap: s.md,
       padding: s.lg, borderRadius: radius.lg, backgroundColor: colors.base.bg }}>
       <View style={detailStyle}>
-        <Label style={{ fontSize: typeSize.small, color: colors.neutral[400] }}>Weekly rent</Label>
+        <Label style={{ fontSize: typeSize.small, color: colors.neutral[400] }}>Weekly dues</Label>
         <Label selectable style={{ fontSize: typeSize.h5, fontFamily: 'InterSemiBold' }}>{rupeesWithSymbol(data.rider.planAmount)}</Label>
       </View>
       <View style={detailStyle}>

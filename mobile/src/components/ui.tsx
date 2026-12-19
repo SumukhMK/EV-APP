@@ -8,6 +8,7 @@ import { VEHICLE_STATE_LABEL, VEHICLE_STATE_TONE } from '@fleetech/shared/labels
 import type { VehicleState } from '@fleetech/shared/types';
 import { failureMessage } from '@fleetech/shared/api/failure';
 import { useAppTheme } from '../theme';
+import { CAPS_LOCK_HINT, capsLockLikely } from './capsLock';
 
 /** One outline for native actions, including custom action rows and icon controls. */
 export function useButtonOutline(destructive = false) {
@@ -71,6 +72,12 @@ export function Failure({ error, retry }: { error: unknown; retry: () => void })
   const { colors } = useAppTheme();
   return <Panel><Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{failureMessage(error)}</Label>
     <Button onPress={retry}>Try again</Button></Panel>;
+}
+/** Shown under a focused field whose text looks typed with Caps Lock on. */
+export function CapsLockHint({ value, focused }: { value: string; focused: boolean }) {
+  const { colors } = useAppTheme();
+  if (!focused || !capsLockLikely(value)) return null;
+  return <Label accessibilityLiveRegion="polite" style={{ fontSize: typeSize.caption, color: colors.status.warn.fg }}>{CAPS_LOCK_HINT}</Label>;
 }
 export const styles = StyleSheet.create({
   text: { fontFamily: 'Inter', fontSize: typeSize.body, lineHeight: typeSize.body * 1.55 },

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { spacing, touchTarget, typeSize } from '../../packages/shared/src/design/metrics.ts';
+import * as capsLock from '../src/components/capsLock.ts';
 
 type Element = { type: unknown; props: Record<string, unknown> };
 type ButtonProps = { loading?: boolean; icon?: string; children?: string; destructive?: boolean;
@@ -28,6 +29,7 @@ const hosts: Record<string, unknown> = {
   '@fleetech/shared/design/metrics': { spacing, touchTarget, typeSize },
   '@fleetech/shared/labels': {}, '@fleetech/shared/api/failure': {},
   '../theme': { useAppTheme: () => ({ colors }) },
+  './capsLock': capsLock,
 };
 const exports: { Button?: (props: ButtonProps) => Element } = {};
 runInNewContext(compiled, { exports, require: (name: string) => {
