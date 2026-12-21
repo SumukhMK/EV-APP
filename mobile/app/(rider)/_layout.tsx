@@ -1,4 +1,6 @@
-import { Redirect, Tabs } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { BackHandler, Platform, ToastAndroid } from 'react-native';
+import { Redirect, Tabs, useRouter } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '../../src/session/SessionProvider';
@@ -7,6 +9,7 @@ import { useAppTheme } from '../../src/theme';
 import { Loading } from '../../src/components/ui';
 import { spacing as s, touchTarget, typeSize } from '@fleetech/shared/design/metrics';
 import { useRiderWorkspace } from '../../src/rider/workspace';
+import { createExitGuard } from '../../src/navigation/exitGuard';
 
 export default function RiderLayout() {
   const { user, restoring } = useSession();
@@ -14,9 +17,10 @@ export default function RiderLayout() {
   const insets = useSafeAreaInsets();
   // One observer refreshes open-job status; all tabs share its cached response.
   useRiderWorkspace({ watchServiceStatus: true });
+  useBackToExit();
   if (restoring) return <Loading />;
   if (!hasRiderAccess(user?.role)) return <Redirect href="/" />;
-  return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.base.accent,
+  return <Tabs backBehavior="history" screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.base.accent,
     tabBarInactiveTintColor: colors.neutral[400], tabBarLabelStyle: { fontFamily: 'Inter', fontSize: typeSize.overline },
     sceneStyle: { backgroundColor: colors.base.bg }, tabBarStyle: {
       backgroundColor: colors.base.surface, borderTopColor: colors.base.divider,
@@ -30,4 +34,23 @@ export default function RiderLayout() {
     <Tabs.Screen name="payments" options={{ title: 'Payments', tabBarIcon: ({ focused, size }) => <MaterialCommunityIcons name="receipt-text-outline" size={size} color={focused ? colors.base.accent : colors.neutral[400]} /> }} />
     <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ focused, size }) => <MaterialCommunityIcons name="account-outline" size={size} color={focused ? colors.base.accent : colors.neutral[400]} /> }} />
   </Tabs>;
+}
+
+/**
+ * Back walks the tabs the rider visited; only when there is nowhere left to go
+ * does it ask for a second press before closing the app.
+ */
+function useBackToExit() {
+  const router = useRouter();
+  const guard = useRef(createExitGuard());
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      if (guard.current.press() === 'exit') return false;
+      ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [router]);
 }
