@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "FleeTech Rider",
-    "slug": "fleetech-mobile",
+    "slug": "ev-app",
     "scheme": "fleetech",
     "version": "0.1.0",
     "orientation": "default",
@@ -29,10 +29,17 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.fleetech.rider",
       "predictiveBackGestureEnabled": true
     },
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "sumukhmks-team",
+    "extra": {
+      "eas": {
+        "projectId": "841e5e4b-605d-4552-8d4a-631247316afd"
+      }
     }
   }
 }
