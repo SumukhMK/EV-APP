@@ -21,6 +21,19 @@ export function delay<T>(value: T, ms = LATENCY_MS): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms));
 }
 
+/**
+ * What to print when the response carries no message of its own. These
+ * statuses come from the host in front of the API (Render's edge), not from
+ * the backend, so the body is never ApiErrorResponse.
+ */
+export function statusMessage(status: number): string {
+  if (status === 429) return 'Too many requests reached the server. Wait a minute and try again.';
+  if (status === 502 || status === 503 || status === 504) {
+    return 'The server is starting up. Wait a minute and try again.';
+  }
+  return `Request failed (${status})`;
+}
+
 export class ApiError extends Error {
   status: number;
   /** Set when the failure belongs to one form field, so RHF can attach it. */
@@ -114,7 +127,7 @@ export function createApiClient(config: { baseUrl: string; tokens: TokenStore })
    * produce something a screen can print.
    */
   async function toApiError(response: Response): Promise<ApiError> {
-    let message = `Request failed (${response.status})`;
+    let message = statusMessage(response.status);
     let field: string | undefined;
     let details: Record<string, unknown> | undefined;
     try {
