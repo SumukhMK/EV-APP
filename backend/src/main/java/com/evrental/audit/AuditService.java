@@ -172,6 +172,20 @@ public class AuditService {
 
               UNION ALL
 
+              -- An admin resetting a rider's app login: it hands the account
+              -- to whoever learns the new password. Neither password is kept.
+              SELECT 'login:' || c.id,
+                     c.occurred_on,
+                     c.actor_name,
+                     'Rider login reset',
+                     'Rider · ' || r.name,
+                     c.from_email,
+                     c.to_email
+                FROM rider_login_resets c
+                JOIN riders r ON r.id = c.rider_id
+
+              UNION ALL
+
               -- A rider joining the register.
               SELECT 'onboard:' || r.id,
                      r.onboarded_on::timestamptz,

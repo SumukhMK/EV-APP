@@ -62,14 +62,14 @@ test('the rent card leads with the amount due while retaining the weekly plan an
   for (const theme of ['light', 'dark'] as const) {
     mode = theme;
     const tree = RentSummary({ data: { balance: 75000, nextDue: '2026-12-16', rider: { planAmount: 175000 } } });
-    assert.deepEqual(labels(tree), ['Current due', '₹750', 'Weekly rent', '₹1,750', 'Next billing date', '16 Dec 2026']);
+    assert.deepEqual(labels(tree), ['Current due', '₹750', 'Weekly dues', '₹1,750', 'Next billing date', '16 Dec 2026']);
     assert.equal(elements(tree).some(element => element.props.label === 'Paid'), false);
   }
 });
 
 test('zero due remains zero instead of showing the weekly plan as owed', () => {
   const tree = RentSummary({ data: { balance: 0, nextDue: null, rider: { planAmount: 175000 } } });
-  assert.deepEqual(labels(tree), ['Current due', '₹0', 'Weekly rent', '₹1,750', 'Next billing date', 'No scheduled date']);
+  assert.deepEqual(labels(tree), ['Current due', '₹0', 'Weekly dues', '₹1,750', 'Next billing date', 'No scheduled date']);
   assert.equal(elements(tree).some(element => element.props.label === 'Paid'), true);
 });
 

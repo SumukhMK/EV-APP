@@ -5,39 +5,70 @@ import type { AuthUser } from '@fleetech/shared/api/auth';
 import { ApiError } from '@fleetech/shared/api/client';
 import { failureMessage } from '@fleetech/shared/api/failure';
 import { hasRiderAccess, mobileLoginAccount } from './access';
+import { awayMessage } from './awayLimit';
 import { clearReceiptCache } from '../rider/receipts';
 import { clearPrivateSession } from '../rider/receiptLifecycle';
-import { auth, client, tokens } from '../api';
+import { auth, away, client, tokens } from '../api';
 import { configurationError } from '../config';
 
 interface Session {
   user: AuthUser | null;
   restoring: boolean;
   error: string | null;
+  /** Why a session ended normally (time away), shown without retry or recovery actions. */
+  notice: string | null;
   restore(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
 }
 const Context = createContext<Session | null>(null);
+const cleanupFailure = 'Could not clear private session data. Clear the saved login before closing the app.';
+/**
+ * A failed stamp write only makes the next resume look older than it was,
+ * which ends the session sooner: the safe direction, so it is not surfaced.
+ */
+function stampSeen() { void away.markSeen().catch(() => undefined); }
+function sameUser(a: AuthUser | null, b: AuthUser) { return !!a && JSON.stringify(a) === JSON.stringify(b); }
+
 export function SessionProvider({ children }: PropsWithChildren) {
   const cache = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const userRef = useRef<AuthUser | null>(null);
   const attempt = useRef(0);
   const commitUser = useCallback((value: AuthUser | null) => {
     userRef.current = value;
     setUser(value);
   }, []);
+  /** Ends a live session for a reason the rider must read on the sign-in screen. */
+  const endSession = useCallback((message: string, kind: 'notice' | 'error') => {
+    attempt.current++;
+    const refresh = tokens.getRefreshToken();
+    cache.clear();
+    commitUser(null);
+    if (kind === 'notice') { setNotice(message); setError(null); } else setError(message);
+    void Promise.all([clearPrivateSession(() => auth.logout(refresh), clearReceiptCache), away.clear()])
+      .catch(() => setError(cleanupFailure));
+  }, [cache, commitUser]);
+
   const restore = useCallback(async () => {
     const current = ++attempt.current;
     setRestoring(true);
     setError(null);
+    setNotice(null);
     try {
       if (configurationError) return;
       await tokens.hydrate();
       if (!tokens.getRefreshToken()) return;
+      if (await away.hasExpired()) {
+        if (current !== attempt.current) return;
+        cache.clear();
+        await Promise.all([clearPrivateSession(() => auth.logout(tokens.getRefreshToken()), clearReceiptCache), away.clear()]);
+        setNotice(awayMessage);
+        return;
+      }
       const restored = await auth.me();
       if (current !== attempt.current) return;
       if (!hasRiderAccess(restored.role)) {
@@ -46,6 +77,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         setError('This app is for riders. Sign in with your rider account.');
         return;
       }
+      stampSeen();
       commitUser(restored);
     } catch (cause) {
       if (current === attempt.current) {
@@ -62,6 +94,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       attempt.current++;
       cache.clear();
       commitUser(null);
+      void away.clear().catch(() => undefined);
       try { clearReceiptCache(); } catch { setError('Your session has expired. Cached receipts could not be removed. Clear the saved login to retry.'); setRestoring(false); return; }
       setError('Your session has expired. Please sign in again.');
       setRestoring(false);
@@ -72,32 +105,34 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
-      if (state !== 'active' || !userRef.current) return;
+      if (!userRef.current) return;
+      // Stamped on every exit, 'inactive' included: iOS can kill the app from
+      // the switcher without a later 'background' event.
+      if (state !== 'active') { stampSeen(); return; }
       const current = attempt.current;
-      void auth.me().then(value => {
+      // An unreadable stamp cannot prove the rider was away briefly, so it ends the session.
+      void away.hasExpired().catch(() => true).then(async expired => {
         if (attempt.current !== current) return;
-        if (!hasRiderAccess(value.role)) {
-          attempt.current++;
-          cache.clear();
-          commitUser(null);
-          setError('Your access has changed. Please sign in again.');
-          void clearPrivateSession(() => auth.logout(tokens.getRefreshToken()), clearReceiptCache)
-            .catch(() => setError('Could not clear private session data. Clear the saved login before closing the app.'));
-          return;
-        }
+        if (expired) { endSession(awayMessage, 'notice'); return; }
+        stampSeen();
+        // Data refreshes once through React Query's focus handling (app/_layout.tsx);
+        // this check only confirms the account may still use the rider app.
+        const value = await auth.me();
+        if (attempt.current !== current) return;
+        if (!hasRiderAccess(value.role)) { endSession('Your access has changed. Please sign in again.', 'error'); return; }
         if (value.role !== userRef.current?.role) cache.clear();
-        commitUser(value);
-        void cache.invalidateQueries();
-      }, cause => {
+        if (!sameUser(userRef.current, value)) commitUser(value);
+      }).catch(cause => {
         if (attempt.current === current) setError(failureMessage(cause));
       });
     });
     return () => subscription.remove();
-  }, [cache, commitUser]);
+  }, [cache, commitUser, endSession]);
 
   async function signIn(email: string, password: string) {
     const current = ++attempt.current;
     setError(null);
+    setNotice(null);
     cache.clear();
     clearReceiptCache();
     const value = await auth.login(email, password, mobileLoginAccount);
@@ -106,6 +141,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       await clearPrivateSession(() => auth.logout(tokens.getRefreshToken()), clearReceiptCache);
       throw new Error('Sign in with your rider account.');
     }
+    stampSeen();
     commitUser(value);
   }
   async function signOut() {
@@ -115,12 +151,12 @@ export function SessionProvider({ children }: PropsWithChildren) {
     commitUser(null);
     setError(null);
     try {
-      await clearPrivateSession(() => auth.logout(refresh), clearReceiptCache);
+      await Promise.all([clearPrivateSession(() => auth.logout(refresh), clearReceiptCache), away.clear()]);
     } catch {
       setError('Could not clear private session data. Retry clearing the saved login before closing the app.');
     }
   }
-  return <Context.Provider value={{ user, restoring, error, restore, signIn, signOut }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ user, restoring, error, notice, restore, signIn, signOut }}>{children}</Context.Provider>;
 }
 export function useSession() {
   const session = useContext(Context);

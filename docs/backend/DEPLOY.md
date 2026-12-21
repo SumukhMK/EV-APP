@@ -203,3 +203,8 @@ Delete `.env.local` to go back to mocks.
 The Expo app in `mobile/` uses `EXPO_PUBLIC_API_BASE`, pointing at the same API base as `VITE_API_BASE`, including `/api/v1`. This is a public address, never a database URL or credential. Android Studio's emulator uses `10.0.2.2` to reach the Windows host; physical phones require a reachable LAN/development API. Release builds require HTTPS.
 
 Run `npm ci` at repository root for the mobile/shared workspaces. Existing web builds keep their independent install in `frontend/app`. EAS profiles are prepared in `mobile/eas.json`; company identifiers, Expo project registration, signing credentials and store accounts must be configured before standalone builds. No cloud builds or releases are automatic. See `mobile/README.md`.
+
+
+### Receipt snapshot rollout (V034)
+
+Deploy the backend migration/code before the updated rider client. New collections persist a PDF atomically; existing collections acquire one on their first authorized receipt request. No eager backfill or local server disk is required. Include `payment_receipt_documents` in normal database backups and capacity planning. Receipt generation failure rolls the collection transaction back; retry the same client idempotency key after resolving the failure. Older clients keep using the unchanged PDF endpoints. For rollback, deploy the prior client while retaining the backend and additive table; do not drop stored receipts or revert the shipped migration. Rolling the backend back to the pre-snapshot version would resume on-demand rendering and should be avoided.

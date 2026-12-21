@@ -27,6 +27,7 @@ const hosts: Record<string, unknown> = {
   '@fleetech/shared/design/tokens': { radius: { lg: 14 } },
   '../../src/components/ui': { Button: 'Button', Label: 'Label', Panel: 'Panel' },
   '../../src/rider/components': {}, '../../src/rider/receipts': {},
+  '../../src/rider/ReceiptPreviewModal': { ReceiptPreviewModal: 'ReceiptPreviewModal' },
   '../../src/rider/receiptErrors': {}, '../../src/rider/workspace': {},
   '../../src/theme': { useAppTheme: () => ({ colors: {
     base: { bg: 'background', text: 'text', accent: 'accent' }, neutral: { 400: 'muted', 500: 'label' },
