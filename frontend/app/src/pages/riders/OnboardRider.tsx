@@ -3,15 +3,11 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Snackbar from '@mui/material/Snackbar';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/PageHeader';
-import { Panel } from '../../components/Panel';
-import { Mono } from '../../components/Mono';
-import { DefinitionList } from '../../components/DefinitionList';
-import { InfoTip } from '../../components/InfoTip';
 import { onboardRider } from '../../lib/api/riders';
 import { confirmScan } from '../../lib/api/scans';
 import { ApiError } from '../../lib/api/client';
@@ -21,14 +17,13 @@ import {
   onboardRiderSchema,
   type OnboardRiderValues,
 } from '../../lib/schemas/rider';
-import { rupeesWithSymbol } from '../../lib/format';
-import { BILLING_DAY_LABEL, PAYMENT_METHOD_LABEL } from '../../lib/labels';
 import { useRiderVerification } from './_components/useRiderVerification';
 import { RiderIdentityStep } from './_components/RiderIdentityStep';
 import { COPY_NOT_LINKED, useScanPrefill, withQrLast4Check } from './_components/useScanPrefill';
 import type { ScanResult } from '../../types/scan';
 import { RiderContactStep } from './_components/RiderContactStep';
 import { RiderAddressStep } from './_components/RiderAddressStep';
+import { RiderOnboardingSummary } from './_components/RiderOnboardingSummary';
 import { RiderCommercialStep } from './_components/RiderCommercialStep';
 import { shakeStyles } from '../../hooks/useShakeValidation';
 
@@ -207,10 +202,6 @@ export function OnboardRider() {
     },
   );
 
-  // The summary reads the live form rather than a second copy of the state,
-  // so it cannot disagree with the fields above it.
-  const preview = useWatch({ control: form.control });
-
   return (
     <FormProvider {...form}>
       <Box component="form" onSubmit={submit} noValidate sx={shakeStyles}>
@@ -282,61 +273,7 @@ export function OnboardRider() {
             {/* Review sidebar — sticky, so the operator sees the result of
                 every keystroke without scrolling back up. */}
             <Box sx={{ position: { lg: 'sticky' }, top: { lg: 5 }, display: 'grid', gap: 5 }}>
-              <Panel
-                label={<>Summary <InfoTip title="The rider id is generated on deployment. A rider joins the register with no bike and KYC pending — a bike is assigned from their record afterwards, and a pending KYC does not block the assignment." /></>}
-              >
-                <DefinitionList
-                  columns={2}
-                  items={[
-                    { label: 'Name', value: preview.name || '—' },
-                    {
-                      label: 'Aadhaar',
-                      value: (
-                        <Mono sx={{ fontSize: 13 }}>
-                          {verification.stateOf('aadhaar') === 'VERIFIED'
-                            ? 'Verified'
-                            : 'Not verified'}
-                        </Mono>
-                      ),
-                    },
-                    { label: 'Phone', value: <Mono sx={{ fontSize: 13 }}>{preview.phone || '—'}</Mono> },
-                    {
-                      label: 'Weekly rent',
-                      value: (
-                        <Mono sx={{ fontSize: 13 }}>
-                          {preview.planRupees ? rupeesWithSymbol(preview.planRupees * 100) : '—'}
-                        </Mono>
-                      ),
-                    },
-                    {
-                      label: 'Rent cycle',
-                      value: preview.billingDay ? `${BILLING_DAY_LABEL[preview.billingDay]} cycle` : '—',
-                    },
-                    {
-                      label: 'Deposit',
-                      value: (
-                        <Mono sx={{ fontSize: 13 }}>
-                          {rupeesWithSymbol((preview.depositRupees ?? 0) * 100)}
-                        </Mono>
-                      ),
-                    },
-                    {
-                      label: 'Mode of payment',
-                      value: preview.paymentMode ? PAYMENT_METHOD_LABEL[preview.paymentMode] : '—',
-                    },
-                    {
-                      label: 'Platform',
-                      value: preview.workingPlatform || '—',
-                    },
-                    {
-                      label: 'KYC',
-                      // Nothing is verified at onboarding; KYC is decided later on the rider record.
-                      value: 'Pending',
-                    },
-                    { label: 'Bike', value: 'Assigned separately' },
-                  ]}
-                />
-              </Panel>
+              <RiderOnboardingSummary aadhaarVerified={verification.stateOf('aadhaar') === 'VERIFIED'} />
 
             </Box>
           </Box>

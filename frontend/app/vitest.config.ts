@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import { searchForWorkspaceRoot } from 'vite';
 import { defineConfig, type Plugin } from 'vitest/config';
 
 /**
@@ -35,6 +36,13 @@ function apiDoubles(): Plugin {
  */
 export default defineConfig({
   plugins: [react(), apiDoubles()],
+  server: {
+    fs: {
+      // The fixture PDF generator shares only these printable assets with the server.
+      allow: [searchForWorkspaceRoot(import.meta.dirname),
+        path.resolve(import.meta.dirname, '../../backend/src/main/resources/receipts')],
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

@@ -34,6 +34,18 @@ export function getPayment(paymentId: string): Promise<Payment> {
   return request<Payment>(`/payments/collections/${encodeURIComponent(paymentId)}`);
 }
 
+/** The receipt as a PDF — the same page the rider app downloads. */
+export async function downloadReceiptPdf(paymentId: string): Promise<Blob> {
+  const pdf = await request<Blob>(`/payments/collections/${encodeURIComponent(paymentId)}/receipt`, {
+    method: 'GET',
+    responseType: 'blob',
+  });
+  if (pdf?.type !== 'application/pdf' || (await pdf.slice(0, 5).text()) !== '%PDF-') {
+    throw new Error('The server did not return a PDF receipt.');
+  }
+  return pdf;
+}
+
 export function getTodayCollections(date?: string): Promise<TodayCollections> {
   return request<TodayCollections>(`/payments/today${date ? `?date=${encodeURIComponent(date)}` : ''}`);
 }

@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import { useFormContext } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { StepSection } from '../../../components/StepSection';
 import { VerifyField } from '../../../components/VerifyField';
 import { MandatoryLabel } from '../../../components/form/MandatoryLabel';
@@ -39,10 +39,12 @@ const CONTACT_FIELDS: Array<{
  * same proof.
  */
 export function RiderContactStep({ step, verification }: Props) {
-  const { setValue, watch, formState } = useFormContext();
+  const { setValue, control, formState } = useFormContext();
 
-  const primary = (watch('phone') as string) ?? '';
-  const whatsapp = (watch('whatsappNumber') as string) ?? '';
+  const [phone, whatsappNumber, alternateNumber1] = useWatch({ control, name: ['phone', 'whatsappNumber', 'alternateNumber1'] });
+  const values: Record<string, string> = { phone: phone ?? '', whatsappNumber: whatsappNumber ?? '', alternateNumber1: alternateNumber1 ?? '' };
+  const primary = values.phone;
+  const whatsapp = values.whatsappNumber;
   const sameAsPrimary = primary.length > 0 && primary === whatsapp;
 
   const toggleSameAsPrimary = (checked: boolean) => {
@@ -66,7 +68,7 @@ export function RiderContactStep({ step, verification }: Props) {
         }}
       >
         {CONTACT_FIELDS.map(({ key, label, formName, codeLabel, placeholder }) => {
-          const value = (watch(formName) as string) ?? '';
+          const value = values[formName];
           const err = formState.errors[formName] as { message?: string } | undefined;
           const isWhatsapp = key === 'whatsapp';
           const mirrored = isWhatsapp && sameAsPrimary;

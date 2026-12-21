@@ -57,9 +57,9 @@ Also still in Phase 2, mostly unchanged: the super admin dashboard, a simple par
 | Database | PostgreSQL on Neon. Each fleet's data is locked to that fleet inside the database |
 | Fleets | Two companies exist: "Platform" and "G1 Mobility". No way to switch between them |
 | Super admin | Belongs to "Platform" and **can't see any fleet's data** |
-| Riders | Can't log in. They are records only |
-| Phone app | None. Staff use the website in a phone browser |
-| Typing | Aadhaar and chassis numbers are typed by hand |
+| Riders | Can log in with an email and password set for them by an admin. Rider pages, receipts and a breakdown request all work |
+| Phone app | Rider app built in `mobile/` (sign in, Home, My Vehicle, Service, Payments, Profile, receipts). Not yet released to anyone: no store build, testing is over Wi-Fi with Expo Go |
+| Typing | Aadhaar and chassis numbers can be read from a photo. Built and merged, but **switched off on the live server** — `SCAN_OCR_ENGINE` is unset, so it falls back to QR and PDF reading only |
 | Parts | A job card stores a part's name and price. No parts list, no stock count |
 | Messages | No SMS, email, WhatsApp or phone alerts |
 | Aadhaar | Stored scrambled (encrypted). The "verify" button doesn't really check anything yet |
@@ -638,7 +638,7 @@ Rows with the same step number happen at the same time. Rough total: **6–8 mon
 | # | Decision | Status / Suggested |
 |---|---|---|
 | 1.1 | Where the rider view lives | Same website, own `/rider` section and address |
-| 1.2 | Rider login | Phone + SMS code, with send limits |
+| 1.2 | Rider login | *Planned:* phone + SMS code, with send limits. **Built instead:** an admin sets an email and password for the rider (`POST /riders/{code}/login`). SMS does not exist yet (section 4 is unassigned), so the code took the only route open to it. An admin can now reset it (`PUT /riders/{code}/login`): the email and password are replaced, every live rider session is revoked, and the reset appears on the audit trail. One gap remains for when SMS lands: riders cannot reset their own password |
 | 1.3 | Rider sees only their own data | Rider role, rider known from login, extra database lock |
 | 1.4 | Rider pays online | Yes; counts only after the payment company confirms |
 | 1.5 | Languages | English + Hindi, Kannada next |
@@ -677,7 +677,7 @@ Rows with the same step number happen at the same time. Rough total: **6–8 mon
 
 - **R05 (Imran Shaikh):** two ₹700 payments were taken while he owed ₹100. Reverse both, reverse one, or leave them?
 - **Staff taking payments at the counter:** should fleet staff be allowed to? The reversal rules for staff are ready.
-- **Going live:** merge `dev` into `main`. This runs database changes V022–V028 on the live database, including rounding old paise amounts to whole rupees.
+- ~~**Going live:** merge `dev` into `main`.~~ Done on 15 December 2026 (PR #45). Database changes V022–V028 ran on the live database, including rounding old paise amounts to whole rupees.
 
 ---
 
@@ -686,3 +686,7 @@ Rows with the same step number happen at the same time. Rough total: **6–8 mon
 - Hostinger: [which languages work (Java needs VPS)](https://www.hostinger.com/support/1583593-is-java-supported-at-hostinger/), [Node.js hosting](https://www.hostinger.com/support/1583661-is-node-js-supported-at-hostinger/), [VPS prices in India (third-party)](https://zoutons.com/news/hostinger-vps-hosting-price-india-2026), [Hostinger India renewal prices](https://hostadvice.com/hosting-company/hostinger-reviews/hostinger-india-pricing/)
 - Aadhaar: [Cashfree, Aadhaar check (OTP route stopped, use DigiLocker)](https://www.cashfree.com/docs/help/secure-id/aadhaar-verification), [Setu, Aadhaar check paused](https://setu.co/data/kyc/aadhaar/), [MessageCentral e-KYC prices and guide](https://www.messagecentral.com/en-in/product/ekyc-now/ekyc-india-guide)
 - Not yet checked on vendor pages: WhatsApp and SMS prices, Expo plans, Google Cloud Vision prices, AWS Mumbai costs, Google Play company-account rules. Check before spending.
+
+## Mobile implementation started (December 2026)
+
+The first foundation lives in `mobile/`, with shared code in `packages/shared` and compatibility exports for the website. Current priority is the rider app only; staff UI is on hold. The rider release includes secure rider sign-in, Home, My Vehicle, Service, Payments, Profile, service/RSA request forms and native PDF receipt sharing using the existing backend. Both web colour schemes are retained. Android and iOS share source; device testing and store releases are separate gates. See `mobile/README.md` for scope, local setup and the existing workspace API pagination limitation.

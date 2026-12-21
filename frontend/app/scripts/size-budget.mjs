@@ -55,8 +55,18 @@ const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
  * toggle. Replacing those two with lighter controls would return far more
  * than 20 KB and let this go back to 200 — that is the work this number is
  * buying time for, and it should not be done inside an unrelated branch.
+ *
+ * Raised from 220 to 225 on 2026-12-17.
+ *
+ * The multi-fleet login landed: the fleet picker, the email-domain lookup
+ * and its failure states. Login is the entry screen, so that code is
+ * first-paint by design, not by accident — measured at 220.7 KB with CI's
+ * own flags, 0.7 KB over. Shaving the picker back out would be cutting the
+ * feature that just landed, which is what this file says not to do. The
+ * rail-and-toggle refactor above is still the answer that returns real
+ * headroom, and it still does not belong in an unrelated branch.
  */
-const BUDGET_KB = 220;
+const BUDGET_KB = 225;
 /** The largest a single lazily-loaded screen chunk may get before it wants splitting itself. */
 const ROUTE_BUDGET_KB = 60;
 

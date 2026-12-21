@@ -10,6 +10,10 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import TextField from '@mui/material/TextField';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
+import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import { getScanCapabilities, scanAadhaarFile } from '../../../lib/api/scans';
@@ -61,6 +65,7 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState('');
+  const [revealPassword, setRevealPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [keepCopy, setKeepCopy] = useState(false);
@@ -73,6 +78,7 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
     setPhase({ kind: 'pick' });
     setFile(null);
     setPassword('');
+    setRevealPassword(false);
     setError(null);
   };
 
@@ -93,6 +99,7 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
       const code = e instanceof ApiError ? e.details?.code : undefined;
       if (e instanceof ApiError && (code === PDF_PASSWORD_REQUIRED || code === PDF_PASSWORD_WRONG)) {
         setPassword('');
+        setRevealPassword(false);
         setPhase({ kind: 'password', message: e.message, wrong: code === PDF_PASSWORD_WRONG });
         setTimeout(() => passwordRef.current?.focus(), 0);
         return;
@@ -220,13 +227,20 @@ export default function ScanAadhaarDialog({ open, onClose, onApply }: Props) {
           >
             <TextField
               label="PDF password"
-              type="password"
+              type={revealPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               inputRef={passwordRef}
               error={phase.wrong}
               helperText={phase.message}
               autoComplete="off"
+              slotProps={{ input: { endAdornment: <InputAdornment position="end">
+                <IconButton type="button" size="small" aria-label={revealPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={revealPassword} onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => setRevealPassword((value) => !value)}>
+                  {revealPassword ? <VisibilityOffOutlined fontSize="small" /> : <VisibilityOutlined fontSize="small" />}
+                </IconButton>
+              </InputAdornment> } }}
             />
           </Box>
         )}

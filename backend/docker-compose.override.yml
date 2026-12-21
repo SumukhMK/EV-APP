@@ -1,0 +1,8 @@
+# Local-only override: the container image runs without the `local` Spring
+# profile, so app.bootstrap.seed-fleet stays false and DevFleetSeeder never
+# runs — the riders table comes up empty and no RIDER login exists. This turns
+# the fleet seed on for this machine. Not for CI or any deployed environment.
+services:
+  api:
+    environment:
+      SPRING_APPLICATION_JSON: '{"app":{"bootstrap":{"seed-fleet":true}}}'

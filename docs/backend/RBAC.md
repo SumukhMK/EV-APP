@@ -100,7 +100,7 @@ Go-live rule: the frontend hides sections, **gates routes** and hides CTAs per r
 
 Rider sign-in takes email and password. Staff enter their email and password. The Staff tab calls POST /api/v1/auth/mobilities to verify those credentials and display the attached active G1 Mobility tenant. Clicking Sign in submits that tenant ID and the credentials to the login endpoint, which issues tokens with the stored role.
 
-A rider can download a PDF for their own payment using `POST /api/v1/rider/me/payments/{paymentId}/receipt`. The first successful generation records issuance. A repeat download preserves the first timestamp. Reversed payments, reversal entries and payments without a receipt number return 409. Another rider's payment returns 404.
+A rider can download a PDF for their own payment using `POST /api/v1/rider/me/payments/{paymentId}/receipt`. The first successful rider receipt request records issuance; payment-time PDF generation does not. A repeat download preserves the first timestamp. Reversed payments, reversal entries and payments without a receipt number return 409. Another rider's payment returns 404.
 
 ### Admin (SA, FA only)
 
@@ -143,3 +143,7 @@ Four sources disagreed; all ruled per the recommendations below and implemented.
 Fixed since: frontend route guards (`RequireRole`) close the go-live gap above.
 
 Fixed as part of this work: `roles.ts canCloseServiceJob` now matches the approved service design (conflict #2); backend transitions gate now includes FS fleet moves + SM workshop moves via `VehicleTransitionPolicy` (conflict #3); vehicle create/import gates include FLEET_STAFF (conflict #1).
+
+## Mobile foundation coverage
+
+The current mobile release accepts RIDER accounts only. Home, My Vehicle, Service, Payments, Profile and support-request routes are protected together; the retained staff route group is excluded. Workspace reads, support requests and PDF receipts use `/rider/me` and never accept a rider or tenant ID from the screen. Staff sessions restored from the earlier build are revoked on this device. The unchanged backend enforces role, tenant and receipt ownership. Query data and private receipt cache are cleared on session teardown.

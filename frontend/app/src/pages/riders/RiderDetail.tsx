@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
@@ -19,7 +20,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { getAadhaarCopyUrl } from '../../lib/api/scans';
 import { ApiError } from '../../lib/api/client';
-import { RiderLoginSetup } from './_components/RiderLoginSetup';
+import { RiderLoginAccess } from './_components/RiderLoginSetup';
 import { decideKyc, getRider } from '../../lib/api/riders';
 import { getRiderAccount } from '../../lib/api/payments';
 import { canCollectPayments } from '../../lib/roles';
@@ -218,7 +219,10 @@ export function RiderDetail() {
         }}
       >
         <Panel label="Profile" action={(user.roleKey === 'SUPER_ADMIN' || user.roleKey === 'FLEET_ADMIN') && (
-          r.hasLoginAccount ? <StateChip label="Rider login enabled" tone="good" /> : <RiderLoginSetup rider={r} />
+          <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+            {r.hasLoginAccount && <StateChip label="Rider login enabled" tone="good" />}
+            <RiderLoginAccess rider={r} />
+          </Stack>
         )}>
           <DefinitionList
             columns={2}

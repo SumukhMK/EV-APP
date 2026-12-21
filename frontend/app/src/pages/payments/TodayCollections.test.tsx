@@ -11,7 +11,12 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 
 vi.mock('@mui/material/useMediaQuery', () => ({ default: vi.fn(() => false) }));
 
-vi.mock('../../lib/api/payments', () => ({ getPaymentsReceived: vi.fn() }));
+vi.mock('../../lib/api/payments', () => ({
+  getPaymentsReceived: vi.fn(),
+  getPayment: vi.fn(),
+  downloadReceiptPdf: vi.fn(),
+  markReceiptIssued: vi.fn(),
+}));
 const received = vi.mocked(getPaymentsReceived);
 
 function empty(from: string, to: string): Received {
@@ -47,7 +52,7 @@ describe('Payments received', () => {
         id: `p${i}`, receiptNo: `RCPT-${i}`, riderId: `R${i}`, riderName: `Test rider ${i}`,
         vehicleId: null, amount: 10_000, method: 'CASH' as const, reference: null,
         at: '2026-11-03T06:30:00Z', by: 'Admin', owedBefore: 20_000, owedAfter: 10_000,
-        reversesId: null, reason: null, reversed: false,
+        reversesId: null, reason: null, reversed: false, receiptIssuedAt: null,
       })),
     }));
     // Start on an explicit multi-day range: on Mondays, "This week" and
@@ -86,6 +91,7 @@ describe('Payments received', () => {
         id: 'p1', receiptNo: 'RCPT-2026-000001', riderId: 'R07', riderName: 'Harish Babu', vehicleId: null,
         amount: 150_000, method: 'CASH', reference: null, at: '2026-11-03T06:30:00Z', by: 'Meenakshi Iyer',
         owedBefore: 200_000, owedAfter: 50_000, reversesId: null, reason: null, reversed: false,
+        receiptIssuedAt: null,
       }],
     });
     show('/payments/today?from=2026-11-01&to=2026-11-07');

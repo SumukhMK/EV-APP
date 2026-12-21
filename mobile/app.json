@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "FleeTech Rider",
+    "slug": "ev-app",
+    "scheme": "fleetech",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow FleeTech Rider to fill your service request with your current location.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "motionUsagePermission": false,
+          "isAndroidMotionActivityEnabled": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      "expo-asset"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.fleetech.rider",
+      "predictiveBackGestureEnabled": true
+    },
+    "experiments": {
+      "typedRoutes": true
+    },
+    "owner": "sumukhmks-team",
+    "extra": {
+      "eas": {
+        "projectId": "841e5e4b-605d-4552-8d4a-631247316afd"
+      }
+    }
+  }
+}

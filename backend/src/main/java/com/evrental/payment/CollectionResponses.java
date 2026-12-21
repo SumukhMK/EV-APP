@@ -32,7 +32,9 @@ public final class CollectionResponses {
     /** One payment or reversal — also the receipt. */
     public record Payment(UUID id, String receiptNo, String riderId, String riderName, String vehicleId,
                           long amount, PaymentMethod method, String reference, Instant at, String by,
-                          Long owedBefore, Long owedAfter, UUID reversesId, String reason, boolean reversed) {}
+                          Long owedBefore, Long owedAfter, UUID reversesId, String reason, boolean reversed,
+                          /** When the receipt was first issued; null until then. */
+                          Instant receiptIssuedAt) {}
 
     /** A rider's whole account: header figures and every line, newest first. */
     public record Account(String riderId, String riderName, String phone, String vehicleId, boolean active,

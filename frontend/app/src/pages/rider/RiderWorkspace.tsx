@@ -36,12 +36,12 @@ import { ReceiptDownload } from './ReceiptDownload';
 import { getWorkspace, submitTicket, type RiderWorkspaceData, type TicketRequest } from '../../lib/api/riderWorkspace';
 import { formatDate, formatDateTime, rupeesWithSymbol as money } from '../../lib/format';
 import { useSession } from '../../app/sessionContext';
+import { readableRiderState as readable } from '../../../../../packages/shared/src/riderPresentation';
 
 const titles: Record<string, string> = {
   home: 'Home', vehicle: 'My Vehicle', service: 'Service', payments: 'Payments', profile: 'Profile',
 };
 const grid = { display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, gap: 4 };
-const readable = (value: string) => value.toLowerCase().replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 
 function VehiclePreview() {
   return <Panel label="My vehicle · sample" action={<StateChip label="Active" tone="good" />}>
@@ -106,10 +106,12 @@ function QuickActions({ canRequest, open }: { canRequest: boolean; open: (type: 
 }
 
 function RentSummary({ data }: { data: RiderWorkspaceData }) {
-  return <Panel label="Weekly rent" action={data.balance <= 0 && <StateChip label="Paid" tone="good" />}>
-    <Typography variant="h4">{money(data.rider.planAmount)}</Typography>
+  // Same order as the rider app: what is owed now first, then the weekly plan.
+  return <Panel label="Rider dues" action={data.balance <= 0 && <StateChip label="Paid" tone="good" />}>
+    <Typography variant="caption" color="text.secondary">{data.balance < 0 ? 'Credit' : 'Current due'}</Typography>
+    <Typography variant="h4">{money(Math.abs(data.balance))}</Typography>
     <DefinitionList items={[
-      { label: data.balance < 0 ? 'Credit' : 'Current due', value: money(Math.abs(data.balance)) },
+      { label: 'Weekly dues', value: money(data.rider.planAmount) },
       { label: 'Next billing date', value: data.nextDue ? formatDate(data.nextDue) : 'No scheduled date' },
     ]} />
   </Panel>;

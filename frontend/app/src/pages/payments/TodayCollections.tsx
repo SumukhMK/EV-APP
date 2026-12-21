@@ -17,6 +17,7 @@ import { SimpleTable } from '../../components/SimpleTable';
 import { TableFooter } from '../../components/TableFooter';
 import { DateRangeFields } from '../../components/form/DateRangeFields';
 import { getPaymentsReceived } from '../../lib/api/payments';
+import { ReceiptDialog } from './ReceiptDialog';
 import { isoDay, presets, rangeError, thisWeek } from '../../lib/dateRange';
 import { PAYMENT_METHOD_LABEL } from '../../lib/labels';
 import { rupeesWithSymbol } from '../../lib/format';
@@ -43,6 +44,7 @@ export function TodayCollections() {
   const today = isoDay(new Date());
   const week = thisWeek(today);
   const [params, setParams] = useSearchParams();
+  const [receiptId, setReceiptId] = useState<string | null>(null);
 
   const custom = params.has('from') || params.has('to');
   const from = custom ? params.get('from') ?? '' : week.from;
@@ -194,6 +196,20 @@ export function TodayCollections() {
                     {when(p)} · {p.reversesId ? 'Reversal' : PAYMENT_METHOD_LABEL[p.method]} · {p.by ?? '—'}
                     {p.reason ? ` · ${p.reason}` : ''}
                   </Typography>
+                  {!p.reversesId && p.receiptNo && (
+                    <Button
+                      color="inherit"
+                      size="small"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setReceiptId(p.id);
+                      }}
+                      sx={{ minHeight: 32, px: 0, mt: 0.5, justifyContent: 'flex-start' }}
+                    >
+                      Receipt
+                    </Button>
+                  )}
                 </Box>
                 <Box sx={{ textAlign: 'right', flex: 'none' }}>
                   <Mono sx={{ fontSize: 14, color: p.amount < 0 ? tones.bad.fg : tones.good.fg }}>{money(p.amount)}</Mono>
@@ -240,6 +256,26 @@ export function TodayCollections() {
                 width: 150,
                 render: (p) => <Typography sx={{ fontSize: 12, color: p.reversesId ? tones.bad.fg : neutral[500] }}>{p.reason ?? p.receiptNo ?? ''}</Typography>,
               },
+              {
+                key: 'receipt',
+                header: '',
+                align: 'right',
+                width: 110,
+                render: (p) =>
+                  p.reversesId || !p.receiptNo ? null : (
+                    <Button
+                      color="inherit"
+                      size="small"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setReceiptId(p.id);
+                      }}
+                      sx={{ minHeight: 36 }}
+                    >
+                      Receipt
+                    </Button>
+                  ),
+              },
             ]}
           />
         )}
@@ -248,6 +284,8 @@ export function TodayCollections() {
             onPageChange={(next) => setPagination({ range: rangeKey, page: next })} noun="payments" />
         )}
       </Panel>
+
+      <ReceiptDialog paymentId={receiptId} onClose={() => setReceiptId(null)} />
     </>
   );
 }

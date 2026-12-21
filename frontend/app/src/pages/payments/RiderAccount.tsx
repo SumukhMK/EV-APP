@@ -32,6 +32,7 @@ import { useSession } from '../../app/sessionContext';
 import { canCollectPayments } from '../../lib/roles';
 import type { AccountLine, AccountLineKind, RiderAccount as Account } from '../../types';
 import { CollectButton, CollectDialog, type CollectTarget } from './CollectDialog';
+import { ReceiptDialog } from './ReceiptDialog';
 import { canCollectFrom, owesText, dayRange, money } from './money';
 import { MandatoryLabel } from '../../components/form/MandatoryLabel';
 
@@ -93,6 +94,7 @@ export function RiderAccount() {
   const [show, setShow] = useState<Show>('all');
   const [collect, setCollect] = useState<CollectTarget | null>(null);
   const [reversing, setReversing] = useState<AccountLine | null>(null);
+  const [receiptId, setReceiptId] = useState<string | null>(null);
 
   const account = useQuery({ queryKey: ['payments', 'account', riderId], queryFn: () => getRiderAccount(riderId) });
   const a = account.data;
@@ -124,6 +126,16 @@ export function RiderAccount() {
     l.paymentId ? (
       <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' }}>
         {l.reversed && <StateChip label="Reversed" tone="bad" />}
+        {l.kind === 'PAYMENT' && l.receiptNo && (
+          <Link
+            component="button"
+            type="button"
+            onClick={(e: React.MouseEvent) => { e.stopPropagation(); setReceiptId(l.paymentId!); }}
+            sx={{ fontSize: 13 }}
+          >
+            Receipt
+          </Link>
+        )}
         {l.canReverse ? (
           <Link component="button" type="button" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setReversing(l); }} sx={{ fontSize: 13, color: tones.warn.fg }}>
             Reverse
@@ -287,6 +299,7 @@ export function RiderAccount() {
 
       <CollectDialog target={collect} onClose={() => setCollect(null)} />
       <ReverseDialog line={reversing} account={a} onClose={() => setReversing(null)} />
+      <ReceiptDialog paymentId={receiptId} onClose={() => setReceiptId(null)} />
     </>
   );
 }
