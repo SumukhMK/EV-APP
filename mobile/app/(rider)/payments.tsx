@@ -1,3 +1,4 @@
+import { useRiderBack } from '../../src/navigation/androidBack';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -85,6 +86,7 @@ export function PaymentHistoryCard({ payment }: { payment: RiderWorkspaceData['p
 export default function Payments() {
   const [page, setPage] = useState(0);
   const { colors } = useAppTheme();
+  useRiderBack('/(rider)/payments', page > 0 ? () => setPage(page - 1) : undefined);
   return <RiderPage title="Payments">{data => {
     const current = Math.min(page, Math.max(0, Math.ceil(data.payments.length / 6) - 1));
     const payments = paginate(data.payments, current, 6);

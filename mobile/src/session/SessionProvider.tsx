@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AuthUser } from '@fleetech/shared/api/auth';
 import { ApiError } from '@fleetech/shared/api/client';
 import { failureMessage } from '@fleetech/shared/api/failure';
 import { hasRiderAccess, mobileLoginAccount } from './access';
 import { awayMessage } from './awayLimit';
-import { clearReceiptCache } from '../rider/receipts';
+import { requestForegroundPermissionsAsync, getForegroundPermissionsAsync } from 'expo-location';
+import { clearReceiptCache, prepareReceiptFolder, setReceiptOwner } from '../rider/receipts';
 import { clearPrivateSession } from '../rider/receiptLifecycle';
 import { auth, away, client, tokens } from '../api';
 import { configurationError } from '../config';
@@ -78,6 +79,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         return;
       }
       stampSeen();
+      setReceiptOwner(restored.id);
       commitUser(restored);
     } catch (cause) {
       if (current === attempt.current) {
@@ -142,7 +144,22 @@ export function SessionProvider({ children }: PropsWithChildren) {
       throw new Error('Sign in with your rider account.');
     }
     stampSeen();
+    setReceiptOwner(value.id);
     commitUser(value);
+    if (Platform.OS === 'android') {
+      try {
+        const permission = await getForegroundPermissionsAsync();
+        if (permission.status === 'undetermined') await requestForegroundPermissionsAsync();
+      } catch {
+        if (current === attempt.current) Alert.alert('Location unavailable', 'You can enter a service address manually.');
+      }
+      if (current !== attempt.current) return;
+      try {
+        await prepareReceiptFolder();
+      } catch {
+        if (current === attempt.current) Alert.alert('Receipt folder unavailable', 'Choose a folder when downloading your next receipt.');
+      }
+    }
   }
   async function signOut() {
     attempt.current++;

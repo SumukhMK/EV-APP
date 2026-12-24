@@ -15,8 +15,11 @@ function setup(options: { switchDuringRead?: boolean;
   let version = 1;
   const calls: string[] = [];
   const files: string[] = [];
+  const folders = new Map<string, string>();
   class Directory {
-    exists = false;
+    uri: string;
+    constructor(uri = 'content://receipts') { this.uri = uri; }
+    get exists() { return this.uri.startsWith('content:'); }
     static async pickDirectoryAsync() {
       calls.push('pick');
       if (options.cancelCode) throw Object.assign(new Error('Picker closed'), { code: options.cancelCode });
@@ -46,6 +49,12 @@ function setup(options: { switchDuringRead?: boolean;
 
   }
   const hosts: Record<string, unknown> = {
+    'react-native': { Platform: { OS: 'android' } },
+    'expo-secure-store': {
+      getItemAsync: async (key: string) => folders.get(key),
+      setItemAsync: async (key: string, uri: string) => folders.set(key, uri),
+      deleteItemAsync: async (key: string) => folders.delete(key),
+    },
     'expo-file-system': { Directory, File, Paths: { cache: '/private' } },
     '../api': { tokens: { currentSessionVersion: () => version }, riderWorkspace: {
       downloadRiderReceipt: async (id: string) => {
@@ -57,13 +66,30 @@ function setup(options: { switchDuringRead?: boolean;
     './receiptCache': { createReceiptCache },
     './receiptLifecycle': { shareForCurrentSession }, './receiptErrors': { receiptOperation, ReceiptOperationError },
   };
-  const exports = {} as { getReceiptFile(id: string): Promise<{ exists: boolean }>; downloadReceipt(id: string, receipt: string): Promise<string | null>; clearReceiptCache(): void };
+  const exports = {} as { setReceiptOwner(id: string): void; prepareReceiptFolder(): Promise<void>; getReceiptFile(id: string): Promise<{ exists: boolean }>; downloadReceipt(id: string, receipt: string): Promise<string | null>; clearReceiptCache(): void };
   runInNewContext(compiled, { exports, Uint8Array, require: (name: string) => {
     if (!(name in hosts)) throw new Error(`Unexpected receipt dependency ${name}`);
     return hosts[name];
   } });
   return { ...exports, calls, files };
 }
+
+test('a folder granted at login survives relaunch and is scoped to the rider', async () => {
+  const runtime = setup();
+  runtime.setReceiptOwner('first');
+  await runtime.prepareReceiptFolder();
+  assert.deepEqual(runtime.calls, ['pick']);
+  await runtime.downloadReceipt('p1', 'RCPT-01');
+  runtime.clearReceiptCache();
+  runtime.setReceiptOwner('first');
+  await runtime.prepareReceiptFolder();
+  await runtime.downloadReceipt('p2', 'RCPT-02');
+  assert.equal(runtime.calls.filter(call => call === 'pick').length, 1);
+  runtime.clearReceiptCache();
+  runtime.setReceiptOwner('second');
+  await runtime.prepareReceiptFolder();
+  assert.equal(runtime.calls.filter(call => call === 'pick').length, 2);
+});
 
 test('preview returns the authenticated private PDF without opening an external viewer', async () => {
   const runtime = setup();

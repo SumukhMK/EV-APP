@@ -60,6 +60,16 @@ describe('Login', () => {
     expect(password).toHaveValue('');
   });
 
+  it('lists active fleets before email entry and keeps the selection while typing', async () => {
+    renderLogin(vi.fn());
+    await userEvent.click(screen.getByRole('tab', { name: 'Staff' }));
+    const picker = screen.getByRole('combobox', { name: /mobility/i });
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole('option', { name: 'G1 Mobility Rentals' }));
+    await userEvent.type(screen.getByLabelText(/email/i), 'staff@other.example');
+    expect(picker).toHaveTextContent('G1 Mobility Rentals');
+  });
+
   it('selects only the verified staff mobility and waits for Sign in', async () => {
     const signIn = vi.fn().mockResolvedValue(undefined);
     renderLogin(signIn);

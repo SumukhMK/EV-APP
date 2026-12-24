@@ -1,6 +1,6 @@
+import { useRiderBack } from '../../src/navigation/androidBack';
 import { useState } from 'react';
 import { Alert } from 'react-native';
-import { router } from 'expo-router';
 import { paginate } from '@fleetech/shared/api/client';
 import { KYC_STATUS_LABEL, KYC_STATUS_TONE, RIDER_STATUS_LABEL, RIDER_STATUS_TONE } from '@fleetech/shared/labels';
 import { formatDate, rupeesWithSymbol } from '@fleetech/shared/format';
@@ -11,6 +11,7 @@ import { Badge, InfoRows, PageButtons, RiderPage, RiderPanel } from '../../src/r
 export default function Profile() {
   const { signOut, error } = useSession();
   const [page, setPage] = useState(0);
+  const openPage = useRiderBack('/(rider)/profile', page > 0 ? () => setPage(page - 1) : undefined);
   return <RiderPage title="Profile">{data => {
     const rider = data.rider;
     const current = Math.min(page, Math.max(0, Math.ceil(rider.assignments.length / 6) - 1));
@@ -31,9 +32,9 @@ export default function Profile() {
         {assignments.totalElements > 0 && <PageButtons page={current} totalPages={assignments.totalPages} onPage={setPage} />}
       </RiderPanel>
       <RiderPanel title="Help and support"><Button
-        onPress={() => router.push('/(rider)/service')}>Service and roadside assistance</Button>
+        onPress={() => openPage('/(rider)/service')}>Service and roadside assistance</Button>
         <Button
-          onPress={() => router.push('/(rider)/payments')}>Payment history</Button></RiderPanel>
+          onPress={() => openPage('/(rider)/payments')}>Payment history</Button></RiderPanel>
       {error && <Label accessibilityRole="alert">{error}</Label>}
       <Button destructive onPress={() => Alert.alert('Sign out?', 'Your saved login and cached receipts will be cleared from this device.', [
         { text: 'Stay signed in', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },

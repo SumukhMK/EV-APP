@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { Directory, File, Paths } from 'expo-file-system';
 import { riderWorkspace, tokens } from '../api';
 import { shareForCurrentSession } from './receiptLifecycle';
@@ -34,13 +36,37 @@ export async function getReceiptFile(paymentId: string): Promise<File> {
   return cache.get(paymentId);
 }
 let downloadDirectory: Directory | null = null;
+let folderKey: string | null = null;
+
+export function setReceiptOwner(userId: string) {
+  folderKey = Platform.OS === 'android' ? 'fleetech.receipts.' + userId : null;
+}
+
+export async function prepareReceiptFolder() {
+  if (folderKey) await selectDownloadDirectory();
+}
+
 let directorySelection: Promise<Directory | null> | null = null;
 
 async function selectDownloadDirectory(): Promise<Directory | null> {
-  if (downloadDirectory) return downloadDirectory;
+  if (downloadDirectory?.exists) return downloadDirectory;
   if (directorySelection) return directorySelection;
   const version = tokens.currentSessionVersion();
   const selection = (async () => {
+    const key = folderKey;
+    if (key) {
+      const uri = await SecureStore.getItemAsync(key);
+      if (tokens.currentSessionVersion() !== version) throw new Error('Your session changed. Select the receipt again.');
+      if (uri) {
+        const previous = new Directory(uri);
+        if (previous.exists) {
+          downloadDirectory = previous;
+          return previous;
+        }
+        await SecureStore.deleteItemAsync(key);
+      }
+    }
+    if (tokens.currentSessionVersion() !== version) throw new Error('Your session changed. Select the receipt again.');
     let directory: Directory;
     try { directory = await Directory.pickDirectoryAsync(); }
     catch (cause) {
@@ -48,6 +74,8 @@ async function selectDownloadDirectory(): Promise<Directory | null> {
       if (code === 'ERR_PICKER_CANCELLED' || code === 'ERR_FILE_PICKING_CANCELLED') return null;
       throw cause;
     }
+    if (tokens.currentSessionVersion() !== version) throw new Error('Your session changed. Select the receipt again.');
+    if (key) await SecureStore.setItemAsync(key, directory.uri);
     if (tokens.currentSessionVersion() !== version) throw new Error('Your session changed. Select the receipt again.');
     downloadDirectory = directory;
     return directory;
@@ -58,6 +86,7 @@ async function selectDownloadDirectory(): Promise<Directory | null> {
 }
 export function clearReceiptCache() {
   cache.clear();
+  folderKey = null;
   downloadDirectory = null;
   directorySelection = null;
   const directory = receiptDirectory();

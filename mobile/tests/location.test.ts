@@ -4,13 +4,23 @@ import { canApplyLocation, currentLocation, LocationFailure, type LocationPort }
 import { riderRequestSchema } from '../../packages/shared/src/schemas/riderRequest.ts';
 
 const port = (): LocationPort => ({ requestPermission: async () => ({ granted: true, canAskAgain: true }),
+  reverseGeocode: async () => [{ formattedAddress: '12 Main Road, Bengaluru, Karnataka 560001' }],
   servicesEnabled: async () => true, position: async () => ({ latitude: 12.9716, longitude: 77.5946, accuracy: 9.1 }) });
-test('one foreground GPS fix fills editable coordinates within the server location field limit', async () => {
+test('one foreground GPS fix fills an editable address within the server location field limit', async () => {
   const point = await currentLocation(port());
-  assert.equal(point.text, '12.971600, 77.594600');
+  assert.equal(point.text, '12 Main Road, Bengaluru, Karnataka 560001');
   assert.equal(point.accuracy, 10);
   assert.ok(point.text.length <= 100);
   assert.equal(riderRequestSchema.parse({ type: 'RSA', damage: 'NONE', issue: 'Flat tyre', location: point.text }).location, point.text);
+});
+test('formats street fields, respects the address limit and rejects empty geocoding results', async () => {
+  const result = await currentLocation({ ...port(), reverseGeocode: async () => [
+    { streetNumber: '42', street: 'East Road', city: 'Bengaluru', region: 'Karnataka' },
+  ] });
+  assert.equal(result.text, '42 East Road, Bengaluru, Karnataka');
+  const long = await currentLocation({ ...port(), reverseGeocode: async () => [{ formattedAddress: 'East Road, '.repeat(15) }] });
+  assert.ok(long.text.length <= 100);
+  await assert.rejects(currentLocation({ ...port(), reverseGeocode: async () => [] }), /No address/);
 });
 test('denied and permanently blocked permissions never read coordinates', async () => {
   for (const canAskAgain of [true, false]) {
