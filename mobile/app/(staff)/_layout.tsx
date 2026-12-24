@@ -9,7 +9,7 @@ export default function StaffLayout() {
   const { colors } = useAppTheme();
   if (restoring) return <Loading />;
   if (!user) return <Redirect href="/" />;
-  return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.base.accent,
+  return <Tabs backBehavior="history" screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.base.accent,
     tabBarInactiveTintColor: colors.neutral[400], sceneStyle: { backgroundColor: colors.base.bg },
     tabBarStyle: { backgroundColor: colors.base.surface, borderTopColor: colors.base.divider } }}>
     <Tabs.Screen name="index" options={{ title: 'Dashboard', tabBarIcon: props => <MaterialCommunityIcons name="view-dashboard-outline" size={props.size} color={props.focused ? colors.base.accent : colors.neutral[400]} /> }} />

@@ -30,7 +30,8 @@
     },
     "android": {
       "package": "com.fleetech.rider",
-      "predictiveBackGestureEnabled": true
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 2
     },
     "experiments": {
       "typedRoutes": true

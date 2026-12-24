@@ -1,3 +1,4 @@
+import { useRiderBack } from '../../src/navigation/androidBack';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { paginate } from '@fleetech/shared/api/client';
@@ -11,6 +12,7 @@ export default function Service() {
   const outline = useButtonOutline();
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState<string | null>(null);
+  useRiderBack('/(rider)/service', expanded ? () => setExpanded(null) : page > 0 ? () => setPage(page - 1) : undefined);
   return <RiderPage title="Service">{data => {
     const current = Math.min(page, Math.max(0, Math.ceil(data.tickets.length / 6) - 1));
     const tickets = paginate(data.tickets, current, 6);
@@ -28,7 +30,7 @@ export default function Service() {
             {readableRiderState(event.stage)} · {formatDateTime(event.at)}</Label>)}
         </>}
       </View>) : <Label>You have no service tickets.</Label>}
-      {tickets.totalElements > 0 && <PageButtons page={current} totalPages={tickets.totalPages} onPage={setPage} />}
+      {tickets.totalElements > 0 && <PageButtons page={current} totalPages={tickets.totalPages} onPage={next => { setExpanded(null); setPage(next); }} />}
     </RiderPanel></>;
   }}</RiderPage>;
 }

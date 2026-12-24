@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import Alert from '@mui/material/Alert';
@@ -47,7 +48,20 @@ export function Login() {
   const [accountType, setAccountType] = useState<LoginAccount['accountType']>('RIDER');
   const [mobility, setMobility] = useState<Mobility | null>(null);
   const [fleetLocked, setFleetLocked] = useState(false);
-  const [fleetOptions, setFleetOptions] = useState<Mobility[]>([]);
+  const fleets = useQuery({
+    queryKey: ['login-mobilities'],
+    enabled: accountType === 'STAFF',
+    retry: false,
+    queryFn: async () => {
+      const options: Mobility[] = [];
+      for (let page = 0; ; page++) {
+        const result = await listMobilities(page);
+        options.push(...result.content);
+        if (result.last) return options;
+      }
+    },
+  });
+  const fleetOptions = fleets.data ?? [];
   const [fleetShake, setFleetShake] = useState(false);
   const lookup = useRef<Promise<Mobility> | null>(null);
   const domainLookup = useRef<Promise<Mobility | null> | null>(null);
@@ -63,10 +77,10 @@ export function Login() {
   const revealTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(revealTimer.current), []);
 
-  function clearMobility() {
+  function clearMobility(keepSelection = false) {
+    if (!keepSelection || fleetLocked || lookup.current) setMobility(null);
     lookup.current = null;
     domainLookup.current = null;
-    setMobility(null);
     setFleetLocked(false);
     setError(null);
   }
@@ -102,12 +116,6 @@ export function Login() {
           setFleetLocked(true);
         } else {
           setFleetLocked(false);
-          void listMobilities().then(page => {
-            setFleetOptions(prev => (prev.length ? prev : page.content));
-          }, () => {
-            // The list is a fallback; a failed fetch just leaves the picker
-            // empty until the next keystroke retries the domain lookup.
-          });
         }
       }, () => {
         if (domainLookup.current === result) domainLookup.current = null;
@@ -239,7 +247,7 @@ export function Login() {
                   ? 'Matched from your email domain.'
                   : mobility
                     ? undefined
-                    : 'Pick your fleet — it could not be matched from the email domain.'}>
+                    : 'Pick your fleet or enter your work email.'}>
                 {(fleetLocked && mobility
                   ? [mobility]
                   : fleetOptions.length
@@ -251,9 +259,14 @@ export function Login() {
                   <MenuItem key={option.id} value={option.id}>{option.name}</MenuItem>
                 ))}
                 {!(fleetLocked && mobility) && !fleetOptions.length && !mobility && (
-                  <MenuItem value="" disabled>No fleets available</MenuItem>
+                  <MenuItem value="" disabled>{fleets.isLoading ? 'Loading fleets...' : fleets.isError ? 'Could not load fleets' : 'No fleets available'}</MenuItem>
                 )}
               </TextField>
+              {fleets.isError && !mobility && (
+                <Alert severity="error" action={<Button onClick={() => void fleets.refetch()}>Retry</Button>}>
+                  Could not load fleets. Check your connection and try again.
+                </Alert>
+              )}
             </Box>
           )}
           <TextField
@@ -262,8 +275,7 @@ export function Login() {
             type="email"
             value={email}
             onChange={(e) => {
-              clearMobility();
-              setFleetOptions([]);
+              clearMobility(true);
               setEmail(e.target.value);
               if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
             }}

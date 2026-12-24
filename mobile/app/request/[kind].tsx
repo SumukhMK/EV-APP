@@ -1,3 +1,4 @@
+import { leaveRequest, useAndroidBack } from '../../src/navigation/androidBack';
 import { useRef, useState } from 'react';
 import { Alert, Animated, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,18 +20,19 @@ import { CurrentLocationButton } from '../../src/location/CurrentLocationButton'
 import { requestBlockedReason, requestKind } from '../../src/rider/serviceAvailability';
 
 export default function RequestRoute() {
+  useAndroidBack(leaveRequest);
   const { kind } = useLocalSearchParams<{ kind?: string | string[] }>();
   const type = requestKind(kind);
   const workspace = useRiderWorkspace();
   if (!type) return <SafeAreaView style={styles.page}><Heading section="Support" title="Choose a request type" />
-    <Label>Open service or roadside assistance from your rental page.</Label><Button onPress={() => router.back()}>Back</Button></SafeAreaView>;
+    <Label>Open service or roadside assistance from your rental page.</Label><Button onPress={leaveRequest}>Back</Button></SafeAreaView>;
   if (workspace.isPending) return <Loading message="Loading your vehicle…" />;
   if (workspace.error) return <Failure error={workspace.error} retry={() => void workspace.refetch()} />;
   if (!workspace.data) return null;
   const vehicle = workspace.data.rider.currentVehicleId;
   const blocked = requestBlockedReason(workspace.data);
   if (blocked || !vehicle) return <SafeAreaView style={styles.page}><Heading section="Support" title="Request unavailable" />
-    <Label>{blocked}</Label><Button onPress={() => void workspace.refetch()}>Refresh status</Button><Button onPress={() => router.back()}>Back</Button></SafeAreaView>;
+    <Label>{blocked}</Label><Button onPress={() => void workspace.refetch()}>Refresh status</Button><Button onPress={leaveRequest}>Back</Button></SafeAreaView>;
   return <RequestForm key={type} type={type} vehicle={vehicle} />;
 }
 function RequestForm({ type, vehicle }: { type: RiderRequestValues['type']; vehicle: string }) {
@@ -96,7 +98,7 @@ function RequestForm({ type, vehicle }: { type: RiderRequestValues['type']; vehi
         {save.error && <Label accessibilityRole="alert" style={{ color: colors.status.bad.fg }}>{failureMessage(save.error)}</Label>}
         {save.error && !(save.error instanceof ApiError) && <Label>Check your service tickets before trying again; the request may have reached your fleet.</Label>}
         <Button loading={save.isPending} onPress={() => void submit()}>Submit request</Button>
-        <Button onPress={() => router.back()}>Cancel</Button>
+        <Button onPress={leaveRequest}>Cancel</Button>
       </ScrollView>
     </KeyboardAvoidingView>
   </SafeAreaView>;

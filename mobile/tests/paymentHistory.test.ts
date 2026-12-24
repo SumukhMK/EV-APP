@@ -16,6 +16,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
 } }).outputText;
 const hosts: Record<string, unknown> = {
+  '../../src/navigation/androidBack': {},
   react: { useRef: (value: unknown) => ({ current: value }), useState: (value: unknown) => [value, () => {}] },
   'react-native': { View: 'View' },
   '@expo/vector-icons/MaterialCommunityIcons': { default: 'Icon' },

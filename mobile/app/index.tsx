@@ -1,3 +1,4 @@
+import { useAndroidBack } from '../src/navigation/androidBack';
 import { useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { Redirect } from 'expo-router';
@@ -17,7 +18,8 @@ import { useShakeValidation } from '../src/components/useShakeValidation';
 
 export default function Login() {
   const session = useSession();
-  const { colors, mode, toggle } = useAppTheme();
+  useAndroidBack();
+  const { colors } = useAppTheme();
   const [error, setError] = useState<string | null>(null);
   const [revealPassword, setRevealPassword] = useState(false);
   const [focused, setFocused] = useState<keyof LoginValues | null>(null);
@@ -83,9 +85,6 @@ export default function Login() {
                 <Button onPress={() => void session.signOut()}>Clear saved login</Button></View>}
             </>}
           </Panel>
-          <Button icon={mode === 'dark' ? 'white-balance-sunny' : 'moon-waning-crescent'} onPress={toggle}>
-            {mode === 'dark' ? 'Switch to Saffron Day' : 'Switch to Nocturne Night'}
-          </Button>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
