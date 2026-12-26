@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -25,6 +26,8 @@ vi.mock('../../lib/api/payments', () => ({
   downloadReceiptPdf: vi.fn(),
   markReceiptIssued: vi.fn(),
 }));
+vi.mock('../../components/renderReceiptPdf', () => ({ renderReceiptPdf: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('@mui/material/useMediaQuery', () => ({ default: vi.fn(() => false) }));
 
 const collections = vi.mocked(getCollections);
 const record = vi.mocked(recordPayment);
@@ -85,9 +88,11 @@ function payment(over: Partial<Payment>): Payment {
 }
 
 beforeEach(() => {
+  vi.mocked(useMediaQuery).mockReturnValue(false);
   collections.mockResolvedValue({ today: '2026-11-22', collectedToday: 1_000_000, paymentsToday: 1, rows: ROWS });
   record.mockReset();
   reverse.mockReset();
+  vi.mocked(markReceiptIssued).mockReset();
 });
 
 describe('Collections', () => {
@@ -122,7 +127,7 @@ describe('Collections', () => {
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
   });
 
-  it('downloads the receipt as a PDF from the receipt dialog', async () => {
+  it('previews the receipt without issuing or saving it and still downloads and issues it', async () => {
     collections.mockResolvedValue({ today: '2026-11-22', collectedToday: 100_000, paymentsToday: 1,
       rows: [row({ riderId: 'R13', riderName: 'Vikram Jadhav', owes: 0,
         lastPayment: { id: 'p1', amount: 100_000, method: 'UPI', at: '2026-11-22T11:05:31Z', by: 'Meenakshi Iyer' } })] });
@@ -140,11 +145,42 @@ describe('Collections', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Receipt' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: /^Download$/ }));
+    const preview = await within(dialog).findByRole('button', { name: /^Preview$/ });
+    const download = within(dialog).getByRole('button', { name: /^Download$/ });
+    expect(preview.nextElementSibling).toBe(download);
+    await user.click(preview);
+    const pdfDialog = await screen.findByRole('dialog', { name: /Receipt preview/ });
+    await waitFor(() => expect(downloadReceiptPdf).toHaveBeenCalledWith('p1'));
+    expect(markReceiptIssued).not.toHaveBeenCalled();
+    expect(clicks).toEqual([]);
+    await user.click(within(pdfDialog).getByRole('button', { name: 'Close' }));
+    await user.click(download);
     await waitFor(() => expect(downloadReceiptPdf).toHaveBeenCalledWith('p1'));
     await waitFor(() => expect(clicks).toEqual(['RCPT-2026-000200.pdf']));
     await waitFor(() => expect(markReceiptIssued).toHaveBeenCalledWith('p1'));
     anchor.mockRestore();
+  });
+
+  it('opens the latest receipt from phone row icons and resolves the receipt number on demand', async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    const lastPayment = { id: 'p1', amount: 100_000, method: 'UPI' as const, at: '2026-11-22T11:05:31Z', by: 'Meenakshi Iyer' };
+    collections.mockResolvedValue({ today: '2026-11-22', collectedToday: 100_000, paymentsToday: 1,
+      rows: [row({ riderName: 'Vikram Jadhav', owes: 0, lastPayment })] });
+    vi.mocked(getPayment).mockClear().mockResolvedValue(payment({ owedAfter: 0 }));
+    vi.mocked(downloadReceiptPdf).mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+    show('FLEET_ADMIN', '/payments/collections?filter=paid');
+
+    const preview = await screen.findByRole('button', { name: 'Preview receipt for Vikram Jadhav' });
+    expect(within(preview).getByTestId('VisibilityOutlinedIcon')).toBeInTheDocument();
+    const download = screen.getByRole('button', { name: 'Download receipt for Vikram Jadhav as PDF' });
+    expect(within(download).getByTestId('FileDownloadOutlinedIcon')).toBeInTheDocument();
+    expect(getPayment).not.toHaveBeenCalled();
+
+    fireEvent.click(preview);
+    expect(await screen.findByRole('dialog', { name: 'Receipt preview · RCPT-2026-000200' })).toBeVisible();
+    expect(getPayment).toHaveBeenCalledWith('p1');
+    expect(downloadReceiptPdf).toHaveBeenCalledWith('p1');
+    expect(markReceiptIssued).not.toHaveBeenCalled();
   });
   it('shows one number per rider: owes, old credit or PAID, with the full last payment', async () => {
     show();

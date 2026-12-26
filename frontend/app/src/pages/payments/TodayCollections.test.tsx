@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { getPaymentsReceived } from '../../lib/api/payments';
+import { downloadReceiptPdf, getPayment, getPaymentsReceived, markReceiptIssued } from '../../lib/api/payments';
 import { isoDay, thisWeek } from '../../lib/dateRange';
 import type { TodayCollections as Received } from '../../types';
 import { TodayCollections } from './TodayCollections';
 import useMediaQuery from '@mui/material/useMediaQuery';
 
 vi.mock('@mui/material/useMediaQuery', () => ({ default: vi.fn(() => false) }));
+vi.mock('../../components/renderReceiptPdf', () => ({ renderReceiptPdf: vi.fn().mockResolvedValue(undefined) }));
 
 vi.mock('../../lib/api/payments', () => ({
   getPaymentsReceived: vi.fn(),
@@ -99,6 +100,41 @@ describe('Payments received', () => {
     expect(received).toHaveBeenCalledWith('2026-11-01', '2026-11-07');
     expect(screen.getAllByText('₹1,500').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Reset to this week' })).toBeInTheDocument();
+  });
+
+  it('offers phone receipt icons outside the rider link and keeps receipt details available', async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    const payment: Received['payments'][number] = {
+      id: 'p1', receiptNo: 'RCPT-2026-000001', riderId: 'R07', riderName: 'Harish Babu', vehicleId: null,
+      amount: 150_000, method: 'CASH', reference: null, at: '2026-11-03T06:30:00Z', by: 'Admin',
+      owedBefore: 200_000, owedAfter: 50_000, reversesId: null, reason: null, reversed: false, receiptIssuedAt: null,
+    };
+    received.mockResolvedValue({ ...empty(week.from, week.to), count: 1, total: payment.amount, payments: [payment] });
+    vi.mocked(getPayment).mockResolvedValue(payment);
+    vi.mocked(downloadReceiptPdf).mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+    show();
+
+    const riderLink = await screen.findByRole('link', { name: /Harish Babu/ });
+    expect(riderLink).toHaveAttribute('href', '/payments/riders/R07');
+    const preview = screen.getByRole('button', { name: 'Preview receipt RCPT-2026-000001' });
+    const download = screen.getByRole('button', { name: 'Download receipt RCPT-2026-000001 as PDF' });
+    expect(within(preview).getByTestId('VisibilityOutlinedIcon')).toBeInTheDocument();
+    expect(within(download).getByTestId('FileDownloadOutlinedIcon')).toBeInTheDocument();
+    expect(preview).not.toHaveTextContent(/Preview/);
+    expect(download).not.toHaveTextContent(/Download/);
+    expect(riderLink).not.toContainElement(preview);
+    expect(riderLink).not.toContainElement(download);
+
+    fireEvent.click(preview);
+    const previewDialog = await screen.findByRole('dialog', { name: /Receipt preview/ });
+    await waitFor(() => expect(downloadReceiptPdf).toHaveBeenCalledWith(payment.id));
+    expect(markReceiptIssued).not.toHaveBeenCalled();
+    fireEvent.click(within(previewDialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Receipt preview/ })).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Receipt details RCPT-2026-000001' }));
+    await waitFor(() => expect(getPayment).toHaveBeenCalledWith(payment.id));
+    expect(await screen.findByRole('button', { name: 'Print' })).toBeVisible();
   });
 
   it('says so when a range has no payments', async () => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
+import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
@@ -17,11 +18,11 @@ import { SimpleTable } from '../../components/SimpleTable';
 import { TableFooter } from '../../components/TableFooter';
 import { DateRangeFields } from '../../components/form/DateRangeFields';
 import { getPaymentsReceived } from '../../lib/api/payments';
-import { ReceiptDialog } from './ReceiptDialog';
+import { ReceiptDialog, StaffReceiptPdfActions } from './ReceiptDialog';
 import { isoDay, presets, rangeError, thisWeek } from '../../lib/dateRange';
 import { PAYMENT_METHOD_LABEL } from '../../lib/labels';
 import { rupeesWithSymbol } from '../../lib/format';
-import { neutral, status as tones } from '../../theme/tokens';
+import { neutral, status as tones, typeSize } from '../../theme/tokens';
 import { dayRange, money } from './money';
 import type { Payment } from '../../types';
 
@@ -175,47 +176,25 @@ export function TodayCollections() {
         ) : phone ? (
           <Box sx={{ display: 'flex', flexDirection: 'column' }}>
             {pageRows.map((p) => (
-              <Box
-                key={p.id}
-                component={RouterLink}
-                to={`/payments/riders/${p.riderId}`}
-                sx={{
-                  py: 2.5,
-                  color: 'inherit',
-                  textDecoration: 'none',
-                  borderBottom: `1px solid ${neutral[900]}`,
-                  '&:last-of-type': { border: 0 },
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 2,
-                }}
-              >
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 14 }}>{p.riderName}</Typography>
-                  <Typography sx={{ fontSize: 12, color: neutral[500] }}>
+              <Stack key={p.id} spacing={2} sx={{ py: 3, borderBottom: `1px solid ${neutral[900]}`, '&:last-of-type': { border: 0 } }}>
+                <Box component={RouterLink} to={`/payments/riders/${p.riderId}`}
+                  sx={{ color: 'inherit', textDecoration: 'none', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto',
+                    columnGap: 3, rowGap: 1, alignItems: 'baseline', '&:hover .payment-rider': { textDecoration: 'underline' } }}>
+                  <Typography className="payment-rider" variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+                    {p.riderName}
+                  </Typography>
+                  <Mono sx={{ textAlign: 'right', color: p.amount < 0 ? tones.bad.fg : tones.good.fg }}>{money(p.amount)}</Mono>
+                  <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
                     {when(p)} · {p.reversesId ? 'Reversal' : PAYMENT_METHOD_LABEL[p.method]} · {p.by ?? '—'}
                     {p.reason ? ` · ${p.reason}` : ''}
                   </Typography>
-                  {!p.reversesId && p.receiptNo && (
-                    <Button
-                      color="inherit"
-                      size="small"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setReceiptId(p.id);
-                      }}
-                      sx={{ minHeight: 32, px: 0, mt: 0.5, justifyContent: 'flex-start' }}
-                    >
-                      Receipt
-                    </Button>
-                  )}
+                  <Mono sx={{ fontSize: typeSize.caption, textAlign: 'right', color: 'text.secondary' }}>{change(p)}</Mono>
                 </Box>
-                <Box sx={{ textAlign: 'right', flex: 'none' }}>
-                  <Mono sx={{ fontSize: 14, color: p.amount < 0 ? tones.bad.fg : tones.good.fg }}>{money(p.amount)}</Mono>
-                  <Mono sx={{ display: 'block', fontSize: 11.5, color: neutral[500] }}>{change(p)}</Mono>
-                </Box>
-              </Box>
+                {!p.reversesId && p.receiptNo && (
+                  <StaffReceiptPdfActions paymentId={p.id} receiptNo={p.receiptNo} reversed={p.reversed}
+                    onDetails={() => setReceiptId(p.id)} />
+                )}
+              </Stack>
             ))}
           </Box>
         ) : (

@@ -173,27 +173,35 @@ function Profile({ data }: { data: RiderWorkspaceData }) {
 
 function Payments({ data }: { data: RiderWorkspaceData }) {
   const compact = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
+  const amount = (p: RiderWorkspaceData['payments'][number]) => (
+    <Mono sx={{ color: p.kind === 'REVERSAL' || p.reversed ? undefined : 'success.main' }}>{money(p.amount)}</Mono>
+  );
   return <><RentSummary data={data} /><Panel label="Payment history">
-    {data.payments.length ? (
+    {!data.payments.length ? 'No payments recorded.' : compact ? (
+      <Stack>
+        {data.payments.map((p, i) => (
+          <Stack key={`${p.receipt ?? p.date}-${i}`} spacing={2}
+            sx={{ py: 3, borderBottom: `1px solid ${neutral[900]}`, '&:last-of-type': { border: 0 } }}>
+            <Stack direction="row" spacing={3} sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <Typography variant="body2" color="text.secondary">{formatDate(p.date)}</Typography>
+              {amount(p)}
+            </Stack>
+            <ReceiptDownload payment={p} compact />
+          </Stack>
+        ))}
+      </Stack>
+    ) : (
       <SimpleTable
         rows={data.payments}
         getRowKey={(payment, index) => `${payment.receipt ?? payment.date}-${index}`}
-        scrollable={!compact}
+        scrollable
         columns={[
-          ...(compact ? [] : [{
-            key: 'when', header: 'When', width: 120,
-            render: (p: RiderWorkspaceData['payments'][number]) => <Mono>{formatDate(p.date)}</Mono>,
-          }]),
-          { key: 'receipt', header: 'Receipt', width: 180, wrap: compact, render: (p) => <>
-            <ReceiptDownload payment={p} />
-            {compact && <Mono sx={{ display: 'block', color: 'text.secondary' }}>{formatDate(p.date)}</Mono>}
-          </> },
-          { key: 'amount', header: 'Amount', align: 'right', width: 130, render: (p) => (
-            <Mono sx={{ color: p.kind === 'REVERSAL' || p.reversed ? undefined : 'success.main' }}>{money(p.amount)}</Mono>
-          ) },
+          { key: 'when', header: 'When', width: 120, render: (p) => <Mono>{formatDate(p.date)}</Mono> },
+          { key: 'receipt', header: 'Receipt', width: 180, render: (p) => <ReceiptDownload payment={p} /> },
+          { key: 'amount', header: 'Amount', align: 'right', width: 130, render: amount },
         ]}
       />
-    ) : 'No payments recorded.'}
+    )}
   </Panel></>;
 }
 

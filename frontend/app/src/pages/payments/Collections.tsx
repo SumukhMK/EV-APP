@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
+import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
@@ -31,7 +32,7 @@ import { useSession } from '../../app/sessionContext';
 import { canCollectPayments } from '../../lib/roles';
 import type { CollectionRow } from '../../types';
 import { CollectButton, CollectDialog, type CollectTarget } from './CollectDialog';
-import { ReceiptDialog } from './ReceiptDialog';
+import { ReceiptDialog, StaffReceiptPdfActions } from './ReceiptDialog';
 import { canCollectFrom, owesTag, owesText, owesTone, whenText } from './money';
 
 type Filter = 'all' | 'owes' | 'paid';
@@ -138,7 +139,7 @@ export function Collections() {
     );
   const actions = (r: CollectionRow, full = false) => (
     <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end', flexWrap: 'wrap', width: full ? '100%' : undefined }}>
-      {filter === 'paid' && r.lastPayment && (
+      {!full && filter === 'paid' && r.lastPayment && (
         <Button color="inherit" size="small" onClick={(e) => {
           e.stopPropagation();
           setReceiptId(r.lastPayment!.id);
@@ -290,8 +291,9 @@ export function Collections() {
         ) : phone ? (
           <Box sx={{ display: 'flex', flexDirection: 'column' }}>
             {pageRows.map((r) => (
-              <Box
+              <Stack
                 key={r.riderId}
+                spacing={2}
                 sx={{ py: 3, borderBottom: `1px solid ${neutral[900]}`, '&:last-of-type': { border: 0 } }}
               >
                 <Box
@@ -307,7 +309,7 @@ export function Collections() {
                   </Box>
                   {owesCell(r)}
                 </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mt: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
                   {filter === 'owes' && isLate(r) ? (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
                       <Link href={`tel:${r.phone}`}><Mono sx={{ fontSize: 13 }}>{r.phone}</Mono></Link>
@@ -317,8 +319,11 @@ export function Collections() {
                     lastPaidCell(r)
                   )}
                 </Box>
-                <Box sx={{ mt: 2 }}>{actions(r, true)}</Box>
-              </Box>
+                {filter === 'paid' && r.lastPayment ? (
+                  <StaffReceiptPdfActions paymentId={r.lastPayment.id} riderName={r.riderName}
+                    onDetails={() => setReceiptId(r.lastPayment!.id)} />
+                ) : actions(r, true)}
+              </Stack>
             ))}
           </Box>
         ) : (

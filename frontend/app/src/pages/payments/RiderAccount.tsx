@@ -6,6 +6,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Link from '@mui/material/Link';
+import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
@@ -27,13 +28,13 @@ import { invalidatePayments } from '../../lib/invalidate';
 import { useShakeValidation, shakeStyles } from '../../hooks/useShakeValidation';
 import { DUNNING_LABEL, DUNNING_TONE, PAYMENT_METHOD_LABEL } from '../../lib/labels';
 import { formatDate, rupeesWithSymbol } from '../../lib/format';
-import { neutral, status as tones } from '../../theme/tokens';
+import { neutral, status as tones, typeSize } from '../../theme/tokens';
 import { useSession } from '../../app/sessionContext';
 import { useToast } from '../../app/toastContext';
 import { canCollectPayments } from '../../lib/roles';
 import type { AccountLine, AccountLineKind, RiderAccount as Account } from '../../types';
 import { CollectButton, CollectDialog, type CollectTarget } from './CollectDialog';
-import { ReceiptDialog } from './ReceiptDialog';
+import { ReceiptDialog, StaffReceiptPdfActions } from './ReceiptDialog';
 import { canCollectFrom, owesText, dayRange, money } from './money';
 import { MandatoryLabel } from '../../components/form/MandatoryLabel';
 
@@ -45,7 +46,7 @@ const SHOWS: Record<Show, AccountLineKind[]> = {
   charges: ['CHARGE', 'DEPOSIT', 'COMPANY'],
 };
 
-function what(l: AccountLine): { title: string; detail: string } {
+function what(l: AccountLine, showReceiptNo = true): { title: string; detail: string } {
   switch (l.kind) {
     case 'RENT':
       return {
@@ -57,7 +58,7 @@ function what(l: AccountLine): { title: string; detail: string } {
     case 'PAYMENT':
       return {
         title: `Payment · ${l.method ? PAYMENT_METHOD_LABEL[l.method] : ''}`,
-        detail: [l.receiptNo, l.reference && `ref ${l.reference}`].filter(Boolean).join(' · ') || '—',
+        detail: [showReceiptNo && l.receiptNo, l.reference && `ref ${l.reference}`].filter(Boolean).join(' · '),
       };
     case 'REVERSAL':
       return { title: `Payment reversed · ${l.method ? PAYMENT_METHOD_LABEL[l.method] : ''}`, detail: l.reason ?? '' };
@@ -129,6 +130,19 @@ export function RiderAccount() {
       lastPayment: null,
     });
 
+  const reversalAction = (l: AccountLine) => l.canReverse ? (
+    <Link component="button" type="button" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setReversing(l); }}
+      sx={{ fontSize: typeSize.h6, color: tones.warn.fg }}>
+      Reverse
+    </Link>
+  ) : l.kind === 'PAYMENT' && !l.reversed && l.reverseBlock ? (
+    <Tooltip title={l.reverseBlock}>
+      <Typography component="span" variant="caption" tabIndex={0} sx={{ color: neutral[500], cursor: 'help' }}>
+        Reverse: ask an admin
+      </Typography>
+    </Tooltip>
+  ) : null;
+
   const lineActions = (l: AccountLine) =>
     l.paymentId ? (
       <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -143,18 +157,7 @@ export function RiderAccount() {
             Receipt
           </Link>
         )}
-        {l.canReverse ? (
-          <Link component="button" type="button" onClick={(e: React.MouseEvent) => { e.stopPropagation(); setReversing(l); }} sx={{ fontSize: 13, color: tones.warn.fg }}>
-            Reverse
-          </Link>
-        ) : l.kind === 'PAYMENT' && !l.reversed && l.reverseBlock ? (
-          // Says who can, instead of a dead link: the rule is the server's (ReversalPolicy).
-          <Tooltip title={l.reverseBlock}>
-            <Typography component="span" tabIndex={0} sx={{ fontSize: 12.5, color: neutral[500], cursor: 'help' }}>
-              Reverse: ask an admin
-            </Typography>
-          </Tooltip>
-        ) : null}
+        {reversalAction(l)}
       </Box>
     ) : null;
 
@@ -276,15 +279,19 @@ export function RiderAccount() {
         ) : phone ? (
           <Box sx={{ display: 'flex', flexDirection: 'column' }}>
             {lines.map((l, i) => {
-              const w = what(l);
+              const receipt = l.kind === 'PAYMENT' && l.paymentId && l.receiptNo
+                ? { paymentId: l.paymentId, receiptNo: l.receiptNo } : null;
+              const w = what(l, !receipt);
+              const reversal = l.paymentId && reversalAction(l);
               return (
-                <Box key={`${l.kind}-${l.at}-${i}`} sx={{ py: 2.5, borderBottom: `1px solid ${neutral[900]}`, '&:last-of-type': { border: 0 } }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                <Stack key={`${l.kind}-${l.at}-${i}`} spacing={2}
+                  sx={{ py: 3, borderBottom: `1px solid ${neutral[900]}`, '&:last-of-type': { border: 0 } }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: 3 }}>
                     <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', minWidth: 0 }}>
                       <Box aria-hidden sx={{ width: 8, height: 8, mt: 0.75, borderRadius: '50%', background: DOT[l.kind], flex: 'none' }} />
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 14 }}>{w.title}</Typography>
-                        <Typography sx={{ fontSize: 12, color: neutral[500] }}>
+                        <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{w.title}</Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
                           {formatDate(l.date)}
                           {l.by ? ` · ${l.by}` : ''}{w.detail ? ` · ${w.detail}` : ''}
                         </Typography>
@@ -292,11 +299,16 @@ export function RiderAccount() {
                     </Box>
                     <Box sx={{ textAlign: 'right', flex: 'none' }}>
                       {amountCell(l)}
-                      <Mono sx={{ display: 'block', fontSize: 12, color: neutral[500] }}>bal {money(l.balance)}</Mono>
+                      <Mono sx={{ display: 'block', fontSize: typeSize.caption, color: 'text.secondary' }}>bal {money(l.balance)}</Mono>
                     </Box>
                   </Box>
-                  {l.paymentId && <Box sx={{ mt: 1 }}>{lineActions(l)}</Box>}
-                </Box>
+                  {receipt && <StaffReceiptPdfActions {...receipt} reversed={l.reversed}
+                    onDetails={() => setReceiptId(receipt.paymentId)} />}
+                  {l.paymentId && (l.reversed || reversal) && <Stack direction="row" spacing={2} sx={{ justifyContent: 'flex-end', alignItems: 'center' }}>
+                    {l.reversed && <StateChip label="Reversed" tone="bad" />}
+                    {reversal}
+                  </Stack>}
+                </Stack>
               );
             })}
           </Box>

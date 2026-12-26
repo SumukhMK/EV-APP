@@ -250,4 +250,6 @@ The profile reflects the amounts recorded at onboarding. V037 carries over recor
 
 `payment.ReceiptDocuments` stores one immutable PDF per payment in the same transaction as collection recording. V034 adds `payment_receipt_documents` with forced tenant RLS, a tenant/payment composite foreign key, PDF validation and an update-rejection trigger. Both staff and rider receipt paths read that snapshot; pre-V034 collections are materialized once on first access under a transaction advisory lock. Access and reversal checks still run before retrieval. Generating the snapshot does not mark issuance: the rider endpoint retains the first successful request timestamp.
 
+On staff and rider web, Preview sits beside Download and renders the receipt PDF in a dialog with PDF.js loaded on demand. The staff preview uses the existing PDF read. Staff download and print record issuance, and the first successful rider preview or download records issuance through the rider receipt endpoint.
+
 Mobile Preview renders the stored PDF inside a native modal using a local, bundled PDF.js renderer in WebView. It has no network sources, external navigation or viewer-app handoff. Preview and Download share a session-scoped private file and deduplicate concurrent reads. Logout clears the private files and query cache; user-exported copies remain in the selected folder.
