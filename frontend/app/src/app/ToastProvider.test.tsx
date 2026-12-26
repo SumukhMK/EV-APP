@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ArrivalNotice } from '../components/ArrivalNotice';
 import { ToastProvider } from './ToastProvider';
 import { useToast } from './toastContext';
+import { base } from '../theme/tokens';
 
 it('shows one top notification at a time and preserves its action', async () => {
   const action = vi.fn();
@@ -29,6 +30,22 @@ it('shows one top notification at a time and preserves its action', async () => 
   await user.click(screen.getByRole('button', { name: 'Reverse' }));
   expect(action).toHaveBeenCalledTimes(1);
   expect(await screen.findByText('Vehicle updated')).toBeInTheDocument();
+});
+
+it('uses the inverse surface colors for the message and its controls', async () => {
+  function Trigger() {
+    const notify = useToast();
+    return <button onClick={() => notify('Job card J09 opened', {
+      action: { label: 'Open J09', run: vi.fn() },
+    })}>Create job</button>;
+  }
+
+  render(<ToastProvider><Trigger /></ToastProvider>);
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Create job' }));
+  const status = await screen.findByRole('status');
+  expect(status).toHaveStyle({ backgroundColor: base.inverseSurface, color: base.inverseText });
+  expect(screen.getByRole('button', { name: 'Open J09' })).toHaveStyle({ color: base.inverseText });
+  expect(screen.getByRole('button', { name: 'Dismiss notification' })).toHaveStyle({ color: base.inverseText });
 });
 
 it('consumes a routed confirmation and preserves the other navigation state', async () => {

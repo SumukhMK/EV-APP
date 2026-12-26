@@ -5,6 +5,13 @@ import IconButton from '@mui/material/IconButton';
 import Portal from '@mui/material/Portal';
 import Snackbar from '@mui/material/Snackbar';
 import type { ToastOptions } from '../app/toastContext';
+import { base, mix } from '../theme/tokens';
+
+const controlStyles = {
+  color: base.inverseText,
+  '&:hover': { backgroundColor: mix(base.inverseText, 10) },
+  '&:focus-visible': { outlineColor: base.inverseText },
+};
 
 export default function Toast({ notice, onDismiss }: {
   notice: ToastOptions & { message: string };
@@ -38,12 +45,18 @@ export default function Toast({ notice, onDismiss }: {
         autoHideDuration={pending ? null : notice.duration ?? 4500}
         onClose={(_, reason) => { if (!acting.current && reason !== 'clickaway') onDismiss(); }}
         message={error || notice.message}
-        slotProps={{ content: { role: 'status' } }}
+        slotProps={{ content: {
+          role: 'status',
+          sx: { backgroundColor: base.inverseSurface, color: base.inverseText },
+        } }}
         action={<>
-          {notice.action && <Button size="small" color="inherit" disabled={pending} onClick={() => void runAction()}>
+          {notice.action && <Button size="small" color="inherit" disabled={pending}
+            sx={{ ...controlStyles, borderColor: base.inverseText, '&:hover': { ...controlStyles['&:hover'], borderColor: base.inverseText } }}
+            onClick={() => void runAction()}>
             {notice.action.label}
           </Button>}
-          <IconButton size="small" color="inherit" aria-label="Dismiss notification" disabled={pending} onClick={onDismiss}>
+          <IconButton size="small" color="inherit" aria-label="Dismiss notification" disabled={pending}
+            sx={controlStyles} onClick={onDismiss}>
             <CloseIcon fontSize="small" />
           </IconButton>
         </>}
