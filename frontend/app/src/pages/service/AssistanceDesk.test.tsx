@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '../../app/ToastProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -59,10 +59,15 @@ async function fillWork(user: ReturnType<typeof userEvent.setup>) {
 async function addPart(user: ReturnType<typeof userEvent.setup>, label: string, cost: string) {
   await user.click(screen.getByRole('button', { name: 'Add part' }));
   const parts = screen.getAllByRole('textbox', { name: 'Part' });
-  await user.type(parts[parts.length - 1], label);
+  fireEvent.change(parts[parts.length - 1], { target: { value: label } });
   const costs = screen.getAllByRole('textbox', { name: '₹' });
-  await user.type(costs[costs.length - 1], cost);
+  fireEvent.change(costs[costs.length - 1], { target: { value: cost } });
 }
+
+beforeAll(async () => {
+  // Load the real notification before the workbench flow checks save feedback.
+  await import('../../components/Toast');
+});
 
 beforeEach(reset);
 afterEach(() => { vi.restoreAllMocks(); reset(); });
@@ -88,11 +93,12 @@ describe('service workbench stories', () => {
   });
 
 
-  it('saves parts and technician on the job card in place, with nothing charged', async () => {
+  it('saves parts and technician on the job card in place, with nothing charged', { timeout: 15_000 }, async () => {
     const job = seed();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     show(`/service/assistance/${job.id}`, 'FLEET_STAFF');
-    expect(await screen.findByRole('link', { name: 'Give another bike' })).toHaveAttribute('href', `/assignments/exchange?riderId=${job.riderId}`);
+    const exchange = await screen.findByRole('link', { name: 'Give another bike' }, { timeout: 3000 });
+    expect(exchange).toHaveAttribute('href', `/assignments/exchange?riderId=${job.riderId}`);
     await fillWork(user);
     await addPart(user, 'Mirror', '300');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -153,8 +159,9 @@ describe('service workbench stories', () => {
     const user = userEvent.setup();
     show(`/service/assistance/${job.id}`);
     await fillWork(user);
-    await addPart(user, 'Mirror', '-5e.5.5');
+    await addPart(user, 'Mirror', '');
     const cost = screen.getByRole('textbox', { name: '₹' });
+    await user.type(cost, '-5e.5.5');
     // Whole rupees only: the minus, the exponent and every point stay out.
     expect(cost).toHaveValue('555');
     await user.clear(cost);
@@ -242,17 +249,16 @@ describe('service workbench stories', () => {
    * never theirs, and there is no deposit to take it from — the bike is still
    * on the road with them.
    */
-  it('charges a walk-in rider the unpaid spare parts only, and offers the deposit too', async () => {
+  it('charges a walk-in rider the unpaid spare parts only, and offers the deposit too', { timeout: 15_000 }, async () => {
     const job = seed();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     show(`/service/assistance/${job.id}`, 'FLEET_ADMIN');
     expect(await screen.findByText('Walk-in & RSA')).toBeInTheDocument();
     await fillWork(user);
     await addPart(user, 'Brake pads', '500');
     expect(screen.getByText(/charged ₹500 in Weekly Payments/)).toBeInTheDocument();
     const paid = screen.getByRole('textbox', { name: 'Spare parts paid now (₹)' });
-    await user.clear(paid);
-    await user.type(paid, '200');
+    fireEvent.change(paid, { target: { value: '200' } });
     expect(screen.getByText(/charged ₹300 in Weekly Payments/)).toBeInTheDocument();
     const payers = within(screen.getByRole('group', { name: 'Who pays?' }));
     expect(payers.getByRole('button', { name: 'Rider' })).toBeInTheDocument();

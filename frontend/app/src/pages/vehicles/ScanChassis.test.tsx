@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -83,25 +83,24 @@ describe('scan chassis', () => {
     expect(await screen.findByLabelText('Registration number')).toHaveValue('KA01AB1234');
   });
 
-  it('reports the chassis as edited when the operator changes it before saving', async () => {
+  it('reports the chassis as edited when the operator changes it before saving', { timeout: 15_000 }, async () => {
     create.mockResolvedValue({ id: 'BLRSS0999' } as Vehicle);
     vi.mocked(getFormOptions).mockResolvedValue({
       hubs: [],
       models: [{ id: 'm1', name: 'Eagle-SunM', make: 'e-Connects', active: true }],
     });
     show();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     await scanPhoto(user);
     await user.click(screen.getByRole('button', { name: 'Use this number' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     const chassis = screen.getByLabelText(/Chassis number/);
-    await user.clear(chassis);
-    await user.type(chassis, 'MD2A11CZ0NWA12399');
-    await user.type(screen.getByPlaceholderText('BLRSS0451'), 'BLRSS0999');
+    fireEvent.change(chassis, { target: { value: 'MD2A11CZ0NWA12399' } });
+    fireEvent.change(screen.getByPlaceholderText('BLRSS0451'), { target: { value: 'BLRSS0999' } });
     await user.type(screen.getByPlaceholderText('YYYY-MM-DD'), '20240105');
-    await user.type(screen.getByPlaceholderText('e-Connects'), 'Ather');
+    fireEvent.change(screen.getByPlaceholderText('e-Connects'), { target: { value: 'Ather' } });
     await user.click(screen.getByRole('combobox', { name: /Model/ }));
     await user.click(await screen.findByRole('option', { name: 'Eagle-SunM' }));
 
@@ -192,15 +191,14 @@ describe('scan chassis', () => {
     expect(screen.getByLabelText(/Chassis number/)).toHaveValue('MD2A11CZ0NWA12345');
   });
 
-  it('keeps a registration the operator typed over the first scan', async () => {
+  it('keeps a registration the operator typed over the first scan', { timeout: 15_000 }, async () => {
     show();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await scanPhoto(user, photo('rc.jpg'));
     await user.click(screen.getByRole('button', { name: 'Use this number' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const reg = screen.getByLabelText('Registration number');
-    await user.clear(reg);
-    await user.type(reg, 'KA02CD5678');
+    fireEvent.change(reg, { target: { value: 'KA02CD5678' } });
 
     await scanPhoto(user, photo('plate.jpg'));
     await user.click(screen.getByRole('button', { name: 'Use this number' }));

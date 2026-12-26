@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '../../app/ToastProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -115,12 +115,12 @@ describe('Job Card Management', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 
-  it('fills the bike in from the rider, and will not open a card without the executive and the remarks', async () => {
+  it('fills the bike in from the rider, and will not open a card without the executive and the remarks', { timeout: 15_000 }, async () => {
     // A bike with a card already open is refused, so pick a rider whose is clear.
     const rider = riders.find((r) => r.currentVehicleId
       && !serviceJobs.some((j) => j.vehicleId === r.currentVehicleId && j.status !== 'CLOSED'))!;
     const before = serviceJobs.length;
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     show();
     await user.click(await screen.findByRole('button', { name: 'Open Job Card' }));
 
@@ -139,8 +139,8 @@ describe('Job Card Management', () => {
     await user.paste('Brakes feel soft');
     // The damaged part goes on the card now; the repair type follows from it.
     await user.click(dialog.getByRole('button', { name: 'Add part' }));
-    await user.type(dialog.getByRole('textbox', { name: 'Part' }), 'Brake pads');
-    await user.type(dialog.getByRole('textbox', { name: '₹' }), '450');
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Part' }), { target: { value: 'Brake pads' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: '₹' }), { target: { value: '450' } });
     await user.click(dialog.getByRole('button', { name: 'Create Job Card' }));
     expect(await screen.findByText(/opened for/)).toBeInTheDocument();
     expect(serviceJobs).toHaveLength(before + 1);

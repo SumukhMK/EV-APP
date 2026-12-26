@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastProvider } from '../../app/ToastProvider';
@@ -87,6 +87,11 @@ async function fillTheRest(user: ReturnType<typeof userEvent.setup>) {
 }
 
 const MISMATCH = "The number doesn't match the QR's last 4 digits.";
+
+beforeAll(async () => {
+  // Compile the real lazy dialog before timing the first upload interaction.
+  await import('./_components/ScanAadhaarDialog');
+});
 
 beforeEach(() => {
   vi.mocked(onboardRider).mockReset();
