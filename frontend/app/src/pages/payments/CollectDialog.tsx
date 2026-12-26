@@ -6,7 +6,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import InputAdornment from '@mui/material/InputAdornment';
-import Snackbar from '@mui/material/Snackbar';
+import { useToast } from '../../app/toastContext';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
@@ -23,7 +23,7 @@ import { PAYMENT_METHOD_LABEL } from '../../lib/labels';
 
 import { Mono } from '../../components/Mono';
 import { neutral, status as tones } from '../../theme/tokens';
-import type { LastPayment, Payment, PaymentMethod } from '../../types';
+import type { LastPayment, PaymentMethod } from '../../types';
 import { canCollectFrom, inputFromPaise, newClientKey, owesText, paiseFromInput, money } from './money';
 import { MandatoryLabel } from '../../components/form/MandatoryLabel';
 import { rupeesInput } from '../../lib/inputFormat';
@@ -118,6 +118,7 @@ function errorText(error: unknown): string {
  */
 export function CollectDialog({ target, onClose }: { target: CollectTarget | null; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const notify = useToast();
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const { containerRef, shake } = useShakeValidation();
@@ -128,8 +129,6 @@ export function CollectDialog({ target, onClose }: { target: CollectTarget | nul
   const [clientKey, setClientKey] = useState('');
   const [tried, setTried] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [saved, setSaved] = useState<{ payment: Payment; riderName: string } | null>(null);
-  const [undone, setUndone] = useState(false);
 
   // Refill for each rider during render, so no frame shows the last rider's figures.
   const [lastRider, setLastRider] = useState<string | null>(null);
@@ -165,17 +164,21 @@ export function CollectDialog({ target, onClose }: { target: CollectTarget | nul
     },
     onSuccess: (payment) => {
       invalidatePayments(queryClient);
-      setUndone(false);
-      setSaved({ payment, riderName: target!.riderName });
+      const riderName = target!.riderName;
+      const after = payment.owedAfter;
+      notify(`${money(payment.amount)} from ${riderName}.` +
+        (after == null ? '' : after > 0 ? ` Now owes ${money(after)}.` : ' PAID — no dues left.'), {
+        duration: 12000,
+        action: {
+          label: 'Reverse',
+          run: async () => {
+            await reversePayment(payment.id, 'Reversed right after collecting');
+            invalidatePayments(queryClient);
+            notify(`Reversed. ${money(payment.amount)} from ${riderName} no longer counts.`);
+          },
+        },
+      });
       onClose();
-    },
-  });
-
-  const undo = useMutation({
-    mutationFn: (id: string) => reversePayment(id, 'Reversed right after collecting'),
-    onSuccess: () => {
-      invalidatePayments(queryClient);
-      setUndone(true);
     },
   });
 
@@ -200,7 +203,6 @@ export function CollectDialog({ target, onClose }: { target: CollectTarget | nul
     collect.mutate();
   };
 
-  const after = saved?.payment.owedAfter;
 
   return (
     <>
@@ -328,34 +330,6 @@ export function CollectDialog({ target, onClose }: { target: CollectTarget | nul
         </Box>
       </Dialog>
 
-      <Snackbar
-        open={Boolean(saved)}
-        autoHideDuration={undone ? 4000 : 12000}
-        onClose={(_, reason) => reason !== 'clickaway' && setSaved(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        message={
-          saved
-            ? undone
-              ? `Reversed. ${money(saved.payment.amount)} from ${saved.riderName} no longer counts.`
-              : `${money(saved.payment.amount)} from ${saved.riderName}.` +
-                (after == null ? '' : after > 0 ? ` Now owes ${money(after)}.` : ' PAID — no dues left.')
-            : ''
-        }
-        action={
-          saved && !undone ? (
-            <Button
-              size="small"
-              variant="outlined"
-              disabled={undo.isPending}
-              onClick={() => undo.mutate(saved.payment.id)}
-              // The theme's outlined button is dark text on a dark snackbar; take the snackbar's own colour.
-              sx={{ color: 'inherit', borderColor: 'currentColor', '&.Mui-disabled': { color: 'inherit', opacity: 0.5 } }}
-            >
-              {undo.isPending ? 'Reversing…' : 'Reverse'}
-            </Button>
-          ) : undefined
-        }
-      />
     </>
   );
 }

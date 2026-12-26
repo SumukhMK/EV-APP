@@ -7,6 +7,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import GlobalStyles from '@mui/material/GlobalStyles';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useToast } from '../../app/toastContext';
 import { Mono } from '../../components/Mono';
 import { downloadReceiptPdf, getPayment, markReceiptIssued } from '../../lib/api/payments';
 import { invalidatePayments } from '../../lib/invalidate';
@@ -16,7 +17,7 @@ import { neutral } from '../../theme/tokens';
 import { money } from './money';
 
 /** Saves the receipt PDF the same way the rider app does. */
-export function saveReceiptBlob(pdf: Blob, receiptNo: string) {
+function saveReceiptBlob(pdf: Blob, receiptNo: string) {
   const url = URL.createObjectURL(pdf);
   const link = document.createElement('a');
   link.href = url;
@@ -31,6 +32,7 @@ export function saveReceiptBlob(pdf: Blob, receiptNo: string) {
 /** One payment, printable. */
 export function ReceiptDialog({ paymentId, onClose }: { paymentId: string | null; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const notify = useToast();
   const payment = useQuery({
     queryKey: ['payments', 'payment', paymentId],
     queryFn: () => getPayment(paymentId!),
@@ -58,6 +60,7 @@ export function ReceiptDialog({ paymentId, onClose }: { paymentId: string | null
         invalidatePayments(queryClient);
       }
       saveReceiptBlob(pdf, p.receiptNo ?? p.id);
+      notify('Receipt download started');
     },
   });
   const row = (label: string, value: string, strong = false) => (

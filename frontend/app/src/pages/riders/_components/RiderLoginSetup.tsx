@@ -7,7 +7,7 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import Snackbar from '@mui/material/Snackbar';
+import { useToast } from '../../../app/toastContext';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
@@ -26,11 +26,11 @@ export function RiderLoginAccess({ rider }: { rider: RiderDetail }) {
 }
 function RiderLoginDialog({ rider, mode }: { rider: RiderDetail; mode: Mode }) {
   const client = useQueryClient();
+  const notify = useToast();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [reveal, setReveal] = useState(false);
-  const [done, setDone] = useState(false);
   const reset = mode === 'reset';
   // Read fresh on every opening: another admin may have changed it since.
   const account = useQuery({
@@ -52,14 +52,16 @@ function RiderLoginDialog({ rider, mode }: { rider: RiderDetail; mode: Mode }) {
         method: reset ? 'PUT' : 'POST', body: { email: fields.get('email'), password: fields.get('password') },
       });
       setOpen(false);
-      setDone(true);
+      notify(reset ? `${rider.name}'s login was reset. They have been signed out of the rider app.` : `Rider login created for ${rider.name}.`);
       await Promise.all([
         client.invalidateQueries({ queryKey: ['rider', rider.id] }),
         client.invalidateQueries({ queryKey: ['users', 'list'] }),
         client.invalidateQueries({ queryKey: ['audit'] }),
       ]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : reset ? 'Could not reset the rider login.' : 'Could not create the rider login.');
+      const message = e instanceof Error ? e.message : reset ? 'Could not reset the rider login.' : 'Could not create the rider login.';
+      setError(message);
+      notify(message);
     } finally {
       setPending(false);
     }
@@ -107,8 +109,5 @@ function RiderLoginDialog({ rider, mode }: { rider: RiderDetail; mode: Mode }) {
         </DialogActions>
       </form>
     </Dialog>
-    <Snackbar open={done} autoHideDuration={6000} onClose={(_, reason) => reason !== 'clickaway' && setDone(false)}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      message={reset ? `${rider.name}'s login was reset. They have been signed out of the rider app.` : `Rider login created for ${rider.name}.`} />
   </>;
 }

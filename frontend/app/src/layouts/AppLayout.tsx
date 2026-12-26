@@ -1,3 +1,4 @@
+import { ArrivalNotice } from '../components/ArrivalNotice';
 import { Suspense, lazy, useState } from 'react';
 import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
@@ -175,6 +176,8 @@ export function AppLayout() {
           </Box>
         </Box>
       </Box>
+
+      <ArrivalNotice />
 
       {/* Outside the content column: the spotlight is fixed-position and must
           not be clipped by the column's padding or its rise-in transform. */}

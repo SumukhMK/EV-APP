@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Snackbar from '@mui/material/Snackbar';
+import { useToast } from '../../app/toastContext';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { onboardRider } from '../../lib/api/riders';
 import { confirmScan } from '../../lib/api/scans';
 import { ApiError } from '../../lib/api/client';
+import { rupeesWithSymbol } from '../../lib/format';
 import { invalidateRiders } from '../../lib/invalidate';
 import {
   ONBOARD_RIDER_DEFAULTS,
@@ -48,12 +49,14 @@ const STEP_ORDER = Object.keys(FIELD_STEP) as (keyof OnboardRiderValues)[];
 
 export function OnboardRider() {
   const navigate = useNavigate();
+  const notify = useToast();
   const queryClient = useQueryClient();
   const [banner, setBanner] = useState<string | null>(null);
   // The confirmation the operator sees on this screen before it routes to the
   // new rider's record. Held here, not passed as navigation state, so the
   // message is on screen before the route changes.
-  const [success, setSuccess] = useState<{ message: string; riderId: string } | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [destination, setDestination] = useState<string | null>(null);
   const verification = useRiderVerification();
 
   // The last 4 digits an Aadhaar QR carried, if one was scanned. A ref, because
@@ -75,6 +78,10 @@ export function OnboardRider() {
   };
   // Said on the rider's record when the kept Aadhaar copy could not be tied to them.
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (destination) navigate(`/riders/${destination}`, copyNotice ? { state: { notice: copyNotice } } : undefined);
+  }, [destination, copyNotice, navigate]);
 
   // A number typed before the scan is checked against the QR as soon as the
   // QR's last 4 arrive, rather than at submit.
@@ -189,7 +196,12 @@ export function OnboardRider() {
           });
       }
       // Confirm on this screen first; the Snackbar's close routes to the record.
-      setSuccess({ message: `${created.name} onboarded as ${created.id}`, riderId: created.id });
+      setSuccess(true);
+      const deposit = values.depositPaidRupees > 0
+        ? ` · Deposit recorded ${rupeesWithSymbol(values.depositPaidRupees * 100)}` : '';
+      notify(`${created.name} onboarded as ${created.id}${deposit}`, {
+        duration: 1600, onDismiss: () => setDestination(created.id),
+      });
     },
     (errors) => {
       const first = STEP_ORDER.find((name) => name in errors) ?? null;
@@ -230,19 +242,6 @@ export function OnboardRider() {
             {copyNotice}
           </Alert>
         )}
-
-        {/* The confirmation the operator sees before the screen routes to the
-            new rider's record. Closing it — by timeout or by hand — is what
-            moves on, so the message is never skipped. */}
-        <Snackbar
-          open={Boolean(success)}
-          autoHideDuration={1600}
-          onClose={() => {
-            if (success) navigate(`/riders/${success.riderId}`, copyNotice ? { state: { notice: copyNotice } } : undefined);
-          }}
-          message={success?.message}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        />
 
         <Box sx={{ display: 'grid', gap: 5, mt: 5 }}>
           {/* Form column + sticky review sidebar — same split as the detail pages. */}

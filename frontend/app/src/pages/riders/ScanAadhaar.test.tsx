@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ToastProvider } from '../../app/ToastProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { onboardRider } from '../../lib/api/riders';
@@ -46,12 +47,12 @@ function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/riders/onboard']}>
+      <ToastProvider><MemoryRouter initialEntries={['/riders/onboard']}>
         <Routes>
           <Route path="/riders/onboard" element={<OnboardRider />} />
           <Route path="/riders/:id" element={<div>Rider detail page</div>} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter></ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -82,6 +83,7 @@ async function fillTheRest(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('option', { name: 'Bengaluru' }));
   await user.type(screen.getByLabelText(/PIN code/), '560001');
   await user.type(screen.getByPlaceholderText('Type or pick a platform'), 'Zomato');
+  await user.type(screen.getByLabelText(/Deposit paid/), '0');
 }
 
 const MISMATCH = "The number doesn't match the QR's last 4 digits.";

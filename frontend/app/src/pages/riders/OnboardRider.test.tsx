@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ToastProvider } from '../../app/ToastProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { onboardRider } from '../../lib/api/riders';
@@ -13,9 +14,9 @@ function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/riders/onboard']}>
+      <ToastProvider><MemoryRouter initialEntries={['/riders/onboard']}>
         <OnboardRider />
-      </MemoryRouter>
+      </MemoryRouter></ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -25,12 +26,12 @@ function showWithRoutes() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/riders/onboard']}>
+      <ToastProvider><MemoryRouter initialEntries={['/riders/onboard']}>
         <Routes>
           <Route path="/riders/onboard" element={<OnboardRider />} />
           <Route path="/riders/:id" element={<div>Rider detail page</div>} />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter></ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -172,7 +173,7 @@ describe('onboard rider — the confirmation lands before the route', () => {
     await user.click(screen.getByRole('button', { name: 'Onboard rider' }));
 
     // The confirmation is on this screen, and the route has not changed yet.
-    expect(await screen.findByText('Ravi Kumar onboarded as BLRSS0428')).toBeInTheDocument();
+    expect(await screen.findByText('Ravi Kumar onboarded as BLRSS0428 · Deposit recorded ₹1,000')).toBeInTheDocument();
     expect(screen.queryByText('Rider detail page')).not.toBeInTheDocument();
     // The billing weekday is selected in onboarding; the legacy payment-day field is not used.
     expect(screen.queryByRole('combobox', { name: /Payment day/ })).not.toBeInTheDocument();

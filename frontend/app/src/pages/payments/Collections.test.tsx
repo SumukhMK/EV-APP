@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
+import { ToastProvider } from '../../app/ToastProvider';
 import { SessionContext, type SessionValue } from '../../app/sessionContext';
 import {
   downloadReceiptPdf,
@@ -64,9 +65,11 @@ function show(role: UserRole = 'FLEET_ADMIN', path = '/payments/collections') {
   return render(
     <SessionContext.Provider value={session}>
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[path]}>
-          <Collections />
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Collections />
+          </MemoryRouter>
+        </ToastProvider>
       </QueryClientProvider>
     </SessionContext.Provider>,
   );

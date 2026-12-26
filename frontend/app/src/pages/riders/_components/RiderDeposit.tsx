@@ -13,6 +13,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Panel } from '../../../components/Panel';
 import { shakeStyles, useShakeValidation } from '../../../hooks/useShakeValidation';
 import { ApiError } from '../../../lib/api/client';
+import { useToast } from '../../../app/toastContext';
 import { recordDepositTopUp } from '../../../lib/api/riders';
 import { rupeesWithSymbol } from '../../../lib/format';
 import { invalidatePayments, invalidateRiders } from '../../../lib/invalidate';
@@ -44,6 +45,7 @@ export function RiderDeposit({ rider, canManage }: { rider: RiderDetail; canMana
 
 function DepositForm({ riderId, close }: { riderId: string; close: () => void }) {
   const queryClient = useQueryClient();
+  const notify = useToast();
   const [reference] = useState(() => crypto.randomUUID());
   const { containerRef, shake } = useShakeValidation();
   const form = useForm({
@@ -60,9 +62,10 @@ function DepositForm({ riderId, close }: { riderId: string; close: () => void })
   const [discarding, setDiscarding] = useState(false);
   const save = useMutation({
     mutationFn: ({ amount }: { amount: string }) => recordDepositTopUp(riderId, Number(amount) * 100, reference),
-    onSuccess: () => {
+    onSuccess: (_, { amount }) => {
       invalidateRiders(queryClient);
       invalidatePayments(queryClient);
+      notify(`Deposit top-up recorded · ${rupeesWithSymbol(Number(amount) * 100)}`);
       close();
     },
     onError: (error) => {

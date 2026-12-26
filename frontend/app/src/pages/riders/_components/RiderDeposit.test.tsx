@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ToastProvider } from '../../../app/ToastProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,7 +22,7 @@ const rider: RiderDetail = {
 function show(deposit: Partial<RiderDetail>, canManage = true) {
   const client = new QueryClient();
   const router = createMemoryRouter([{ path: '/', element: <RiderDeposit rider={{ ...rider, ...deposit }} canManage={canManage} /> }]);
-  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  render(<ToastProvider><QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider></ToastProvider>);
 }
 
 describe('rider deposit', () => {
@@ -35,6 +36,9 @@ describe('rider deposit', () => {
     await user.type(screen.getByRole('textbox', { name: /Top-up received/ }), '500');
     await user.click(screen.getByRole('button', { name: 'Record top-up' }));
     expect(recordDepositTopUp).toHaveBeenCalledWith('R01', 50000, expect.any(String));
+    const toast = await screen.findByRole('status');
+    expect(toast).toHaveTextContent('Deposit top-up recorded · ₹500');
+    expect(toast.closest('.MuiSnackbar-root')).toHaveClass('MuiSnackbar-anchorOriginTopCenter');
   });
 
   it('keeps the panel read-only when no deposit balance has been recorded', () => {

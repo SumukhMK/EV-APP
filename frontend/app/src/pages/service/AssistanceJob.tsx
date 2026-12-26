@@ -9,6 +9,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useToast } from '../../app/toastContext';
 import { useSession } from '../../app/sessionContext';
 import { DefinitionList } from '../../components/DefinitionList';
 import { EmptyState } from '../../components/EmptyState';
@@ -103,7 +104,7 @@ export function NewAssistanceJob({ inspectionMode = false }: { inspectionMode?: 
     },
     onSuccess: (job) => {
       invalidateServiceJobs(queryClient);
-      navigate(`${deskPath}/${job.id}`, { replace: true, state: { returnTo } });
+      navigate(`${deskPath}/${job.id}`, { replace: true, state: { returnTo, notice: `Job card ${job.id} opened` } });
     },
   });
   const newJobReady = Boolean(picked) && !jobs.isPending && !jobs.isError && !vehicles.isError && notes.trim() && (!requiresReference(queue) || reference.trim()) && confirmation === signature;
@@ -183,7 +184,6 @@ export function NewAssistanceJob({ inspectionMode = false }: { inspectionMode?: 
 export function AssistanceJob() {
   const { jobId = '' } = useParams();
   const returnTo = useDeskReturn();
-  const [saved, setSaved] = useState('');
   const job = useQuery({ queryKey: ['service-jobs', 'detail', jobId], queryFn: () => getServiceJob(jobId), retry: false });
   if (!job.data) return (
     <>
@@ -191,10 +191,7 @@ export function AssistanceJob() {
       {job.isError ? <Alert severity="error" sx={{ mt: 4 }} action={<Button onClick={() => void job.refetch()} color="inherit">Retry</Button>}>{job.error.message}</Alert> : <EmptyState title="Loading job…" />}
     </>
   );
-  return <>
-    {saved && job.data.status !== 'CLOSED' && <Alert severity="success" sx={{ mb: 3 }}>{saved}</Alert>}
-    <JobRecord key={`${job.data.id}:${job.data.updatedOn}`} job={job.data} returnTo={returnTo} onSaved={(updated) => setSaved(`Saved. The job is now ${JOB_STAGE_LABEL[jobStage(updated)]}. Nothing has been charged yet.`)} />
-  </>;
+  return <JobRecord key={`${job.data.id}:${job.data.updatedOn}`} job={job.data} returnTo={returnTo} />;
 }
 
 /** Save keeps the job on the bench; QC hands it to fleet; CLOSE runs QC and closes in one press. */
@@ -205,7 +202,8 @@ type Action = 'SAVE' | 'QC' | 'CLOSE';
  * it cost, editable and saved in place. Right: the QC checklist and who pays,
  * and one button that passes QC and closes the ticket.
  */
-function JobRecord({ job, returnTo, onSaved }: { job: ServiceJob; returnTo: string; onSaved: (job: ServiceJob) => void }) {
+function JobRecord({ job, returnTo }: { job: ServiceJob; returnTo: string }) {
+  const notify = useToast();
   // Exchange and deboard, reached from here, come back here when done.
   const { pathname: herePath } = useLocation();
   const { user } = useSession();
@@ -279,7 +277,9 @@ function JobRecord({ job, returnTo, onSaved }: { job: ServiceJob; returnTo: stri
     },
     onSuccess: (updated) => {
       queryClient.setQueryData(['service-jobs', 'detail', job.id], { ...updated });
-      onSaved(updated);
+      notify(updated.status === 'CLOSED'
+        ? `Job card ${updated.id} closed`
+        : `Saved. The job is now ${JOB_STAGE_LABEL[jobStage(updated)]}. Nothing has been charged yet.`);
       invalidateServiceJobs(queryClient);
     },
     // A close can fail after the bike reached QC; refresh the lists so they say so.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Snackbar from '@mui/material/Snackbar';
+import { useToast } from '../../app/toastContext';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
@@ -50,7 +50,7 @@ export function Users() {
   const narrow = useMediaQuery(theme.breakpoints.down('lg'));
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<User | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const notify = useToast();
 
   const list = useQuery({
     queryKey: ['users', 'list', user.roleKey, page],
@@ -187,16 +187,9 @@ export function Users() {
       <EditUserDialog
         target={editing}
         onClose={() => setEditing(null)}
-        onSaved={(name) => setToast(`Saved changes to ${name}`)}
+        onSaved={(name) => notify(`Saved changes to ${name}`)}
       />
 
-      <Snackbar
-        open={Boolean(toast)}
-        autoHideDuration={2600}
-        onClose={() => setToast(null)}
-        message={toast}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      />
     </>
   );
 }

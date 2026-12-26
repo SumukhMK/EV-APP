@@ -14,7 +14,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../../components/EmptyState';
 import { EntityId } from '../../../components/EntityId';
@@ -99,7 +99,7 @@ function matches(job: ServiceJob, query: string) {
  * blurred and inert until it closes. Search, status and the open board all
  * live in the address, so "Back to jobs" from a card returns to this view.
  */
-export function BoardDialog({ board, jobs, pending, error, stage, query, onFilter, onClose, actionLabel, onAction, notice }: {
+export function BoardDialog({ board, jobs, pending, error, stage, query, onFilter, onClose, actionLabel, onAction }: {
   board: BoardKey | null;
   /** Every job card on this board, already in board order. */
   jobs: ServiceJob[];
@@ -111,7 +111,6 @@ export function BoardDialog({ board, jobs, pending, error, stage, query, onFilte
   onClose: () => void;
   actionLabel?: string;
   onAction?: () => void;
-  notice?: ReactNode;
 }) {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
@@ -175,7 +174,6 @@ export function BoardDialog({ board, jobs, pending, error, stage, query, onFilte
       </Box>
 
       <DialogContent dividers sx={{ px: { xs: 2, sm: 3 } }}>
-        {notice}
         {actionLabel && onAction && (
           <Button fullWidth startIcon={<AddIcon />} onClick={onAction} sx={{ display: { xs: 'flex', sm: 'none' }, mb: 2 }}>{actionLabel}</Button>
         )}

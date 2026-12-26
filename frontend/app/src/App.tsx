@@ -2,14 +2,23 @@ import { useState } from 'react';
 import { useSession } from './app/sessionContext';
 import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 import { router } from './app/router';
 import { SessionProvider } from './app/session';
 import { theme } from './theme/theme';
 import { CapsLockNotice } from './components/CapsLockNotice';
+import { ToastProvider } from './app/ToastProvider';
+import { useToast } from './app/toastContext';
+import { ApiError } from './lib/api/client';
 
-const makeClient = () => new QueryClient({
+const makeClient = (notify: ReturnType<typeof useToast>) => new QueryClient({
+  mutationCache: new MutationCache({
+    onError: (error) => {
+      if (error instanceof ApiError && error.field) return;
+      notify(error instanceof Error ? error.message : 'Could not complete the operation.');
+    },
+  }),
   defaultOptions: {
     queries: {
       // A live desk has other people, other tabs and the API itself changing
@@ -27,11 +36,12 @@ const makeClient = () => new QueryClient({
 
 function AccountRoutes() {
   const { user, signedIn } = useSession();
-  return <CachedRoutes key={signedIn ? user.email : 'anonymous'} />;
+  return <ToastProvider key={signedIn ? user.email : 'anonymous'}><CachedRoutes /></ToastProvider>;
 }
 
 function CachedRoutes() {
-  const [client] = useState(makeClient);
+  const notify = useToast();
+  const [client] = useState(() => makeClient(notify));
   return <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>;
 }
 

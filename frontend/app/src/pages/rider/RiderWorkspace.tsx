@@ -35,6 +35,7 @@ import { RouteFallback } from '../../components/RouteFallback';
 import { ReceiptDownload } from './ReceiptDownload';
 import { getWorkspace, submitTicket, type RiderWorkspaceData, type TicketRequest } from '../../lib/api/riderWorkspace';
 import { formatDate, formatDateTime, rupeesWithSymbol as money } from '../../lib/format';
+import { useToast } from '../../app/toastContext';
 import { useSession } from '../../app/sessionContext';
 import { readableRiderState as readable } from '../../../../../packages/shared/src/riderPresentation';
 
@@ -254,9 +255,9 @@ export default function RiderWorkspace({ section }: { section: string }) {
   const queryKey = ['rider-workspace', user.email];
   const query = useQuery({ queryKey, queryFn: getWorkspace });
   const [request, setRequest] = useState<TicketRequest['type'] | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const notify = useToast();
   const data = query.data;
-  const open = (type: TicketRequest['type']) => { setSubmitted(false); setRequest(type); };
+  const open = (type: TicketRequest['type']) => setRequest(type);
   const actions = <>
     <Button disabled={!data?.rider.currentVehicleId} onClick={() => open('SERVICE')}>Raise service ticket</Button>
     <Button variant="outlined" disabled={!data?.rider.currentVehicleId} onClick={() => open('RSA')}>Roadside assistance</Button>
@@ -267,7 +268,6 @@ export default function RiderWorkspace({ section }: { section: string }) {
       {query.isPending && <RouteFallback />}
       {query.isError && <Alert severity="error" action={<Button onClick={() => query.refetch()}>Retry</Button>}>{query.error.message}</Alert>}
       {data && <>
-        {submitted && <Alert severity="success" onClose={() => setSubmitted(false)}>Your service ticket was created.</Alert>}
         {section === 'home' && <>
           <Box sx={grid}><VehiclePreview /><RentSummary data={data} /></Box>
           <QuickActions canRequest={Boolean(data.rider.currentVehicleId)} open={open} />
@@ -281,7 +281,9 @@ export default function RiderWorkspace({ section }: { section: string }) {
         {section === 'profile' && <Profile data={data} />}
         {request && data.rider.currentVehicleId && <RequestDialog type={request} vehicle={data.rider.currentVehicleId}
           onClose={() => setRequest(null)} onSaved={async () => {
-            await client.invalidateQueries({ queryKey }); setRequest(null); setSubmitted(true);
+            setRequest(null);
+            notify('Your service ticket was created.');
+            await client.invalidateQueries({ queryKey });
           }} />}
       </>}
     </Stack>

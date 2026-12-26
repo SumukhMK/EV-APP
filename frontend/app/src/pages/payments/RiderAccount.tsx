@@ -29,6 +29,7 @@ import { DUNNING_LABEL, DUNNING_TONE, PAYMENT_METHOD_LABEL } from '../../lib/lab
 import { formatDate, rupeesWithSymbol } from '../../lib/format';
 import { neutral, status as tones } from '../../theme/tokens';
 import { useSession } from '../../app/sessionContext';
+import { useToast } from '../../app/toastContext';
 import { canCollectPayments } from '../../lib/roles';
 import type { AccountLine, AccountLineKind, RiderAccount as Account } from '../../types';
 import { CollectButton, CollectDialog, type CollectTarget } from './CollectDialog';
@@ -316,6 +317,7 @@ function ReverseDialog({ line, account, onClose }: { line: AccountLine | null; a
   const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
+  const notify = useToast();
   const { containerRef, shake } = useShakeValidation();
   const [lastLine, setLastLine] = useState<string | null>(null);
   if ((line?.paymentId ?? null) !== lastLine) {
@@ -328,6 +330,7 @@ function ReverseDialog({ line, account, onClose }: { line: AccountLine | null; a
     mutationFn: () => reversePayment(line!.paymentId!, reason.trim()),
     onSuccess: () => {
       invalidatePayments(queryClient);
+      notify('Payment reversed');
       onClose();
     },
   });

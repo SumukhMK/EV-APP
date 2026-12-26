@@ -1,3 +1,4 @@
+import { useToast } from '../../app/toastContext';
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -80,6 +81,7 @@ const REJECTIONS: Record<UploadRejection, string> = {
 export function BulkUploadVehicles() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const notify = useToast();
   const [preview, setPreview] = useState<BulkUploadPreview | null>(null);
   const [done, setDone] = useState<ImportResult | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -96,6 +98,7 @@ export function BulkUploadVehicles() {
     onSuccess: (result) => {
       setDone(result);
       setPreview(null);
+      notify(`${result.imported} ${result.imported === 1 ? 'vehicle' : 'vehicles'} imported${result.skipped > 0 ? ` · ${result.skipped} skipped` : ''}`);
       invalidateVehicles(queryClient);
     },
   });
@@ -116,6 +119,7 @@ export function BulkUploadVehicles() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      notify('Template download started');
     },
   });
 

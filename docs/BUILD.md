@@ -115,8 +115,7 @@ fixture scrolls without jank.
 
 ### H8 · Feedback system — **SMK** — `src/components/Toast.tsx`, `src/app/**`
 
-Feedback is inline banners only, so a save at the bottom of a long form goes
-unseen. One toast surface, announced politely for assistive tech.
+Operation feedback uses one notification queue, floating at the top of the viewport. The toast is announced politely for assistive technology. Field-level errors appear beside their inputs.
 **Finish line:** every mutation in the app reports through it.
 
 ### H9 · Operator workflow — **SMK (vehicles/payments) · Abhiram (riders)** — respective page sets

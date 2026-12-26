@@ -1,3 +1,4 @@
+import { ToastProvider } from '../../../app/ToastProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,7 +14,7 @@ describe('rider login password visibility', () => {
   it('reveals and hides the entered password without submitting, and masks it on reopening', async () => {
     const page = await listRiders({ size: 1 });
     const rider = await getRider(page.content[0].id);
-    render(<QueryClientProvider client={new QueryClient()}><RiderLoginAccess rider={{ ...rider, hasLoginAccount: false }} /></QueryClientProvider>);
+    render(<ToastProvider><QueryClientProvider client={new QueryClient()}><RiderLoginAccess rider={{ ...rider, hasLoginAccount: false }} /></QueryClientProvider></ToastProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Set up rider login' }));
     const password = screen.getByLabelText(/Rider password/);
     fireEvent.change(password, { target: { value: 'Example-password-1!' } });
@@ -40,7 +41,7 @@ describe('rider login reset', () => {
     const send = vi.mocked(request);
     send.mockReset();
     send.mockImplementation(async (_path, options) => (options?.method === 'PUT' ? undefined : { email: 'rider@fleet.test' }) as never);
-    render(<QueryClientProvider client={new QueryClient()}><RiderLoginAccess rider={rider} /></QueryClientProvider>);
+    render(<ToastProvider><QueryClientProvider client={new QueryClient()}><RiderLoginAccess rider={rider} /></QueryClientProvider></ToastProvider>);
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset rider login' }));
     expect(screen.getByText(/signs .* out of the rider app on every phone/)).toBeInTheDocument();
@@ -65,12 +66,13 @@ describe('rider login reset', () => {
       if (options?.method === 'PUT') throw new Error('This email is already in use');
       return { email: 'rider@fleet.test' } as never;
     });
-    render(<QueryClientProvider client={new QueryClient()}><RiderLoginAccess rider={rider} /></QueryClientProvider>);
+    render(<ToastProvider><QueryClientProvider client={new QueryClient()}><RiderLoginAccess rider={rider} /></QueryClientProvider></ToastProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Reset rider login' }));
     await screen.findByDisplayValue('rider@fleet.test');
     fireEvent.change(screen.getByLabelText(/New rider password/), { target: { value: 'Fresh-password-2' } });
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset rider login' }));
-    expect(await screen.findByText('This email is already in use')).toBeInTheDocument();
+    expect(await within(screen.getByRole('dialog')).findByText('This email is already in use')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('This email is already in use');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

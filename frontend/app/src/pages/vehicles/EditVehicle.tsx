@@ -86,7 +86,7 @@ export function EditVehicle() {
     mutationFn: (values: EditVehicleValues) => updateVehicle({ vehicleId, ...values }),
     onSuccess: () => {
       invalidateVehicles(queryClient);
-      navigate(`/vehicles/${vehicleId}`);
+      navigate(`/vehicles/${vehicleId}`, { state: { notice: `Changes saved for ${vehicleId}` } });
     },
     onError: (error) => {
       setBanner(error instanceof ApiError ? error.message : 'Could not save the vehicle');

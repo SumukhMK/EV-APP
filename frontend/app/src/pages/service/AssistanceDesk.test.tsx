@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ToastProvider } from '../../app/ToastProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SessionContext, type SessionValue } from '../../app/sessionContext';
@@ -31,14 +32,14 @@ function show(path: string, role: UserRole = 'SERVICE_MANAGER') {
   return render(
     <SessionContext.Provider value={session}>
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[path]}>
+        <ToastProvider><MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/service/queues" element={<ServiceManagement />} />
             <Route path="/service/inspection" element={<Inspection />} />
             <Route path="/service/assistance/new" element={<NewAssistanceJob />} />
             <Route path="/service/assistance/:jobId" element={<AssistanceJob />} />
           </Routes>
-        </MemoryRouter>
+        </MemoryRouter></ToastProvider>
       </QueryClientProvider>
     </SessionContext.Provider>,
   );

@@ -1,12 +1,14 @@
 import DownloadOutlined from '@mui/icons-material/DownloadOutlined';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
+import { useToast } from '../../app/toastContext';
 import { useMutation } from '@tanstack/react-query';
 import { Mono } from '../../components/Mono';
 import { downloadRiderReceipt, type RiderWorkspaceData } from '../../lib/api/riderWorkspace';
 import { canDownloadRiderReceipt, unavailableReceiptLabel } from '../../../../../packages/shared/src/riderPresentation';
 
 export function ReceiptDownload({ payment }: { payment: RiderWorkspaceData['payments'][number] }) {
+  const notify = useToast();
   const download = useMutation({
     mutationFn: downloadRiderReceipt,
     onSuccess: (pdf) => {
@@ -19,6 +21,7 @@ export function ReceiptDownload({ payment }: { payment: RiderWorkspaceData['paym
       link.remove();
       // Allow the browser to consume the blob after the click handler returns.
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      notify('Receipt download started');
     },
   });
   if (!canDownloadRiderReceipt(payment)) return <>{unavailableReceiptLabel(payment)}</>;

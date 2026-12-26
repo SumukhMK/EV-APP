@@ -14,7 +14,7 @@ import { Panel } from '../../components/Panel';
 import { StateChip } from '../../components/StateChip';
 import { DefinitionList } from '../../components/DefinitionList';
 import { Mono } from '../../components/Mono';
-import { ArrivalNotice } from '../../components/ArrivalNotice';
+import { useToast } from '../../app/toastContext';
 import { SimpleTable } from '../../components/SimpleTable';
 import { EmptyState } from '../../components/EmptyState';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -67,6 +67,7 @@ const RETURN_REASON_LABEL: Record<string, string> = {
 
 export function RiderDetail() {
   const queryClient = useQueryClient();
+  const notify = useToast();
   const { user } = useSession();
   const { riderId = '' } = useParams();
   const { pathname: herePath } = useLocation();
@@ -110,7 +111,10 @@ export function RiderDetail() {
   const [rejectOpen, setRejectOpen] = useState(false);
   const kyc = useMutation({
     mutationFn: (decision: 'VERIFIED' | 'REJECTED') => decideKyc(riderId, decision),
-    onSuccess: () => invalidateRiders(queryClient),
+    onSuccess: (_, decision) => {
+      invalidateRiders(queryClient);
+      notify(decision === 'VERIFIED' ? 'KYC verified' : 'KYC rejected');
+    },
   });
 
   const rider = useQuery({
@@ -166,7 +170,6 @@ export function RiderDetail() {
 
   return (
     <>
-      <ArrivalNotice />
       <PageHeader
         section="Riders"
         backTo="/riders"
