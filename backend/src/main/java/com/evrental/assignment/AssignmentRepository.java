@@ -15,6 +15,10 @@ import org.springframework.data.repository.query.Param;
  */
 public interface AssignmentRepository extends JpaRepository<Assignment, UUID> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Assignment a where a.id = :id")
+    Optional<Assignment> findForSettlementApproval(@Param("id") UUID id);
+
     /**
      * The rider's current bike, if any. Written out rather than derived —
      * "Open" is not a Spring Data subject keyword, so findOpenByRiderId would

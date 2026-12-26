@@ -221,4 +221,6 @@ export interface RiderDetail extends Rider {
   drivingLicence?: string | null;
   platformRiderId?: string | null;
   depositPaid?: number | null;
+  depositPlan?: Paise | null;
+  availableDepositBalance?: Paise | null;
 }

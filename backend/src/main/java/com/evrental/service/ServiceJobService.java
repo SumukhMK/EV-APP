@@ -651,10 +651,8 @@ public class ServiceJobService implements ServiceJobFacade {
                 ? billed > 0 && job.getRiderId() != null
                 : !walkIn || billed > 0;
         if (record) {
-            // Published inside the transaction but delivered after it commits
-            // (@TransactionalEventListener in the money module): a charge for
-            // a close that then rolled back is a rider billed for work that
-            // did not happen.
+            // Deposit deductions share the close transaction. The remaining
+            // charge types are recorded after it commits.
             publisher.publishEvent(new ServiceJobClosedEvent(
                     job.getTenantId(), job.getId(), job.getVehicleId(),
                     job.getRiderId(), job.getLiability(), billed));

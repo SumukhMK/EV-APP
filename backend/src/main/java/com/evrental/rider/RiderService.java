@@ -41,17 +41,19 @@ public class RiderService {
     private final RiderPaymentStatusQuery paymentStatus;
     private final com.evrental.audit.ChangeLog changeLog;
     private final RiderCodes riderCodes;
+    private final com.evrental.payment.DepositLedger deposits;
 
     public RiderService(RiderRepository riders, AadhaarCipher aadhaarCipher, AssignmentQuery assignmentQuery,
                         RiderPaymentStatusQuery paymentStatus,
                         com.evrental.audit.ChangeLog changeLog,
-                        RiderCodes riderCodes) {
+                        RiderCodes riderCodes, com.evrental.payment.DepositLedger deposits) {
         this.riders = riders;
         this.aadhaarCipher = aadhaarCipher;
         this.assignmentQuery = assignmentQuery;
         this.paymentStatus = paymentStatus;
         this.changeLog = changeLog;
         this.riderCodes = riderCodes;
+        this.deposits = deposits;
     }
 
     /**
@@ -60,10 +62,7 @@ public class RiderService {
      * violation naming an index — the same reason VehicleService.create checks
      * the registry id first.
      *
-     * <p>depositHeld is the deposit plan: the register holds what a deboard
-     * settles against, and what was actually collected is a ledger fact (S6),
-     * not a register fact. The four verification flags are stored for audit;
-     * they do not drive kycStatus, which stays PENDING.
+     * <p>The deposit plan and actual collection are recorded separately.
      *
      * <p>The Aadhaar is stored encrypted at rest (AadhaarCipher, AES-256-GCM,
      * key from the AADHAAR_ENCRYPTION_KEY environment variable). The register
@@ -81,8 +80,15 @@ public class RiderService {
         // The screen derives "deposit pending" as plan minus paid and will not
         // show a negative; the figures arrive separately here, so the same
         // rule has to hold on this side.
-        if (request.depositPaid() != null && request.depositPaid() > request.depositPlan()) {
+        long depositPlan = request.depositPlan().longValueExact();
+        Long depositPaid = request.depositPaid() == null ? null : request.depositPaid().longValueExact();
+        com.evrental.common.Money.requireWholeRupees("depositPlan", depositPlan);
+        if (depositPaid != null && depositPaid > depositPlan) {
             throw new ValidationException("depositPaid", "Deposit paid cannot be more than the deposit plan");
+        }
+
+        if (depositPaid != null) {
+            com.evrental.common.Money.requireWholeRupees("depositPaid", depositPaid);
         }
 
         Rider rider = new Rider();
@@ -94,7 +100,7 @@ public class RiderService {
         rider.setStatus(RiderStatus.INACTIVE);
         rider.setKycStatus(KycStatus.PENDING);
         rider.setPlanAmountPaise(request.planAmount());
-        rider.setDepositHeldPaise(request.depositPlan());
+        rider.setDepositPlanPaise(depositPlan);
         rider.setBillingDay(request.billingDay());
         rider.setPaymentDay(request.paymentDay());
         rider.setPaymentMode(request.paymentMode());
@@ -123,10 +129,12 @@ public class RiderService {
         rider.setPanNumber(trimmed(request.panNumber()));
         rider.setDrivingLicence(trimmed(request.drivingLicence()));
         rider.setPlatformRiderId(trimmed(request.platformRiderId()));
-        // Defaults to what they were asked for rather than to zero: a rider
-        // onboarded without the field answered has paid the plan, not nothing.
-        rider.setDepositPaidPaise(request.depositPaid() == null ? request.depositPlan() : request.depositPaid());
-        return riders.save(rider);
+        rider.setDepositPaidPaise(depositPaid);
+        Rider saved = riders.saveAndFlush(rider);
+        if (depositPaid != null) {
+            deposits.openAtOnboarding(saved, depositPaid);
+        }
+        return saved;
     }
 
     /**
@@ -340,7 +348,8 @@ public class RiderService {
 
     /** A rider with the bikes they have held, for the profile screen. */
     public RiderDetailResponse toDetailResponse(Rider rider) {
-        return RiderDetailResponse.from(toResponse(rider), rider, assignmentQuery.historyForRider(rider.getId()));
+        return RiderDetailResponse.from(toResponse(rider), rider, assignmentQuery.historyForRider(rider.getId()),
+                deposits.available(rider.getId()));
     }
 
     /**

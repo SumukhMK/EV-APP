@@ -5,7 +5,8 @@
  * Every line this module shows is already recorded somewhere, by the code that
  * performed the act: a bike's state changes are in
  * {@code vehicle_lifecycle_events}, a rider taking or returning a bike is the
- * assignment row itself, money is {@code payment_collections}, workshop
+ * assignment row itself, money is {@code payment_collections} and deposit
+ * movements come from {@code rider_deposit_entries}. Workshop
  * movements are {@code service_job_events}.
  *
  * <p>A separate audit table would mean every one of those actions writing

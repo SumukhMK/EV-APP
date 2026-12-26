@@ -10,6 +10,7 @@ const MODES: PaymentMode[] = ['UPI', 'CASH', 'BANK_TRANSFER'];
 /** The defaults with every operator-typed field filled in, so the form validates. */
 const FILLED_FORM = {
   ...ONBOARD_RIDER_DEFAULTS,
+  depositPaidRupees: 1000,
   aadhaarNumber: '234567890124',
   name: 'Test Rider',
   permanentAddress: 'Somewhere in Bengaluru',

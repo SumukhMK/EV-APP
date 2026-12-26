@@ -2,6 +2,7 @@ package com.evrental.payment;
 
 import com.evrental.rider.Rider;
 import com.evrental.rider.RiderRepository;
+import com.evrental.rider.RiderDepositAccess;
 import com.evrental.assignment.AssignmentQuery;
 import com.evrental.service.ServiceJobClosedEvent;
 import com.evrental.service.ServiceLiability;
@@ -35,14 +36,19 @@ public class RiderChargeService {
     private final AssignmentQuery assignments;
     private final BillingClock clock;
     private final JdbcTemplate jdbc;
+    private final DepositLedger deposits;
+    private final RiderDepositAccess riderDepositAccess;
 
     public RiderChargeService(RiderChargeRepository charges, RiderRepository riders,
-                              AssignmentQuery assignments, BillingClock clock, JdbcTemplate jdbc) {
+                              AssignmentQuery assignments, BillingClock clock, JdbcTemplate jdbc, DepositLedger deposits,
+                              RiderDepositAccess riderDepositAccess) {
         this.charges = charges;
         this.riders = riders;
         this.assignments = assignments;
         this.clock = clock;
         this.jdbc = jdbc;
+        this.deposits = deposits;
+        this.riderDepositAccess = riderDepositAccess;
     }
 
     /**
@@ -63,6 +69,15 @@ public class RiderChargeService {
         jdbc.queryForObject("SELECT set_config('app.tenant_id', ?, true)",
                 String.class, event.tenantId().toString());
 
+        return recordCharge(event);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordDepositCharge(ServiceJobClosedEvent event) {
+        recordCharge(event);
+    }
+
+    private RiderCharge recordCharge(ServiceJobClosedEvent event) {
         if (event.riderId() == null) {
             // Nobody to bill. The service refuses this at close time, so
             // reaching here means a job closed before that rule existed.
@@ -134,14 +149,16 @@ public class RiderChargeService {
      * settlement a second time.
      */
     private RiderCharge takeFromDeposit(ServiceJobClosedEvent event, RiderCharge charge) {
-        Rider rider = riders.findById(event.riderId()).orElseThrow();
-        long covered = Math.min(event.totalCostPaise(), Math.max(0, rider.getDepositHeldPaise()));
+        Rider rider = riderDepositAccess.lock(event.riderId());
+        var existing = charges.findByServiceJobId(event.jobId());
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        long covered = deposits.deductForRepair(rider, event.jobId(), event.totalCostPaise());
         long rest = event.totalCostPaise() - covered;
 
         RiderCharge first = null;
         if (covered > 0) {
-            rider.setDepositHeldPaise(rider.getDepositHeldPaise() - covered);
-            riders.save(rider);
             charge.setAmountPaise(covered);
             charge.settle(clock.now());
             first = charges.saveAndFlush(charge);

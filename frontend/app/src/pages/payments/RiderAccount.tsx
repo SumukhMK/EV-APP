@@ -38,8 +38,8 @@ import { MandatoryLabel } from '../../components/form/MandatoryLabel';
 
 type Show = 'all' | 'payments' | 'rent' | 'charges';
 const SHOWS: Record<Show, AccountLineKind[]> = {
-  all: ['RENT', 'CHARGE', 'PAYMENT', 'REVERSAL', 'DEPOSIT', 'COMPANY'],
-  payments: ['PAYMENT', 'REVERSAL'],
+  all: ['RENT', 'CHARGE', 'PAYMENT', 'REVERSAL', 'DEPOSIT', 'DEPOSIT_TOP_UP', 'DEPOSIT_REFUND', 'COMPANY'],
+  payments: ['PAYMENT', 'REVERSAL', 'DEPOSIT_TOP_UP', 'DEPOSIT_REFUND'],
   rent: ['RENT'],
   charges: ['CHARGE', 'DEPOSIT', 'COMPANY'],
 };
@@ -61,7 +61,11 @@ function what(l: AccountLine): { title: string; detail: string } {
     case 'REVERSAL':
       return { title: `Payment reversed · ${l.method ? PAYMENT_METHOD_LABEL[l.method] : ''}`, detail: l.reason ?? '' };
     case 'DEPOSIT':
-      return { title: 'Repair · from security deposit', detail: 'Taken out of the deposit — not added to what the rider owes' };
+      return { title: l.note ?? 'Service cost deducted from deposit', detail: '' };
+    case 'DEPOSIT_TOP_UP':
+      return { title: l.note ?? 'Paid for deposit top-up', detail: '' };
+    case 'DEPOSIT_REFUND':
+      return { title: l.note ?? 'Deposit refunded', detail: '' };
     case 'COMPANY':
       return { title: 'Repair · paid by the company', detail: 'The company bears this — the rider owes nothing for it' };
   }
@@ -73,6 +77,8 @@ const DOT: Record<AccountLineKind, string> = {
   PAYMENT: tones.good.fg,
   REVERSAL: tones.bad.fg,
   DEPOSIT: tones.warn.fg,
+  DEPOSIT_TOP_UP: tones.good.fg,
+  DEPOSIT_REFUND: tones.neutral.fg,
   COMPANY: neutral[500],
 };
 
@@ -170,7 +176,7 @@ export function RiderAccount() {
             <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', background: DOT[l.kind], flex: 'none' }} />
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ fontSize: 14 }}>{w.title}</Typography>
-              <Typography sx={{ fontSize: 12, color: neutral[500] }}>{w.detail}</Typography>
+              {w.detail && <Typography sx={{ fontSize: 12, color: neutral[500] }}>{w.detail}</Typography>}
             </Box>
           </Box>
         );
@@ -235,7 +241,8 @@ export function RiderAccount() {
           const byCompany = a.lines.filter((l) => l.kind === 'COMPANY').reduce((t, l) => t + l.amount, 0);
           return (
             <Typography sx={{ mt: 2, fontSize: 13, color: neutral[400] }}>
-              Security deposit held <b>{money(a.depositHeld)}</b>
+              Available deposit balance <b>{a.availableDepositBalance === null ? 'Not recorded' : money(a.availableDepositBalance ?? a.depositHeld)}</b>
+              {a.depositPlan != null && <> · Deposit plan {money(a.depositPlan)}</>}
               {fromDeposit > 0 ? ` · ${money(fromDeposit)} taken from it for repairs` : ''}
               {a.depositShort > 0 ? (
                 <Box component="span" sx={{ color: tones.warn.fg }}> · short by {money(a.depositShort)} — to be topped up</Box>
@@ -278,7 +285,7 @@ export function RiderAccount() {
                         <Typography sx={{ fontSize: 14 }}>{w.title}</Typography>
                         <Typography sx={{ fontSize: 12, color: neutral[500] }}>
                           {formatDate(l.date)}
-                          {l.by ? ` · ${l.by}` : ''} · {w.detail}
+                          {l.by ? ` · ${l.by}` : ''}{w.detail ? ` · ${w.detail}` : ''}
                         </Typography>
                       </Box>
                     </Box>

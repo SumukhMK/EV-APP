@@ -49,6 +49,10 @@ export function getRider(id: string): Promise<RiderDetail> {
   return request<RiderDetail>(`/riders/${encodeURIComponent(id)}`);
 }
 
+export function recordDepositTopUp(id: string, amount: number, reference: string): Promise<void> {
+  return request(`/riders/${encodeURIComponent(id)}/deposit/top-ups`, { method: 'POST', body: { amount, reference } });
+}
+
 export function listAssignableRiders(): Promise<Rider[]> {
   return request<Rider[]>('/riders/assignable');
 }

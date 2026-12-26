@@ -52,26 +52,33 @@ public class RiderAccounts {
     private final RiderChargeRepository charges;
     private final PaymentPeriodRepository periods;
     private final PaymentCollectionRepository collections;
+    private final DepositLedger deposits;
 
     public RiderAccounts(AssignmentQuery assignments, RiderChargeRepository charges,
-                         PaymentPeriodRepository periods, PaymentCollectionRepository collections) {
+                         PaymentPeriodRepository periods, PaymentCollectionRepository collections, DepositLedger deposits) {
         this.assignments = assignments;
         this.charges = charges;
         this.periods = periods;
         this.collections = collections;
+        this.deposits = deposits;
     }
 
     /**
-     * DEPOSIT and COMPANY are repairs someone else paid for — taken from the
-     * deposit, or absorbed by the company. Shown so the account explains every
-     * repair; they never change what the rider owes.
+     * Deposit activity and company-paid repairs are shown in the statement.
+     * The running balance changes only for rent, rider charges, payments and reversals.
      */
-    public enum LineKind { RENT, CHARGE, PAYMENT, REVERSAL, DEPOSIT, COMPANY }
+    public enum LineKind {
+        RENT, CHARGE, PAYMENT, REVERSAL, DEPOSIT, DEPOSIT_TOP_UP, DEPOSIT_REFUND, COMPANY;
+
+        boolean affectsDues() {
+            return this == RENT || this == CHARGE || this == PAYMENT || this == REVERSAL;
+        }
+    }
 
     /**
      * One line of the account, oldest first.
      *
-     * @param amount  positive adds to what is owed (rent, a charge, a reversal), negative takes off (a payment)
+     * @param amount  signed amount for dues activity, or collected, deducted or refunded amount for deposit activity
      * @param balance what was owed right after this line
      * @param to      last day a rent line covers; null for the others
      * @param payment the payment row, for payment and reversal lines
@@ -123,6 +130,15 @@ public class RiderAccounts {
 
     @Transactional(readOnly = true)
     public Account of(Rider rider, LocalDate today) {
+        return of(rider, today, List.of());
+    }
+
+    @Transactional(readOnly = true)
+    public Account statementOf(Rider rider, LocalDate today) {
+        return of(rider, today, deposits.statementEntriesFor(rider.getId()));
+    }
+
+    private Account of(Rider rider, LocalDate today, List<DepositLedger.StatementEntry> depositEntries) {
         LocalDate since = assignments.billingStartedOn(rider.getId()).orElse(null);
         BillingPeriod period = BillingPeriod.current(rider.getBillingDay(),
                 since != null ? since : rider.getOnboardedOn(), today);
@@ -172,7 +188,7 @@ public class RiderAccounts {
 
         return new Account(since, period, rent, chargeTotal, paid, weekRent, late.days(), late.weekEnd(),
                 late.partlyPaid(), lastPayment,
-                lines(weekly(segments, rider.getBillingDay(), plan, perDay), counted, paidElsewhere, payments));
+                lines(weekly(segments, rider.getBillingDay(), plan, perDay), counted, paidElsewhere, payments, depositEntries));
     }
 
     /**
@@ -352,7 +368,7 @@ public class RiderAccounts {
     }
 
     private static List<Line> lines(List<Segment> segments, List<RiderCharge> counted, List<RiderCharge> paidElsewhere,
-                                    List<PaymentCollection> payments) {
+                                    List<PaymentCollection> payments, List<DepositLedger.StatementEntry> depositEntries) {
         record Item(LocalDate date, Instant at, int order, LineKind kind, long amount, Segment seg,
                     PaymentCollection payment, RiderCharge charge) {}
         List<Item> items = new ArrayList<>();
@@ -373,14 +389,17 @@ public class RiderAccounts {
             items.add(new Item(dateOf(p.getCollectedOn()), p.getCollectedOn(), 2,
                     p.isReversal() ? LineKind.REVERSAL : LineKind.PAYMENT, -p.getAmountPaise(), null, p, null));
         }
+        for (DepositLedger.StatementEntry entry : depositEntries) {
+            LineKind kind = entry.kind() == DepositLedger.Kind.REFUND ? LineKind.DEPOSIT_REFUND : LineKind.DEPOSIT_TOP_UP;
+            items.add(new Item(dateOf(entry.at()), entry.at(), 2, kind,
+                    entry.amountPaise(), null, null, null));
+        }
         items.sort(Comparator.comparing(Item::date).thenComparing(Item::order).thenComparing(Item::at));
 
         List<Line> out = new ArrayList<>(items.size());
         long balance = 0;
         for (Item i : items) {
-            // Paid by the deposit or the company: on the account, not owed.
-            boolean owed = i.kind() != LineKind.DEPOSIT && i.kind() != LineKind.COMPANY;
-            if (owed) balance += i.amount();
+            if (i.kind().affectsDues()) balance += i.amount();
             Segment s = i.seg();
             out.add(new Line(i.date(), i.at(), i.kind(), i.amount(), balance,
                     s == null ? null : s.end(), s == null ? 0 : s.days(), s != null && s.billed(),

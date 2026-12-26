@@ -388,6 +388,11 @@ public class DevFleetSeeder implements ApplicationRunner {
                         s.localAddress(), s.city(), s.state(), s.pin(), s.pan(), s.dl(),
                         s.platform().substring(0, 2).toUpperCase() + s.phone().substring(5),
                         at(onboardedOn, 10), at(onboardedOn, 10));
+                jdbc.update("UPDATE riders SET deposit_plan_paise = ? WHERE id = ?", s.depositRupees() * 100, id);
+                jdbc.update("""
+                        INSERT INTO rider_deposit_entries (tenant_id, rider_id, kind, source_id, amount_paise, recorded_at)
+                        VALUES (?, ?, 'OPENING', ?, ?, ?)
+                        """, tenantId, id, id, s.depositPaidRupees() * 100, at(onboardedOn, 10));
                 riders.add(new RiderRow(id, code, s, null, null, null));
             }
         }
@@ -459,12 +464,12 @@ public class DevFleetSeeder implements ApplicationRunner {
         private void closedAssignment(RiderRow r, String registryId, LocalDate startedOn, LocalDate endedOn, String reason,
                                       String condition, String nextState, String damageNotes, String closedBy,
                                       Long outstandingRent, Long depositRefund, String approvedBy) {
-            jdbc.update("""
+            UUID assignmentId = jdbc.queryForObject("""
                     INSERT INTO assignments (tenant_id, rider_id, vehicle_id, started_on, ended_on, reason, return_condition,
                         next_vehicle_state, damage_notes, outstanding_rent_paise, deposit_refund_paise, closed_by,
                         settlement_approved_by, settlement_approved_on, created_on)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-                    """, tenantId, r.id(), vehicles.get(registryId), startedOn, endedOn, reason, condition, nextState,
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
+                    """, UUID.class, tenantId, r.id(), vehicles.get(registryId), startedOn, endedOn, reason, condition, nextState,
                     damageNotes, outstandingRent, depositRefund, closedBy,
                     approvedBy, approvedBy == null ? null : at(endedOn.plusDays(1), 12), at(startedOn, 9));
             lifecycle(vehicles.get(registryId), "READY_TO_DEPLOY", "DEPLOYED", "Assigned to " + r.seed().name(),
@@ -472,7 +477,11 @@ public class DevFleetSeeder implements ApplicationRunner {
             lifecycle(vehicles.get(registryId), "DEPLOYED", "RETURNED", "Returned by " + r.seed().name() + " — " + reason.toLowerCase().replace('_', ' '),
                     closedBy, at(endedOn, 17));
             if (approvedBy != null && depositRefund != null && depositRefund > 0) {
-                jdbc.update("UPDATE riders SET deposit_held_paise = greatest(0, deposit_held_paise - ?) WHERE id = ?", depositRefund, r.id());
+                jdbc.update("""
+                        INSERT INTO rider_deposit_entries (tenant_id, rider_id, kind, source_id, amount_paise, recorded_at)
+                        VALUES (?, ?, 'REFUND', ?, ?, ?)
+                        """, tenantId, r.id(), assignmentId, -depositRefund, at(endedOn.plusDays(1), 12));
+                jdbc.update("UPDATE riders SET deposit_held_paise = deposit_held_paise - ? WHERE id = ?", depositRefund, r.id());
             }
         }
 

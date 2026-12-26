@@ -17,6 +17,10 @@ import org.springframework.data.repository.query.Param;
  */
 public interface RiderRepository extends JpaRepository<Rider, UUID> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Rider r where r.id = :id")
+    Optional<Rider> findForDepositUpdate(@Param("id") UUID id);
+
     /**
      * Written out, not derived. Spring Data renders ...IgnoreCase as
      * UPPER(col) = UPPER(?), which cannot use an index. RLS scopes this to the

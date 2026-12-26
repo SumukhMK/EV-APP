@@ -58,6 +58,7 @@ public class AssignmentService {
     private final VehicleTransitions vehicleTransitions;
     private final ServiceJobFacade serviceJobs;
     private final com.evrental.payment.SettlementLedger settlements;
+    private final com.evrental.payment.DepositLedger deposits;
     private final com.evrental.rider.RiderPaymentStatusQuery dues;
 
     public AssignmentService(AssignmentRepository assignments,
@@ -66,6 +67,7 @@ public class AssignmentService {
                              VehicleTransitions vehicleTransitions,
                              ServiceJobFacade serviceJobs,
                              com.evrental.payment.SettlementLedger settlements,
+                             com.evrental.payment.DepositLedger deposits,
                              com.evrental.rider.RiderPaymentStatusQuery dues) {
         this.assignments = assignments;
         this.riders = riders;
@@ -73,6 +75,7 @@ public class AssignmentService {
         this.vehicleTransitions = vehicleTransitions;
         this.serviceJobs = serviceJobs;
         this.settlements = settlements;
+        this.deposits = deposits;
         this.dues = dues;
     }
 
@@ -275,7 +278,8 @@ public class AssignmentService {
         }
         requireWithinAssignment(request.returnedOn(), open, "returnedOn", "Return date");
         // The register holds the deposit; it cannot give back more than it holds.
-        if (request.depositRefund() > rider.getDepositHeldPaise()) {
+        if (request.depositRefund() > 0
+                && request.depositRefund() > deposits.requireAvailable(rider.getId(), "depositRefund")) {
             throw new ValidationException("depositRefund", "Deposit refund cannot be more than the deposit held");
         }
 
@@ -436,7 +440,7 @@ public class AssignmentService {
      */
     @Transactional
     public SettlementResponse approveSettlement(UUID assignmentId, String actorName) {
-        Assignment row = assignments.findById(assignmentId)
+        Assignment row = assignments.findForSettlementApproval(assignmentId)
                 .orElseThrow(() -> NotFoundException.of("Assignment", assignmentId));
         if (row.getEndedOn() == null) {
             throw new ConflictException("This assignment is still open; there is nothing to settle");
@@ -450,7 +454,7 @@ public class AssignmentService {
                 row.getRiderId(),
                 row.getOutstandingRentPaise() == null ? 0 : row.getOutstandingRentPaise(),
                 row.getDepositRefundPaise() == null ? 0 : row.getDepositRefundPaise(),
-                row.getClosedAt());
+                row.getClosedAt(), row.getId());
 
         row.setSettlementApprovedBy(actorName);
         row.setSettlementApprovedOn(java.time.Instant.now());

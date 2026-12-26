@@ -8,7 +8,7 @@ import type {
   RiderDetail,
   RiderAssignmentRow,
 } from '../../types';
-import { riders } from '../../mocks/riders';
+import { confirmedRiderDeposits, depositMovements, riderDeposit, riderDepositPlans, riders } from '../../mocks/riders';
 import { assignmentsByVehicle, vehicles } from '../../mocks/vehicles';
 import { ApiError, delay, paginate } from './client';
 import { RIDER_STATUS_LABEL } from '../labels';
@@ -66,7 +66,41 @@ export async function decideKyc(id: string, decision: 'VERIFIED' | 'REJECTED'): 
 
 
 /** Date of birth and gender of riders onboarded this session, shown on the detail page. */
-const idCardExtras = new Map<string, Pick<RiderDetail, 'dateOfBirth' | 'gender'>>();
+const detailExtras = new Map<string, Pick<RiderDetail, 'dateOfBirth' | 'gender' | 'depositPaid'>>();
+
+function depositRider(id: string) {
+  const rider = riders.find((r) => r.id === id);
+  if (!rider) throw new ApiError('Rider not found', 404);
+  return rider;
+}
+
+function checkDepositAmount(field: string, amount: number) {
+  if (amount % 100 !== 0) {
+    throw new ApiError('Enter whole rupees — no paise.', 422, field, { code: 'NOT_WHOLE_RUPEES' });
+  }
+}
+
+export async function recordDepositTopUp(id: string, amount: number, reference: string): Promise<void> {
+  const rider = depositRider(id);
+  checkDepositAmount('amount', amount);
+  if (amount <= 0) throw new ApiError('Enter a top-up greater than zero', 422, 'amount');
+  const current = riderDeposit(rider);
+  if (current.availableDepositBalance == null || current.depositPlan == null) {
+    throw new ApiError("This rider has no recorded available deposit balance", 422, 'amount',
+      { code: 'DEPOSIT_BALANCE_UNCONFIRMED' });
+  }
+  const key = `${id}:${reference}`;
+  const previous = depositMovements.get(key);
+  if (previous != null) {
+    if (previous.amount === amount) return;
+    throw new ApiError('This top-up was already recorded with a different amount', 409);
+  }
+  if (amount > current.depositPlan - rider.depositHeld) {
+    throw new ApiError('Top-up cannot be more than the amount needed to reach the deposit plan', 422, 'amount');
+  }
+  rider.depositHeld += amount;
+  depositMovements.set(key, { kind: 'TOP_UP', riderId: id, amount, recordedAt: new Date().toISOString() });
+}
 
 export async function getRider(id: string): Promise<RiderDetail> {
   const r = riders.find((x) => x.id === id);
@@ -91,7 +125,7 @@ export async function getRider(id: string): Promise<RiderDetail> {
         })),
     )
     .sort((a, b) => b.startedOn.localeCompare(a.startedOn));
-  return delay({ ...r, ...idCardExtras.get(id), assignments });
+  return delay({ ...r, ...detailExtras.get(id), ...riderDeposit(r), assignments });
 }
 
 /**
@@ -125,6 +159,9 @@ export async function onboardRider(body: OnboardRiderRequest): Promise<Rider> {
   if (riders.some((r) => r.phone === phone)) {
     throw new ApiError('A rider with this phone number is already on the register', 409, 'phone');
   }
+  if (body.depositPaid != null && body.depositPaid > body.depositPlan) {
+    throw new ApiError('Deposit paid cannot be more than the deposit plan', 422, 'depositPaid');
+  }
   const created: Rider = {
     id: nextRiderId(),
     name: body.name.trim(),
@@ -132,7 +169,7 @@ export async function onboardRider(body: OnboardRiderRequest): Promise<Rider> {
     status: 'ACTIVE',
     kycStatus: 'PENDING',
     planAmount: body.planAmount,
-    depositHeld: body.depositPlan,
+    depositHeld: body.depositPaid ?? 0,
     billingDay: body.billingDay,
     currentVehicleId: null,
     onboardedOn: body.onboardedOn,
@@ -144,10 +181,13 @@ export async function onboardRider(body: OnboardRiderRequest): Promise<Rider> {
   };
   riders.unshift(created);
   // The register row has no such columns; the detail view does.
-  idCardExtras.set(created.id, { dateOfBirth: body.dateOfBirth ?? null, gender: body.gender ?? null });
-  // `depositPaid` is recorded against the rider's ledger server-side; the
-  // register holds the deposit plan, which is what a deboard settles against.
-  void body.depositPaid;
+  detailExtras.set(created.id, {
+    dateOfBirth: body.dateOfBirth ?? null,
+    gender: body.gender ?? null,
+    depositPaid: body.depositPaid ?? null,
+  });
+  riderDepositPlans.set(created.id, body.depositPlan);
+  if (body.depositPaid != null) confirmedRiderDeposits.set(created.id, body.depositPaid);
   return delay(created, 420);
 }
 

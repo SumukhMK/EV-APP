@@ -72,6 +72,7 @@ public class PaymentRunService {
     private final RiderAccounts accounts;
     private final JdbcTemplate jdbc;
     private final ReceiptDocuments receiptDocuments;
+    private final DepositLedger deposits;
 
     public PaymentRunService(PaymentPeriodRepository periods,
                              PaymentCollectionRepository collections,
@@ -84,7 +85,7 @@ public class PaymentRunService {
                              BillingClock clock,
                              JdbcTemplate jdbc,
                              RiderAccounts accounts,
-                             ReceiptDocuments receiptDocuments) {
+                             ReceiptDocuments receiptDocuments, DepositLedger deposits) {
         this.periods = periods;
         this.collections = collections;
         this.charges = charges;
@@ -97,6 +98,7 @@ public class PaymentRunService {
         this.jdbc = jdbc;
         this.accounts = accounts;
         this.receiptDocuments = receiptDocuments;
+        this.deposits = deposits;
     }
 
     // -----------------------------------------------------------------------
@@ -173,7 +175,7 @@ public class PaymentRunService {
         Rider rider = riders.findByRiderCode(riderCode)
                 .orElseThrow(() -> NotFoundException.of("Rider", riderCode));
         LocalDate today = clock.today();
-        RiderAccounts.Account a = accounts.of(rider, today);
+        RiderAccounts.Account a = accounts.statementOf(rider, today);
 
         Map<UUID, String> names = userNames(a.lines().stream()
                 .map(RiderAccounts.Line::payment).filter(Objects::nonNull)
@@ -190,7 +192,9 @@ public class PaymentRunService {
             String note = switch (l.kind()) {
                 case CHARGE -> l.charge().getServiceJobId() != null || l.charge().getVehicleId() != null
                         ? "Repair" : "Unpaid when the bike was returned";
-                case DEPOSIT -> "Repair · taken from the security deposit";
+                case DEPOSIT -> "Service cost deducted from deposit";
+                case DEPOSIT_TOP_UP -> "Paid for deposit top-up";
+                case DEPOSIT_REFUND -> "Deposit refunded";
                 case COMPANY -> "Repair · paid by the company";
                 default -> null;
             };
@@ -207,14 +211,17 @@ public class PaymentRunService {
         }
         java.util.Collections.reverse(lines);
 
+        Long availableDepositBalance = deposits.available(rider.getId());
+        Long depositPlan = rider.getDepositPlanPaise();
         return new CollectionResponses.Account(rider.getRiderCode(), rider.getName(), rider.getPhone(),
                 assignments.currentVehicleIdOf(rider.getId()), rider.getStatus() == RiderStatus.ACTIVE,
                 rider.getPlanAmountPaise(), RiderAccounts.perDay(rider.getPlanAmountPaise()),
                 rider.getDepositHeldPaise(),
                 // Only while the rider still has a bike: after a return the
                 // deposit is being handed back, not topped up.
-                rider.getStatus() == RiderStatus.ACTIVE && rider.getDepositPaidPaise() != null
-                        ? Math.max(0, rider.getDepositPaidPaise() - rider.getDepositHeldPaise()) : 0,
+                rider.getStatus() == RiderStatus.ACTIVE && availableDepositBalance != null && depositPlan != null
+                        ? Math.max(0, depositPlan - availableDepositBalance) : 0,
+                depositPlan, availableDepositBalance,
                 usualMethod(rider),
                 a.balance(), a.owed() > 0 ? a.daysOverdue() : 0, a.owed() > 0 ? a.lateSince() : null,
                 a.owed() > 0 && a.daysOverdue() > 0 ? DunningStage.forDays(a.daysOverdue()) : null,

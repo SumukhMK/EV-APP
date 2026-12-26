@@ -38,6 +38,7 @@ import org.hibernate.annotations.UpdateTimestamp;
  * nothing reads it back until a KYC verification step needs to.
  */
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "riders")
 public class Rider {
 
@@ -89,6 +90,17 @@ public class Rider {
 
     @Column(name = "deposit_held_paise", nullable = false)
     private long depositHeldPaise;
+
+    @Column(name = "deposit_plan_paise")
+    private Long depositPlanPaise;
+
+    public Long getDepositPlanPaise() {
+        return depositPlanPaise;
+    }
+
+    public void setDepositPlanPaise(Long depositPlanPaise) {
+        this.depositPlanPaise = depositPlanPaise;
+    }
 
     @Enumerated(EnumType.STRING)
     @Column(name = "billing_day", nullable = false)

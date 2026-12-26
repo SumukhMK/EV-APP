@@ -1,6 +1,5 @@
 package com.evrental.payment;
 
-import com.evrental.rider.Rider;
 import com.evrental.rider.RiderRepository;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -26,11 +25,13 @@ public class SettlementLedger {
     private final RiderChargeRepository charges;
     private final RiderRepository riders;
     private final BillingClock clock;
+    private final DepositLedger deposits;
 
-    public SettlementLedger(RiderChargeRepository charges, RiderRepository riders, BillingClock clock) {
+    public SettlementLedger(RiderChargeRepository charges, RiderRepository riders, BillingClock clock, DepositLedger deposits) {
         this.charges = charges;
         this.riders = riders;
         this.clock = clock;
+        this.deposits = deposits;
     }
 
     /**
@@ -47,7 +48,7 @@ public class SettlementLedger {
      */
     @Transactional
     public UUID settle(UUID tenantId, UUID riderId, long outstandingRentPaise, long depositRefundPaise,
-                       java.time.Instant returnedAt) {
+                       java.time.Instant returnedAt, UUID assignmentId) {
         UUID chargeId = null;
 
         // What the rider still owed at return is decided on the deboard form
@@ -75,15 +76,7 @@ public class SettlementLedger {
         }
 
         if (depositRefundPaise > 0) {
-            Rider rider = riders.findById(riderId).orElse(null);
-            if (rider != null) {
-                // Floored at zero rather than allowed negative: a refund
-                // larger than the balance is a data problem, and a negative
-                // deposit would spread it silently into every later run.
-                long remaining = Math.max(0, rider.getDepositHeldPaise() - depositRefundPaise);
-                rider.setDepositHeldPaise(remaining);
-                riders.save(rider);
-            }
+            deposits.refund(riderId, assignmentId, depositRefundPaise);
         }
 
         return chargeId;

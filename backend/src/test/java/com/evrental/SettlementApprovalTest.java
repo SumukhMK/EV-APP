@@ -69,17 +69,45 @@ class SettlementApprovalTest extends AssignmentTestBase {
                 .andExpect(jsonPath("$[0].approvedOn").doesNotExist());
     }
 
+    private static final String REFUND_EVENTS = "$.content[?(@.action == 'Deposit refunded')]";
+    private static final String REFUND_LINES = "$.lines[?(@.kind == 'DEPOSIT_REFUND')]";
+
     /** Rent owed becomes a charge; the refund draws the deposit down. */
     @Test
     void approvingWritesBothFactsToTheLedger() throws Exception {
         assign(RIDER_A, VEHICLE_READY);
         deboard(RIDER_A, VEHICLE_READY, 120000L, 300000L);
 
-        mvc.perform(post("/api/v1/assignments/settlements/" + pendingId() + "/approve")
-                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
+        String token = tokenFor(ADMIN_EMAIL);
+        String approvalPath = "/api/v1/assignments/settlements/" + pendingId() + "/approve";
+        mvc.perform(get("/api/v1/audit").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(REFUND_EVENTS).isEmpty());
+        String accountPath = "/api/v1/payments/riders/" + RIDER_A_CODE + "/account";
+        mvc.perform(get(accountPath).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(REFUND_LINES).isEmpty());
+
+        mvc.perform(post(approvalPath).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.approvedBy").value("Meenakshi Iyer"))
                 .andExpect(jsonPath("$.approvedOn").isNotEmpty());
+        mvc.perform(post(approvalPath).header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/audit").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(REFUND_EVENTS, org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath(REFUND_EVENTS + ".actor").value("Meenakshi Iyer"))
+                .andExpect(jsonPath(REFUND_EVENTS + ".entity").value("Rider · " + RIDER_A_CODE))
+                .andExpect(jsonPath(REFUND_EVENTS + ".after").value("Refunded ₹3000"));
+        mvc.perform(get(accountPath).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(REFUND_LINES, org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath(REFUND_LINES + ".note").value("Deposit refunded"))
+                .andExpect(jsonPath(REFUND_LINES + ".amount").value(300000))
+                .andExpect(jsonPath(REFUND_LINES + ".balance").value(120000))
+                .andExpect(jsonPath("$.paid").value(0))
+                .andExpect(jsonPath("$.owes").value(120000));
 
         Integer charges = superAdmin(jdbc -> jdbc.queryForObject("""
                 SELECT count(*) FROM rider_charges
@@ -91,6 +119,11 @@ class SettlementApprovalTest extends AssignmentTestBase {
 
         org.assertj.core.api.Assertions.assertThat(charges).isEqualTo(1);
         org.assertj.core.api.Assertions.assertThat(deposit).isZero();
+        mvc.perform(get("/api/v1/riders/" + RIDER_A_CODE)
+                        .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.depositPlan").value(300000))
+                .andExpect(jsonPath("$.availableDepositBalance").value(0));
     }
 
     /** Approving twice would raise a second charge for the same rent. */

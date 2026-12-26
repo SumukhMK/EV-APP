@@ -167,6 +167,11 @@ public abstract class ServiceJobTestBase extends PostgresTestBase {
                     + "VALUES (?, ?, ?, 'Test Rider', '9000000001', 'ACTIVE', 'PENDING', "
                     + "175000, 300000, 'MONDAY', 'MONDAY', 'UPI', 'Zomato', CURRENT_DATE, ?)",
                     RIDER_ID, RIDER_CODE, TENANT, aadhaarCipher.encrypt("999988887777"));
+            jdbc.update("UPDATE riders SET deposit_plan_paise = 300000 WHERE id = ?", RIDER_ID);
+            jdbc.update("""
+                    INSERT INTO rider_deposit_entries (tenant_id, rider_id, kind, source_id, amount_paise, recorded_at)
+                    VALUES (?, ?, 'OPENING', ?, 300000, now())
+                    """, TENANT, RIDER_ID, RIDER_ID);
             jdbc.update("INSERT INTO rider_code_counters (tenant_id, next_no) VALUES (?, 2)", TENANT);
             return null;
         });

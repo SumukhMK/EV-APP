@@ -9,6 +9,7 @@ import { ONBOARD_RIDER_DEFAULTS, onboardRiderSchema } from './rider';
  */
 const valid = {
   ...ONBOARD_RIDER_DEFAULTS,
+  depositPaidRupees: 0,
   aadhaarNumber: '234567890124',
   name: 'Test Rider',
   permanentAddress: 'HSR Layout, Bengaluru',

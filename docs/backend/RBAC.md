@@ -85,6 +85,8 @@ Go-live rule: the frontend hides sections, **gates routes** and hides CTAs per r
 | | FS | same (payment history read-only) | KYC/contact/commercial | Assign · Exchange · Deboard |
 | Onboard rider | SA, FA, FS | all KYC fields | all | Save |
 | Assign / Exchange | SA, FA, FS | all | all | Confirm |
+| Rider security deposit | SA, FA | Deposit plan and available balance | Received top-ups | Record top-up |
+| | FS | Deposit plan and available balance | — | — |
 | Deboard | SA, FA, FS | return condition, deposit, dues | all | Settle & close (money-touching — conflict #4) |
 
 ### Money (SA, FA only — FS and SM never see the section)

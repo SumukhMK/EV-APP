@@ -117,9 +117,9 @@ class RiderOnboardDetailsTest extends RiderTestBase {
                 .andExpect(jsonPath("$.panNumber").doesNotExist());
     }
 
-    /** Deposit paid defaults to the plan, because that is what onboarding means. */
+    /** An omitted payment leaves the opening balance unverified. */
     @Test
-    void anUnstatedDepositPaidDefaultsToThePlan() throws Exception {
+    void anUnstatedDepositPaidLeavesTheOpeningBalanceUnverified() throws Exception {
         MvcResult created = mvc.perform(post("/api/v1/riders")
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -133,7 +133,10 @@ class RiderOnboardDetailsTest extends RiderTestBase {
         mvc.perform(get("/api/v1/riders/" + id)
                         .header("Authorization", "Bearer " + tokenFor(ADMIN_EMAIL)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.depositPaid").value(300000));
+                .andExpect(jsonPath("$.depositPlan").value(300000))
+                .andExpect(jsonPath("$.depositPaid").doesNotExist())
+                .andExpect(jsonPath("$.availableDepositBalance").hasJsonPath())
+                .andExpect(jsonPath("$.availableDepositBalance").doesNotExist());
     }
 
     /** The Aadhaar card carries both; the register keeps them. */

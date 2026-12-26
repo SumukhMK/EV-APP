@@ -14,7 +14,7 @@ import type {
   StaffTotal,
   TodayCollections,
 } from '../types';
-import { riders } from './riders';
+import { depositMovements, riderDeposit, riders } from './riders';
 import { riderCharges } from './riderCharges';
 
 /**
@@ -151,6 +151,8 @@ function accountOf(rider: Rider): RiderAccount {
   seed();
   const weeks = rentWeeks(rider);
   const charges = openCharges(rider.id);
+  const deductions = riderCharges.filter((c) => c.riderId === rider.id && c.liability === 'DEPOSIT' && c.status === 'SETTLED');
+  const depositEntries = Array.from(depositMovements.values()).filter((entry) => entry.riderId === rider.id);
   const paid = payments.filter((p) => p.riderKey === rider.id);
   const reversedIds = new Set(paid.filter((p) => p.reversesId).map((p) => p.reversesId));
 
@@ -165,13 +167,23 @@ function accountOf(rider: Rider): RiderAccount {
         reference: null, by: null, reason: null, reversed: false, canReverse: false, reverseBlock: null, needsDetailedReason: false, receiptIssuedAt: null,
       },
     })),
-    ...charges.map<Item>((c) => ({
+    ...[...charges, ...deductions].map<Item>((c) => ({
       at: dayjs(c.createdOn).toISOString(),
       order: 1,
       line: {
-        kind: 'CHARGE', date: c.createdOn, at: dayjs(c.createdOn).toISOString(), amount: c.amount, to: null, days: 0,
-        locked: false, note: 'Repair', paymentId: null, receiptNo: null, method: null, reference: null, by: null,
+        kind: c.liability === 'DEPOSIT' ? 'DEPOSIT' : 'CHARGE', date: iso(dayjs(c.createdOn)), at: dayjs(c.createdOn).toISOString(), amount: c.amount, to: null, days: 0,
+        locked: false, note: c.liability === 'DEPOSIT' ? 'Service cost deducted from deposit' : 'Repair', paymentId: null, receiptNo: null, method: null, reference: null, by: null,
         reason: null, reversed: false, canReverse: false, reverseBlock: null, needsDetailedReason: false, receiptIssuedAt: null,
+      },
+    })),
+    ...depositEntries.map<Item>((entry) => ({
+      at: entry.recordedAt,
+      order: 2,
+      line: {
+        kind: entry.kind === 'REFUND' ? 'DEPOSIT_REFUND' : 'DEPOSIT_TOP_UP', date: iso(dayjs(entry.recordedAt)), at: entry.recordedAt, amount: entry.amount,
+        to: null, days: 0, locked: false, note: entry.kind === 'REFUND' ? 'Deposit refunded' : 'Paid for deposit top-up', paymentId: null, receiptNo: null,
+        method: null, reference: null, by: null, reason: null, reversed: false, canReverse: false,
+        reverseBlock: null, needsDetailedReason: false, receiptIssuedAt: null,
       },
     })),
     ...paid.map<Item>((p) => ({
@@ -191,7 +203,9 @@ function accountOf(rider: Rider): RiderAccount {
 
   let balance = 0;
   const lines = items.map<AccountLine>((i) => {
-    balance += i.line.amount;
+    if (i.line.kind === 'RENT' || i.line.kind === 'CHARGE' || i.line.kind === 'PAYMENT' || i.line.kind === 'REVERSAL') {
+      balance += i.line.amount;
+    }
     return { ...i.line, balance };
   });
 
@@ -225,7 +239,8 @@ function accountOf(rider: Rider): RiderAccount {
     planAmount: rider.planAmount,
     perDayAmount: Math.round(rider.planAmount / 700) * 100,
     depositHeld: rider.depositHeld,
-    depositShort: 0,
+    ...riderDeposit(rider),
+    depositShort: depositShort(rider),
     usualMethod: rider.paymentMode,
     owes,
     daysLate,
@@ -237,6 +252,12 @@ function accountOf(rider: Rider): RiderAccount {
     paid: paidTotal,
     lines: lines.reverse(),
   };
+}
+
+function depositShort(rider: Rider) {
+  const { depositPlan, availableDepositBalance } = riderDeposit(rider);
+  return rider.status === 'ACTIVE' && depositPlan != null && availableDepositBalance != null
+    ? Math.max(0, depositPlan - availableDepositBalance) : 0;
 }
 
 function rowOf(rider: Rider): CollectionRow {

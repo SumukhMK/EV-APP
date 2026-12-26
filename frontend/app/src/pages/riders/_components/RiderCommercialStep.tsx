@@ -166,6 +166,7 @@ export function RiderCommercialStep({ step }: { step: number }) {
             render={({ field, fieldState }) => (
               <TextField
                 label={<>Deposit paid (₹) <MandatoryLabel /></>}
+                placeholder="Enter 0 if none paid"
                 value={Number.isFinite(field.value) ? String(field.value) : ''}
                 onChange={(e) => {
                   const digits = digitsOnly(e.target.value, 6);
@@ -182,8 +183,8 @@ export function RiderCommercialStep({ step }: { step: number }) {
 
           <DerivedField
             label="Security deposit pending"
-            value={rupeesWithSymbol(Math.max(0, (depositRupees - depositPaidRupees) * 100))}
-            derivation={`Plan ${rupeesWithSymbol(depositRupees * 100)} − paid ${rupeesWithSymbol(depositPaidRupees * 100)}`}
+            value={Number.isFinite(depositPaid) ? rupeesWithSymbol(Math.max(0, (depositRupees - depositPaidRupees) * 100)) : '—'}
+            derivation={Number.isFinite(depositPaid) ? `Plan ${rupeesWithSymbol(depositRupees * 100)} − paid ${rupeesWithSymbol(depositPaidRupees * 100)}` : 'Enter the amount paid'}
           />
           <DateField
             label={<>Onboarded on <MandatoryLabel /></>}

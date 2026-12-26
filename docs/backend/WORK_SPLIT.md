@@ -97,6 +97,8 @@ login failure has its own message:
 | Riders — list, detail, onboarding | **Abhiram** |
 | Assignments — assign, exchange, deboard, settlement | **Abhiram** |
 
+SMK owns `payment/DepositLedger`, the deposit write API, and the shared deposit response fields. The rider profile shows the recorded plan and balance and uses the API to record top-ups. Assignment settlement and workshop close post deposit movements through the payment module.
+
 ### Turning the mocks off
 
 When a backend stage is finished, **one frontend file changes** and no screen

@@ -68,6 +68,7 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('option', { name: 'Bengaluru' }));
   await user.type(screen.getByLabelText(/PIN code/), '560001');
   await user.type(screen.getByPlaceholderText('Type or pick a platform'), 'Zomato');
+  await user.type(screen.getByLabelText(/Deposit paid/), '1000');
 }
 
 beforeEach(() => {
@@ -175,7 +176,7 @@ describe('onboard rider — the confirmation lands before the route', () => {
     expect(screen.queryByText('Rider detail page')).not.toBeInTheDocument();
     // The billing weekday is selected in onboarding; the legacy payment-day field is not used.
     expect(screen.queryByRole('combobox', { name: /Payment day/ })).not.toBeInTheDocument();
-    expect(vi.mocked(onboardRider).mock.calls[0][0]).toMatchObject({ billingDay: 'MONDAY' });
+    expect(vi.mocked(onboardRider).mock.calls[0][0]).toMatchObject({ billingDay: 'MONDAY', depositPlan: 300000, depositPaid: 100000 });
     expect(screen.queryByText(/fields verified/)).not.toBeInTheDocument();
 
     // Closing the Snackbar — here by its timeout — is what moves on.

@@ -134,24 +134,42 @@ class RiderChargeTest extends ServiceJobTestBase {
                 assertThat(depositHeld()).isEqualTo(before - 85000));
         RiderCharge charge = asTenant(() -> charges.findByServiceJobId(jobRowId).orElseThrow());
         assertThat(charge.getLiability()).isEqualTo(ServiceLiability.DEPOSIT);
+        mvc.perform(get("/api/v1/riders/" + riderCode(riderId)).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableDepositBalance").value(before - 85000));
         assertThat(charge.getStatus()).isEqualTo(RiderChargeStatus.SETTLED);
+        String deduction = "$.content[?(@.action == 'Deposit deducted')]";
+        mvc.perform(get("/api/v1/audit").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(deduction, org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath(deduction + ".actor").value("Meenakshi Iyer"))
+                .andExpect(jsonPath(deduction + ".entity").value("Rider · " + riderCode(riderId)))
+                .andExpect(jsonPath(deduction + ".after").value("Deducted ₹850"));
         account()
                 .andExpect(jsonPath("$.owes").value(0))
                 .andExpect(jsonPath("$.depositHeld").value(before - 85000))
                 .andExpect(jsonPath("$.lines[0].kind").value("DEPOSIT"))
                 .andExpect(jsonPath("$.lines[0].amount").value(85000))
-                .andExpect(jsonPath("$.lines[0].note").value("Repair · taken from the security deposit"));
+                .andExpect(jsonPath("$.lines[0].note").value("Service cost deducted from deposit"));
     }
 
     /** A deposit smaller than the repair covers what it can; the rest is owed like any repair. */
     @Test
     void whatTheDepositCannotCoverIsOwed() throws Exception {
-        superAdmin(jdbc -> jdbc.update("UPDATE riders SET deposit_held_paise = 50000 WHERE id = ?", riderId));
+        // A prior approved refund left ₹500 available for the repair.
+        superAdmin(jdbc -> jdbc.update("""
+                INSERT INTO rider_deposit_entries (tenant_id, rider_id, kind, source_id, amount_paise, recorded_at)
+                VALUES (?, ?, 'REFUND', ?, -250000, now())
+                """, TENANT, riderId, UUID.randomUUID()));
         close("DEPOSIT");
 
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(depositHeld()).isZero());
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
-                account().andExpect(jsonPath("$.owes").value(35000)));
+                account().andExpect(jsonPath("$.owes").value(35000))
+                        .andExpect(jsonPath("$.lines[?(@.kind == 'DEPOSIT')].amount").value(50000)));
+        mvc.perform(get("/api/v1/audit").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.action == 'Deposit deducted')].after").value("Deducted ₹500"));
     }
 
     /** The company pays: recorded and shown on the account, never owed. */

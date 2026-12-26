@@ -236,6 +236,19 @@ function buildRiders(): Rider[] {
 
 export const riders: Rider[] = buildRiders();
 
+export const depositMovements = new Map<string, {
+  kind: 'TOP_UP' | 'REFUND'; riderId: string; amount: number; recordedAt: string;
+}>();
+export const riderDepositPlans = new Map(riders.map((rider) => [rider.id, rider.depositHeld]));
+export const confirmedRiderDeposits = new Map(riders.map((rider) => [rider.id, rider.depositHeld]));
+
+export function riderDeposit(rider: Rider) {
+  return {
+    depositPlan: riderDepositPlans.get(rider.id) ?? null,
+    availableDepositBalance: confirmedRiderDeposits.has(rider.id) ? rider.depositHeld : null,
+  };
+}
+
 // The register exists now, so seed each rider's bike history from it. The
 // rows live keyed by bike in mocks/vehicles.ts; this is the one place a
 // rider-to-bike pairing is decided, so the history is built here too.

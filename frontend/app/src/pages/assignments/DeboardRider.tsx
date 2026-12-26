@@ -169,7 +169,9 @@ export function DeboardRider() {
       });
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.field) {
+      if (error instanceof ApiError && error.field === 'depositRefund') {
+        setBanner(error.message);
+      } else if (error instanceof ApiError && error.field) {
         form.setError(error.field as keyof DeboardRiderValues, { message: error.message });
       } else {
         setBanner(error instanceof Error ? error.message : 'Could not deboard the rider');
@@ -424,7 +426,7 @@ export function DeboardRider() {
       <ConfirmDialog
         open={confirmOpen}
         title="Finish and take the bike back?"
-        message="The rider is decoupled from the bike and the settlement is final."
+        message="The bike is back. Any deposit refund is applied after a fleet admin approves the settlement."
         info={pendingValues ? `${rupeesWithSymbol(pendingValues.outstandingRentRupees * 100)} of rent is settled${net >= 0 ? ` and ${rupeesWithSymbol(net)} of deposit is refunded` : ' — the deposit does not cover the rent owed'}. The bike goes to ${VEHICLE_STATE_LABEL[pendingValues.nextVehicleState]}.` : undefined}
         confirmLabel="Finish and take the bike back"
         tone="bad"

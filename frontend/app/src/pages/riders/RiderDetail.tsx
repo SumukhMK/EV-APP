@@ -20,6 +20,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { getAadhaarCopyUrl } from '../../lib/api/scans';
 import { ApiError } from '../../lib/api/client';
+import { RiderDeposit } from './_components/RiderDeposit';
 import { RiderLoginAccess } from './_components/RiderLoginSetup';
 import { decideKyc, getRider } from '../../lib/api/riders';
 import { getRiderAccount } from '../../lib/api/payments';
@@ -42,7 +43,7 @@ import {
   BILLING_DAY_LABEL,
   GENDER_LABEL,
 } from '../../lib/labels';
-import { formatDate, rupees } from '../../lib/format';
+import { formatDate, rupees, rupeesWithSymbol } from '../../lib/format';
 
 import { neutral, status as tones } from '../../theme/tokens';
 
@@ -364,15 +365,11 @@ export function RiderDetail() {
               value: r.drivingLicence ? <Mono sx={{ fontSize: 13 }}>{r.drivingLicence}</Mono> : '—',
             },
             { label: 'Platform rider id', value: r.platformRiderId || '—' },
-            {
-              label: 'Deposit paid',
-              // Against the plan beside it: the two differ while a rider pays
-              // a deposit in instalments, and that difference is money owed.
-              value: r.depositPaid == null ? '—' : <Mono sx={{ fontSize: 13 }}>{rupees(r.depositPaid)}</Mono>,
-            },
           ]}
         />
       </Panel>
+
+      <RiderDeposit key={r.id} rider={r} canManage={canCollectPayments(user.roleKey)} />
 
       <Panel
         label="Bike history"
@@ -480,7 +477,7 @@ export function RiderDetail() {
                 render: (l) =>
                   l.kind === 'RENT'
                     ? `Rent · ${l.days} ${l.days === 1 ? 'day' : 'days'}`
-                    : l.kind === 'CHARGE' || l.kind === 'DEPOSIT' || l.kind === 'COMPANY'
+                    : l.kind === 'CHARGE' || l.kind === 'DEPOSIT' || l.kind === 'DEPOSIT_TOP_UP' || l.kind === 'DEPOSIT_REFUND' || l.kind === 'COMPANY'
                       ? l.note ?? 'Charge'
                       : `${l.kind === 'REVERSAL' ? 'Reversed' : 'Payment'} · ${l.method ? PAYMENT_METHOD_LABEL[l.method] : ''}${l.by ? ` · ${l.by}` : ''}`,
               },
@@ -491,7 +488,9 @@ export function RiderDetail() {
                 width: 130,
                 render: (l) => (
                   <Mono sx={{ color: l.amount < 0 ? 'success.main' : undefined }}>
-                    {l.amount < 0 ? `− ${rupees(-l.amount)}` : rupees(l.amount)}
+                    {l.kind === 'DEPOSIT' || l.kind === 'DEPOSIT_TOP_UP' || l.kind === 'DEPOSIT_REFUND'
+                      ? rupeesWithSymbol(l.amount)
+                      : l.amount < 0 ? `− ${rupees(-l.amount)}` : rupees(l.amount)}
                   </Mono>
                 ),
               },

@@ -188,6 +188,11 @@ public abstract class AssignmentTestBase extends PostgresTestBase {
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_DATE, ?)",
                 id, riderCode, tenantId, name, phone, status, kycStatus, planPaise, depositPaise,
                 billingDay, paymentDay, paymentMode, platform, aadhaarCipher.encrypt(aadhaar));
+        jdbc.update("UPDATE riders SET deposit_plan_paise = ? WHERE id = ?", depositPaise, id);
+        jdbc.update("""
+                INSERT INTO rider_deposit_entries (tenant_id, rider_id, kind, source_id, amount_paise, recorded_at)
+                VALUES (?, ?, 'OPENING', ?, ?, now())
+                """, tenantId, id, id, depositPaise);
     }
 
     protected String riderCode(UUID riderId) {

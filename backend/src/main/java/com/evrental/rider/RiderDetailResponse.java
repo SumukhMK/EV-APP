@@ -57,10 +57,12 @@ public record RiderDetailResponse(
         Long depositPaid,
         java.time.LocalDate dateOfBirth,
         Gender gender,
-        boolean hasLoginAccount) {
+        boolean hasLoginAccount,
+        Long depositPlan,
+        Long availableDepositBalance) {
 
     public static RiderDetailResponse from(RiderResponse r, Rider rider,
-                                           List<RiderAssignmentRow> assignments) {
+                                           List<RiderAssignmentRow> assignments, Long availableDepositBalance) {
         return new RiderDetailResponse(
                 r.id(), r.name(), r.phone(), r.status(), r.kycStatus(),
                 r.planAmount(), r.depositHeld(), r.billingDay(), r.currentVehicleId(),
@@ -70,6 +72,7 @@ public record RiderDetailResponse(
                 rider.getLocalAddress(), rider.getCity(), rider.getStateName(), rider.getPinCode(),
                 rider.getLocationCoordinates(), rider.getPanNumber(), rider.getDrivingLicence(),
                 rider.getPlatformRiderId(), rider.getDepositPaidPaise(),
-                rider.getDateOfBirth(), rider.getGender(), rider.hasLoginAccount());
+                rider.getDateOfBirth(), rider.getGender(), rider.hasLoginAccount(),
+                rider.getDepositPlanPaise(), availableDepositBalance);
     }
 }

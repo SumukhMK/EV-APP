@@ -10,5 +10,6 @@ export {
   listAssignableRiders,
   listAssignedRiders,
   onboardRider,
+  recordDepositTopUp,
 } from './riders.live';
 export type { RiderQuery } from './riders.live';

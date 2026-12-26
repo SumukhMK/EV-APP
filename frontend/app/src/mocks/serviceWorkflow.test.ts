@@ -5,6 +5,8 @@ import { riders } from './riders';
 import { riderCharges } from './riderCharges';
 import { operationsSummary, serviceQueues } from './dashboard';
 import { assignVehicle, deboardRider, exchangeVehicle } from '../lib/api/assignments';
+import { listAuditEvents } from '../lib/api/audit';
+import { rupeesWithSymbol } from '../lib/format';
 import { listInspectableVehicles } from '../lib/api/inspections';
 import { getServiceJob, listServiceJobs } from '../lib/api/serviceJobs';
 import { listRiders } from '../lib/api/riders';
@@ -188,17 +190,21 @@ describe('service workflow integrity', () => {
 
 
 
-  it('deducts deposit once and rejects an unaffordable deposit charge without mutation', () => {
+  it('deducts the available deposit, bills the remainder and shows the deduction in the audit log', async () => {
     // The deposit answers for Hub Service work only; a walk-in or RSA card is paid by the rider or the company.
     const { job } = intake('MINOR', 'QRT');
     const rider = riders.find((r) => r.id === job.riderId)!;
     const before = rider.depositHeld;
-    expect(() => update(job, { queue: 'READY_TO_DEPLOY', liability: 'DEPOSIT', items: [{ label: 'Repair', costPaise: before + 100 }] })).toThrow(/more than the deposit/);
-    expect(job.status).toBe('OPEN');
-    update(job, { queue: 'READY_TO_DEPLOY', liability: 'DEPOSIT', items: [{ label: 'Repair', costPaise: 100 }] });
-    expect(rider.depositHeld).toBe(before - 100);
-    expect(riderCharges).toHaveLength(1);
-    expect(riderCharges[0].status).toBe('SETTLED');
+    update(job, { queue: 'READY_TO_DEPLOY', liability: 'DEPOSIT', items: [{ label: 'Repair', costPaise: before + 100 }] });
+    expect(rider.depositHeld).toBe(0);
+    expect(riderCharges).toMatchObject([
+      { amount: before, liability: 'DEPOSIT', status: 'SETTLED' },
+      { amount: 100, liability: 'RIDER', status: 'OPEN' },
+    ]);
+    const audit = await listAuditEvents();
+    expect(audit.content.filter((event) => event.action === 'Deposit deducted')).toMatchObject([
+      { actor: 'Service operator', entity: `Rider · ${rider.id}`, after: `Deducted ${rupeesWithSymbol(before)}` },
+    ]);
   });
 
   it('retains inspection notes, estimated items, technician and lifecycle instead of discarding them', async () => {

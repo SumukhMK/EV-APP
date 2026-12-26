@@ -89,7 +89,7 @@ export interface Payment {
 }
 
 /** DEPOSIT and COMPANY: repairs paid from the deposit or by the company — shown, never owed. */
-export type AccountLineKind = 'RENT' | 'CHARGE' | 'PAYMENT' | 'REVERSAL' | 'DEPOSIT' | 'COMPANY';
+export type AccountLineKind = 'RENT' | 'CHARGE' | 'PAYMENT' | 'REVERSAL' | 'DEPOSIT' | 'DEPOSIT_TOP_UP' | 'DEPOSIT_REFUND' | 'COMPANY';
 
 export interface AccountLine {
   kind: AccountLineKind;
@@ -137,6 +137,8 @@ export interface RiderAccount {
   depositHeld: Paise;
   /** What a rider still on the bike must top the deposit back up by after repairs were taken from it. */
   depositShort: Paise;
+  depositPlan?: Paise | null;
+  availableDepositBalance?: Paise | null;
   usualMethod: PaymentMethod;
   owes: Paise;
   daysLate: number;

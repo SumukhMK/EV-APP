@@ -5,7 +5,7 @@ import type {
 import { ApiError } from '../lib/api/client';
 import { categoryOf, hasServiceNote, isServiceQueue, QUEUE_STATE, RETURN_DESTINATIONS, queueForCondition, queueForDisposition, releaseState, walkInRiderCharge } from '../lib/serviceWorkflow';
 import { addRiderCharge, riderCharges } from './riderCharges';
-import { riders } from './riders';
+import { riderDeposit, riders } from './riders';
 import { lifecycleByVehicle, vehicles } from './vehicles';
 
 const iso = () => new Date().toISOString();
@@ -282,10 +282,11 @@ interface SavedCard {
   vehicle: Pick<Vehicle, 'state' | 'currentRiderId' | 'currentRiderName'>;
   history: (typeof lifecycleByVehicle)[string];
   charge?: (typeof riderCharges)[number];
+  charges?: typeof riderCharges;
 }
 const savedCards: SavedCard[] = typeof sessionStorage === 'undefined' ? []
   : JSON.parse(sessionStorage.getItem(storageKey) ?? '[]');
-for (const { job, vehicle, history, charge } of savedCards) {
+for (const { job, vehicle, history, charge: legacyCharge, charges } of savedCards) {
   const existing = serviceJobs.find((card) => card.id === job.id);
   if (existing) Object.assign(existing, job);
   else serviceJobs.push(job);
@@ -293,7 +294,8 @@ for (const { job, vehicle, history, charge } of savedCards) {
   const bike = vehicles.find((v) => v.id === job.vehicleId);
   if (bike) Object.assign(bike, vehicle);
   lifecycleByVehicle[job.vehicleId] = history;
-  if (charge && !riderCharges.some((c) => c.serviceJobId === job.id)) {
+  for (const charge of charges ?? (legacyCharge ? [legacyCharge] : [])) {
+    if (riderCharges.some((c) => c.id === charge.id)) continue;
     riderCharges.push(charge);
     const rider = riders.find((r) => r.id === charge.riderId);
     if (charge.liability === 'DEPOSIT' && rider) rider.depositHeld -= charge.amount;
@@ -305,7 +307,7 @@ function saveCard(job: ServiceJob, bike: Vehicle) {
   if (index >= 0) savedCards.splice(index, 1);
   savedCards.push({
     job, vehicle: { state: bike.state, currentRiderId: bike.currentRiderId, currentRiderName: bike.currentRiderName },
-    history: lifecycleByVehicle[bike.id] ?? [], charge: riderCharges.find((c) => c.serviceJobId === job.id),
+    history: lifecycleByVehicle[bike.id] ?? [], charges: riderCharges.filter((c) => c.serviceJobId === job.id),
   });
   sessionStorage.setItem(storageKey, JSON.stringify(savedCards));
   return job;
@@ -445,8 +447,9 @@ export function updateServiceJobRecord(req: UpdateServiceJobRequest): ServiceJob
   if (releasing && total > 0 && req.liability !== 'COMPANY' && !rider) {
     throw new ApiError('We could not find the rider for this bike. Fix the rider record before charging anything.', 409);
   }
-  if (releasing && req.liability === 'DEPOSIT' && rider && total > rider.depositHeld) {
-    throw new ApiError('The cost is more than the deposit we hold. Charge the rider, or let the company cover it.', 400, 'liability');
+  if (releasing && total > 0 && req.liability === 'DEPOSIT' && rider && riderDeposit(rider).availableDepositBalance == null) {
+    throw new ApiError("This rider has no recorded available deposit balance", 422, 'liability',
+      { code: 'DEPOSIT_BALANCE_UNCONFIRMED' });
   }
   if (req.inspection) {
     validateServiceItems(req.inspection.items);
@@ -469,8 +472,13 @@ export function updateServiceJobRecord(req: UpdateServiceJobRequest): ServiceJob
   // whole job (decision 9).
   const charge = walkIn ? walkInRiderCharge(job.items, partsPaid) : total;
   if (releasing && charge > 0 && req.liability && req.liability !== 'COMPANY' && job.riderId) {
-    addRiderCharge({ riderId: job.riderId, serviceJobId: job.id, vehicleId: job.vehicleId, amount: charge, liability: req.liability });
-    if (req.liability === 'DEPOSIT' && rider) rider.depositHeld -= charge;
+    const source = { riderId: job.riderId, serviceJobId: job.id, vehicleId: job.vehicleId };
+    const covered = req.liability === 'DEPOSIT' && rider ? Math.min(charge, rider.depositHeld) : 0;
+    if (covered > 0 && rider) {
+      addRiderCharge({ ...source, amount: covered, liability: 'DEPOSIT' });
+      rider.depositHeld -= covered;
+    }
+    if (charge > covered) addRiderCharge({ ...source, amount: charge - covered, liability: 'RIDER' });
   }
   // Receipt generated → decouple rider from vehicle. ServiceJob.riderId stays for payment audit.
   if (releasing && vehicle.currentRiderId) {

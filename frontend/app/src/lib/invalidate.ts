@@ -46,6 +46,7 @@ export function invalidatePayments(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ['payments'] });
   qc.invalidateQueries({ queryKey: ['dashboard'] });
   qc.invalidateQueries({ queryKey: ['rider'] });
+  qc.invalidateQueries({ queryKey: ['audit'] });
 }
 
 /**
@@ -63,6 +64,7 @@ export function invalidateServiceJobs(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ['dashboard'] });
   qc.invalidateQueries({ queryKey: ['payments'] });
   qc.invalidateQueries({ queryKey: ['rider'] });
+  qc.invalidateQueries({ queryKey: ['audit'] });
 }
 
 /** An account was edited — refetch the accounts list. */

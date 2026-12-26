@@ -84,6 +84,7 @@ test('sign in, onboard a rider, assign a ready vehicle and verify persistence', 
     await identity.fill(aadhaar);
     await expect(identity).toHaveValue(aadhaar);
     await page.getByPlaceholder('As on Aadhaar').fill(riderName);
+    await page.getByLabel(/Deposit paid/).fill('1000');
     await page.getByPlaceholder('Address as per Aadhaar').fill('12 E2E Test Street');
     await page.getByPlaceholder('10 digit mobile number').fill(phone);
     await page.getByLabel('Same as primary number').check();

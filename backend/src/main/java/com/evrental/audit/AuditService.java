@@ -132,6 +132,41 @@ public class AuditService {
 
               UNION ALL
 
+              SELECT CASE e.kind
+                       WHEN 'TOP_UP' THEN 'deposit-top-up:'
+                       WHEN 'DEDUCTION' THEN 'deposit-deduction:'
+                       WHEN 'REFUND' THEN 'deposit-refund:'
+                     END || e.rider_id || ':' || e.source_id,
+                     e.recorded_at,
+                     coalesce(u.name, a.settlement_approved_by, closing.actor, 'Unknown'),
+                     CASE e.kind
+                       WHEN 'TOP_UP' THEN 'Deposit top-up recorded'
+                       WHEN 'DEDUCTION' THEN 'Deposit deducted'
+                       WHEN 'REFUND' THEN 'Deposit refunded'
+                     END,
+                     'Rider · ' || r.rider_code,
+                     NULL,
+                     CASE e.kind
+                       WHEN 'TOP_UP' THEN 'Received ₹'
+                       WHEN 'DEDUCTION' THEN 'Deducted ₹'
+                       WHEN 'REFUND' THEN 'Refunded ₹'
+                     END || trim_scale(abs(e.amount_paise::numeric) / 100)
+                FROM rider_deposit_entries e
+                JOIN riders r ON r.id = e.rider_id
+                LEFT JOIN users u ON u.id = e.recorded_by
+                LEFT JOIN assignments a ON e.kind = 'REFUND' AND a.id = e.source_id
+                LEFT JOIN service_jobs j ON e.kind = 'DEDUCTION' AND j.id = e.source_id
+                LEFT JOIN LATERAL (
+                    SELECT se.actor
+                      FROM service_job_events se
+                     WHERE se.job_id = j.id AND se.occurred_on >= j.closed_on
+                     ORDER BY se.occurred_on, se.id
+                     LIMIT 1
+                ) closing ON true
+               WHERE e.kind IN ('TOP_UP', 'DEDUCTION', 'REFUND')
+
+              UNION ALL
+
               -- Workshop movements: intake, QC, release.
               SELECT 'service:' || e.id,
                      e.occurred_on,

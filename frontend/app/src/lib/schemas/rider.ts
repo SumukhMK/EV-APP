@@ -170,6 +170,6 @@ export const ONBOARD_RIDER_DEFAULTS: OnboardRiderValues = {
   // UPI is what most riders actually settle in; cash is the exception at the counter.
   paymentMode: 'UPI',
   depositRupees: 3000,
-  depositPaidRupees: 3000,
+  depositPaidRupees: Number.NaN,
   onboardedOn: new Date().toISOString().slice(0, 10),
 };

@@ -1,5 +1,7 @@
 # Deploying
 
+V036 adds the rider deposit ledger. Drain API instances running the previous release before enabling deposit writes on the new release, so an old instance cannot record a deposit movement outside the ledger. V037 carries forward the already-recorded plan and payment for older rider accounts with no prior deposit deductions or approved refunds.
+
 The stack is in three pieces because it has to be.
 
 | Piece | Host | Why there |

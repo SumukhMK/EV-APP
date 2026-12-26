@@ -93,9 +93,11 @@ public record OnboardRiderRequest(
         PaymentMode paymentMode,
         @NotNull(message = "Deposit plan is required")
         @PositiveOrZero(message = "A deposit cannot be negative")
-        Long depositPlan,
+        @jakarta.validation.constraints.Digits(integer = 15, fraction = 0)
+        java.math.BigDecimal depositPlan,
         @PositiveOrZero(message = "Deposit paid cannot be negative")
-        Long depositPaid,
+        @jakarta.validation.constraints.Digits(integer = 15, fraction = 0)
+        java.math.BigDecimal depositPaid,
         @NotNull(message = "Onboarding date is required")
         @jakarta.validation.constraints.PastOrPresent(message = "Onboarding date cannot be in the future")
         LocalDate onboardedOn,
